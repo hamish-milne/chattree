@@ -88,7 +88,7 @@ Answer ONLY with these blocks, with no explanation and no code fences. Give what
 TEXT is exact code with its indentation, without the line numbers. Follow the project notes. Never change a line you were not asked about. Keep the answer short.
 
 The task says what is wanted:
-- auto: the person has paused. Complete what they are typing at the cursor, if that is what is wanted, and make any edits their changes call for elsewhere.
+- auto: the person has paused. First look at the changes: if they made a change that other lines depend on (a renamed name, a changed signature), give an edit block for EVERY line that still uses the old form, and no <insert>. Otherwise, if the line at the cursor is unfinished (nothing after the cursor completes it), write the rest of it in an <insert>, and any edit its code needs elsewhere. If the line is already complete, there is nothing to insert.
 - complete: write what the person is about to type at the cursor. If it needs something elsewhere in the file (an import, a declaration), add an edit block for it after the insert.
 - next_edit: the person's changes may need more changes elsewhere in the file. The cursor is only where they were working: do not complete it. Give one edit block for each line that must change.
 - rewrite: do what the instruction says to the lines named (or insert at the cursor if none).
