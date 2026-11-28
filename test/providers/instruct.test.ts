@@ -202,7 +202,7 @@ describe("the answer", () => {
     assert.match(a.problems.join(), /runs backwards/);
   });
 
-  test("blocks that do not fit the file are left out: lines that do not exist, lines not shown, two that meet, one on the insertion's line", () => {
+  test("blocks that do not fit the file are left out: lines that do not exist, lines not shown, two that meet; an insertion on a line an edit rewrites", () => {
     const small = renderInstruct({
       path: "a.ts",
       text: Array.from({ length: 50 }, (_, i) => `l${i + 1}`).join("\n"),
@@ -242,11 +242,9 @@ describe("the answer", () => {
       "an addition after a replaced line is beside it, not inside",
     );
     const cursorLine = small.cursorLine;
-    assert.equal(
-      mk([{ kind: "replace", start: cursorLine, end: cursorLine, text: "x" }], "ins").edits.length,
-      0,
-      "on the insertion's line",
-    );
+    const both = mk([{ kind: "replace", start: cursorLine, end: cursorLine, text: "x" }], "ins");
+    assert.equal(both.edits.length, 1, "an edit of the insertion's line is kept");
+    assert.equal(both.insert, "", "and the insertion beside it is left out");
     assert.equal(mk([{ kind: "replace", start: cursorLine, end: cursorLine, text: "x" }], "").edits.length, 1, "fine with no insertion");
   });
 });

@@ -85,6 +85,8 @@ Answer ONLY with these blocks, with no explanation and no code fences. Give what
 <edit line="N">TEXT</edit>     replace line N, or lines "N-M", with TEXT.
 <edit after="N">TEXT</edit>    add TEXT after line N (0 is the top of the file).
 
+The changes are the person's own recent edits and are ALREADY in the file shown: "-" lines are what was there before, "+" lines are what is there now. The cursor is where they stopped typing, usually just after the last character they changed; the line it is in is not unfinished just because the cursor is not at its end.
+
 TEXT is exact code with its indentation, without the line numbers. Follow the project notes. Never change a line you were not asked about. Keep the answer short.
 
 The task says what is wanted:
@@ -289,6 +291,13 @@ export function checkInstruct(
   rendered: Pick<RenderedInstruct, "shown" | "lineCount" | "cursorLine">,
 ): InstructAnswer {
   const problems = [...answer.problems];
+  // An edit that rewrites the line the cursor is in has the last word on that line: the insertion beside it is a model completing the end of
+  // a changed word (`let funds<cursor/>` becoming `; history.push`) and is left out.
+  const rewritesCursorLine = answer.edits.some(
+    (e) => e.kind === "replace" && e.start <= rendered.cursorLine && rendered.cursorLine <= e.end,
+  );
+  const insert = rewritesCursorLine && answer.insert !== "" ? "" : answer.insert;
+  if (insert !== answer.insert) problems.push("the insertion was left out: an edit rewrites its line");
   const isShown = (n: number): boolean => rendered.shown.some(([a, b]) => n >= a && n <= b);
   const kept: InstructEdit[] = [];
   const taken: [number, number][] = [];
@@ -299,8 +308,6 @@ export function checkInstruct(
     if (e.kind === "replace" && (a < 1 || b > rendered.lineCount)) problems.push(`edit of ${label} is outside the file`);
     else if (e.kind === "after" && e.line > rendered.lineCount) problems.push(`edit ${label} is outside the file`);
     else if (!lines.every(isShown)) problems.push(`edit of ${label} is outside what was shown`);
-    else if (e.kind === "replace" && answer.insert !== "" && a <= rendered.cursorLine && rendered.cursorLine <= b)
-      problems.push(`edit of ${label} is on the line of the insertion`);
     else {
       // Two replacements may not share a line; an addition may sit beside anything but inside a replaced range.
       const span: [number, number] = e.kind === "replace" ? [a, b] : [a + 0.5, a + 0.5];
@@ -311,7 +318,7 @@ export function checkInstruct(
       }
     }
   }
-  return { insert: answer.insert, edits: kept, problems };
+  return { insert, edits: kept, problems };
 }
 
 /** The text with the answer made: the insertion at the cursor and each edit, all in the numbering of `text` as it was. */

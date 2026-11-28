@@ -330,6 +330,14 @@ Third run (255776f1): the auto arms produced fragments (`uncated`, `aml`, repeat
 
 Fourth run (d56d28b7, Qwen3-Coder-30B): the unforced arms now work: fill-in `instruct` 58/99 (forced 57), +files 13/16, +notes 12/20, +notes-near 13/20; edits `instruct-edit` 17/44, no-history 8/44, forced 26/44. The unforced edit failures are one pattern: the cursor sits at the end of the renamed word (`let funds<cursor/> = start;`), the model treats it as a completion site, writes ` = start;` as an `<insert>` and then gives edits for only some of the other lines. The `auto` task text now says to look at the changes first, give an edit for every line that uses the old form with no insert, and insert only when the line at the cursor is unfinished. Not yet measured.
 
+Fifth run (0ec48439): `instruct` fill-in 57/99 (forced 60), +files 13/16, +notes 10/20, +notes-near 13/20; `instruct-edit` 14/44, forced 30/44, no-history 7/44. Failures classified (edit arms):
+- Junk insertion at the cursor, unforced (about 24 of 30 failures): the cursor is at the end of the renamed word, the grammar puts `<insert>` first, and the model writes `; `, `();`, `) {` there, then gives edits. Often it also rewrites the cursor line itself (the edit that is right), so the insertion beside it is now dropped whenever an edit rewrites its line (regrade: no-history 16% to 36%, `instruct-edit` 32% to 34%).
+- Missed lines (about 8, both arms): a use of the old name that is not an assignment (`amount > balance` in a condition, the last `return`), so one line of the set is left.
+- Reverted or re-emitted the changed line (forced, about 4): the forced `<edit` start makes the model begin with the line that changed, and it copies the old text from the "-" side of the log (`caesar/rename-code`). The system prompt now says the changes are already in the file.
+- Needs reasoning (call-site changes, about 5 each arm): `bounds` returning an object, `discount` argument order, `divide-result`; the model edits some call sites in the wrong way or not at all. No-thinking limit.
+- Wrong line count (2): a one-line edit given as two lines.
+Ideas not built: a harness hint of the lines that still contain a name the change removed (a lint pass over the window, language-agnostic; aimed at the missed lines), and for explicit commands only, thinking on.
+
 Offline regrade of the first run's samples with 1 and 2 applied estimated: single fill-in 84%, cross 25% (+files 69%), broken 10% (+notes 70%), notes 0% (+notes 50%), instruct-edit about 70%, no-history about 59%. Fault 3 is untested on real output.
 
 A general chat model, not one trained for completion, shown the project in a fixed layout (`providers/completion/instruct.ts`, format id `instruct`, sent through `/v1/chat/completions` by `completeChat`). One grammar does every job, so a completion, the import it needs, a next edit and "rewrite these lines as I say" differ only in the task:
