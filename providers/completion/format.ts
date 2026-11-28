@@ -8,6 +8,8 @@
  * goes between. `edit`: the model is shown a window of the file and the person's recent edits and writes the window again.
  */
 
+import type { InstructAnswer, InstructRequest, RenderedInstruct } from "./instruct.ts";
+
 /** A file given as context: where it is in the project, and its text. */
 export interface ContextFile {
   path: string;
@@ -96,7 +98,19 @@ export interface EditFormat {
   parse(output: string, rendered: RenderedEdit): EditSuggestion;
 }
 
-export type CompletionFormat = FimFormat | EditFormat;
+/**
+ * A chat model given the project in a fixed layout, answering in blocks (`instruct.ts`). It goes through the chat endpoint, with the start of
+ * the answer written for it, and covers every job of the other two kinds: completion, next edit, and both together.
+ */
+export interface InstructFormat {
+  kind: "instruct";
+  id: string;
+  render(req: InstructRequest): RenderedInstruct;
+  /** The answer, checked against the file: blocks that do not fit it are left out. */
+  parse(output: string, rendered: RenderedInstruct): InstructAnswer;
+}
+
+export type CompletionFormat = FimFormat | EditFormat | InstructFormat;
 
 /** The text up to the first of `markers`, if any is in it. */
 export function cutAtMarker(text: string, markers: readonly string[]): string {

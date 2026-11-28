@@ -16,6 +16,7 @@ import {
   type RecentChange,
   type CompletionFormat,
 } from "./format.ts";
+import { instruct } from "./instruct.ts";
 
 /** Qwen2.5-Coder: prefix, suffix, middle; other files as `<|file_sep|>` sections after an optional `<|repo_name|>`. Also the base of Sweep. */
 export const qwenCoder = defineFim({
@@ -290,6 +291,7 @@ export const zeta21: EditFormat = {
 };
 
 const FORMATS: readonly CompletionFormat[] = [
+  instruct,
   qwenCoder,
   seedCoder,
   mellum,
@@ -312,6 +314,6 @@ export function completionFormat(id: string): CompletionFormat {
 
 export function fimFormat(id: string): FimFormat {
   const f = completionFormat(id);
-  if (f.kind !== "fim") throw new Error(`${id} is a next-edit format, not a fill-in-the-middle one`);
+  if (f.kind !== "fim") throw new Error(`${id} is a ${f.kind} format, not a fill-in-the-middle one`);
   return f;
 }

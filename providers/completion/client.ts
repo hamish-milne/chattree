@@ -60,7 +60,15 @@ const OWNED = new Set(["model", "prompt", "stream", "n_predict", "stop", "input_
 
 const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 
-async function post(path: string, body: Record<string, unknown>, o: CompleteOptions): Promise<CompletionResult> {
+async function post(
+  path: string,
+  body: Record<string, unknown>,
+  o: CompleteOptions,
+  read: (json: Json) => { text: string; stopType?: string | undefined } = (j) => ({
+    text: typeof j["content"] === "string" ? j["content"] : "",
+    stopType: typeof j["stop_type"] === "string" ? j["stop_type"] : undefined,
+  }),
+): Promise<CompletionResult> {
   const doFetch = o.fetch ?? fetch;
   const started = performance.now();
   const signals = [AbortSignal.timeout(o.timeoutMs ?? 60_000), ...(o.signal === undefined ? [] : [o.signal])];
@@ -90,8 +98,7 @@ async function post(path: string, body: Record<string, unknown>, o: CompleteOpti
   }
   const t = jsonOr(json["timings"]);
   return {
-    text: typeof json["content"] === "string" ? json["content"] : "",
-    stopType: typeof json["stop_type"] === "string" ? json["stop_type"] : undefined,
+    ...read(json),
     timings: {
       promptTokens: num(t["prompt_n"]) ?? num(json["tokens_evaluated"]),
       cachedTokens: num(t["cache_n"]) ?? num(json["tokens_cached"]),
@@ -136,4 +143,32 @@ export function completeInfill(req: FimRequest, o: CompleteOptions, stop: readon
     ...((req.files ?? []).length > 0 ? { input_extra: (req.files ?? []).map((f) => ({ filename: f.path, text: f.text })) } : {}),
   };
   return post("/infill", body, o);
+}
+
+export interface ChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+/**
+ * A chat request for the instruct format. The last message may be the start of the answer (role `assistant`), which the server continues
+ * (llama-server does this for a final assistant message), and a model that thinks is asked not to. What comes back is what the model wrote after
+ * the start, and if the server sends the start again with it that is taken off.
+ */
+export async function completeChat(messages: readonly ChatMessage[], o: CompleteOptions): Promise<CompletionResult> {
+  const body: Record<string, unknown> = {
+    ...sampler(o),
+    messages,
+    max_tokens: o.maxTokens ?? 128,
+    chat_template_kwargs: { enable_thinking: false },
+  };
+  delete body["n_predict"];
+  const start = messages.at(-1)?.role === "assistant" ? (messages.at(-1)?.content ?? "") : "";
+  return post("/v1/chat/completions", body, o, (j) => {
+    const choice = jsonOr((Array.isArray(j["choices"]) ? j["choices"] : [])[0]);
+    const message = jsonOr(choice["message"]);
+    let text = typeof message["content"] === "string" ? message["content"] : "";
+    if (start !== "" && text.startsWith(start)) text = text.slice(start.length);
+    return { text, stopType: typeof choice["finish_reason"] === "string" ? choice["finish_reason"] : undefined };
+  });
 }

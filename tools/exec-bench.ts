@@ -33,10 +33,13 @@ import {
   CompletionError,
   completeInfill,
   completeRaw,
+  applyInstruct,
+  completeChat,
   completionFormat,
   shown,
   type CompleteOptions,
   type EditRequest,
+  type InstructRequest,
   type FimRequest,
   type Timings,
 } from "../providers/completion/index.ts";
@@ -66,7 +69,13 @@ export type ExecArm =
   | "edit-no-history"
   | "edit-as-completion"
   | "edit-as-completion+files"
-  | "edit-as-completion+notes-near";
+  | "edit-as-completion+notes-near"
+  | "instruct"
+  | "instruct+files"
+  | "instruct+notes"
+  | "instruct+notes-near"
+  | "instruct-edit"
+  | "instruct-edit-no-history";
 export type ExecTaskKind = ExecKind | "rename" | "call-site";
 /** A row of the summary can also be a part of the suite. */
 export type ExecRowKind = ExecTaskKind | "all" | `set:${string}`;
@@ -91,7 +100,49 @@ export const EDIT_ARMS: readonly ExecArm[] = [
   "edit-as-completion+files",
   "edit-as-completion+notes-near",
 ];
-export const ALL_ARMS: readonly ExecArm[] = [...FIM_ARMS, ...EDIT_ARMS];
+/**
+ * The arms for the instruct format (a chat model, our own prompt: `providers/completion/instruct.ts`). `instruct` is the fill-in tasks; `+files`,
+ * `+notes` (in the notes block) and `+notes-near` (also said again above the task) as for the other formats; `instruct-edit` is the edit tasks, with
+ * the recent change in the log of changes, and `instruct-edit-no-history` without it.
+ */
+export const INSTRUCT_ARMS: readonly ExecArm[] = [
+  "instruct",
+  "instruct+files",
+  "instruct+notes",
+  "instruct+notes-near",
+  "instruct-edit",
+  "instruct-edit-no-history",
+];
+export const ALL_ARMS: readonly ExecArm[] = [...FIM_ARMS, ...EDIT_ARMS, ...INSTRUCT_ARMS];
+const isInstructArm = (arm: ExecArm): boolean => INSTRUCT_ARMS.includes(arm);
+
+/** A fill-in task as a request to the instruct format: the file with the gap empty and the cursor in it. */
+export function instructRequestFor(task: ExecFimTask, arm: ExecArm): InstructRequest | undefined {
+  const base: InstructRequest = { path: task.path, text: task.prefix + task.suffix, cursor: task.prefix.length, kind: "complete" };
+  switch (arm) {
+    case "instruct":
+      return base;
+    case "instruct+files":
+      return task.context.length === 0 ? undefined : { ...base, files: task.context };
+    case "instruct+notes":
+      return task.notes === undefined ? undefined : { ...base, notes: task.notes };
+    case "instruct+notes-near":
+      return task.notes === undefined ? undefined : { ...base, notes: task.notes, remindNotes: true };
+    default:
+      return undefined;
+  }
+}
+
+/** An edit task as a request to the instruct format: the file as the person left it, and the change they made in the log. */
+export function instructEditRequestFor(task: ExecEditTask, arm: ExecArm): InstructRequest {
+  return {
+    path: task.path,
+    text: task.stale,
+    cursor: task.cursor,
+    kind: "next_edit",
+    ...(arm === "instruct-edit" ? { changes: [{ ...task.recent, source: "user" as const }] } : {}),
+  };
+}
 const isEditArm = (arm: ExecArm): boolean => EDIT_ARMS.includes(arm);
 
 /** A fill-in task as a request to a next-edit format: the file with the gap empty, the cursor in the gap, nothing recent. */
@@ -158,6 +209,12 @@ export function requestFor(task: ExecFimTask, arm: ExecArm): FimRequest | undefi
     case "edit-as-completion":
     case "edit-as-completion+files":
     case "edit-as-completion+notes-near":
+    case "instruct":
+    case "instruct+files":
+    case "instruct+notes":
+    case "instruct+notes-near":
+    case "instruct-edit":
+    case "instruct-edit-no-history":
       break;
   }
   return undefined;
@@ -307,6 +364,46 @@ export async function runExecSamples(
           const result = applyLines(request.text, suggestion.startLine, suggestion.endLine, suggestion.text);
           const wanted = "recent" in task ? task.after : withFill(s, task, task.expected);
           Object.assign(sample, { text: suggestion.text, stopType: r.stopType, timings: r.timings, exact: same(result, wanted) });
+          sample.verdict = await grade(s, result);
+        } catch (e) {
+          fail(sample, e);
+        }
+        await emit(sample);
+      }
+    }
+  }
+  for (const target of plan.targets) {
+    const format = completionFormat(target.format);
+    if (format.kind !== "instruct") continue;
+    for (const arm of plan.arms.filter(isInstructArm)) {
+      const items: readonly (ExecEditTask | ExecFimTask)[] = arm.startsWith("instruct-edit") ? plan.edits : plan.fim;
+      for (const task of items) {
+        const request = "recent" in task ? instructEditRequestFor(task, arm) : instructRequestFor(task, arm);
+        if (request === undefined) continue;
+        if (hooks.done?.has(key({ target: target.label, arm, task: task.id })) === true) continue;
+        const sample: ExecSample = {
+          target: target.label,
+          format: target.format,
+          arm,
+          task: task.id,
+          kind: task.kind,
+          set: "recent" in task ? undefined : task.set,
+        };
+        try {
+          const rendered = format.render(request);
+          const r = await completeChat(
+            [
+              { role: "system", content: rendered.system },
+              { role: "user", content: rendered.user },
+              { role: "assistant", content: rendered.prefill },
+            ],
+            base(target, plan.editTokens),
+          );
+          const answer = format.parse(r.text, rendered);
+          const s = spec(task.spec);
+          const result = applyInstruct(request.text, request.cursor, answer);
+          const wanted = "recent" in task ? task.after : withFill(s, task, task.expected);
+          Object.assign(sample, { text: r.text, stopType: r.stopType, timings: r.timings, exact: same(result, wanted) });
           sample.verdict = await grade(s, result);
         } catch (e) {
           fail(sample, e);
@@ -567,8 +664,13 @@ async function main(): Promise<void> {
   const { fim, edits } = planTasks(specs, o);
   const kinds = new Set(o.models.map((m) => completionFormat(m.format).kind));
   const asCompletion = o.arms.some((a) => isEditArm(a) && a.startsWith("edit-as-completion"));
-  const wantsFim = kinds.has("fim") || (kinds.has("edit") && asCompletion);
-  const wantsEdit = kinds.has("edit") && o.arms.some((a) => a === "edit" || a === "edit-no-history");
+  const wantsFim =
+    kinds.has("fim") ||
+    (kinds.has("edit") && asCompletion) ||
+    (kinds.has("instruct") && o.arms.some((a) => isInstructArm(a) && !a.startsWith("instruct-edit")));
+  const wantsEdit =
+    (kinds.has("edit") && o.arms.some((a) => a === "edit" || a === "edit-no-history")) ||
+    (kinds.has("instruct") && o.arms.some((a) => a.startsWith("instruct-edit")));
   const plan0 = { fim: wantsFim ? fim : [], edits: wantsEdit ? edits : [] };
   if (plan0.fim.length + plan0.edits.length === 0) throw new Error("no tasks match");
   let baseUrl = o.server;

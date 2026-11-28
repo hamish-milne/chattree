@@ -1,0 +1,315 @@
+/**
+ * The instruct format: a general chat model, not one trained for completion, is shown the project and the file in a fixed layout and answers in a
+ * small grammar that covers all the jobs of a code editor at once.
+ *
+ *   <insert>TEXT</insert>              text to put at the cursor (empty: nothing there)
+ *   <edit line="N">TEXT</edit>         replace line N (or lines "N-M") with TEXT
+ *   <edit after="N">TEXT</edit>        add TEXT after line N (0: at the top of the file)
+ *
+ * so a completion, the import it needs, a next edit, and "rewrite this selection as I say" are the same request with a different `kind`. The
+ * answer starts with `<insert>` already written (the prefill), so the first thing a model does is write, or close, the insertion, and the
+ * editor can show it as ghost text as soon as `</insert>` arrives; edits follow and are checked against the file before they are offered.
+ *
+ * The prompt is laid out for a server that keeps the start of the last prompt: what does not change comes first (instructions, notes, other files),
+ * then the log of the person's changes, which only grows, and the window of the file last, numbered as the file is now, so a line number in an
+ * answer never depends on the model having applied a diff in its head.
+ */
+import type { ContextFile, InstructFormat, RecentChange } from "./format.ts";
+
+export type InstructKind = "complete" | "next_edit" | "rewrite";
+
+/** A change in the person's log: who made it says whether to trust it as a direction. */
+export interface InstructChange extends RecentChange {
+  source?: "user" | "suggestion" | "rejected" | undefined;
+}
+
+export interface InstructRequest {
+  /** The file being edited, and its text now. */
+  path: string;
+  text: string;
+  /** The cursor, as an offset into `text`. */
+  cursor: number;
+  kind: InstructKind;
+  /** For `rewrite`: what the person asked for, and the lines (from 1, inclusive) it is about; no lines means "at the cursor". */
+  instruction?: string | undefined;
+  selection?: { start: number; end: number } | undefined;
+  /** Conventions of the project, and whether to say them once more just above the task, where the model reads them last. */
+  notes?: string | undefined;
+  remindNotes?: boolean | undefined;
+  /** Other files, whole, most relevant first. */
+  files?: readonly ContextFile[] | undefined;
+  /** The person's changes, oldest first. */
+  changes?: readonly InstructChange[] | undefined;
+  /** How many characters of the file to show (default 24,000): all of it if it fits, else the largest window round the cursor, with the head. */
+  budgetChars?: number | undefined;
+}
+
+export interface RenderedInstruct {
+  system: string;
+  user: string;
+  /** Written for the model: its answer continues from here. */
+  prefill: string;
+  /** The lines shown, as ranges from 1, inclusive, and how many lines the file has. */
+  shown: readonly (readonly [number, number])[];
+  lineCount: number;
+  cursorLine: number;
+}
+
+export type InstructEdit = { kind: "replace"; start: number; end: number; text: string } | { kind: "after"; line: number; text: string };
+
+export interface InstructAnswer {
+  insert: string;
+  edits: InstructEdit[];
+  /** What was left out or went wrong, in words, for logs. */
+  problems: string[];
+}
+
+const PREFILL = "<insert>";
+const DEFAULT_BUDGET = 24_000;
+
+export const INSTRUCT_SYSTEM = `You are the editing engine of a code editor. You are shown the project notes, some read-only files, the person's recent changes, and the file being edited, with its lines numbered and the cursor marked <cursor/>.
+
+Answer ONLY with these blocks, with no explanation and no code fences:
+
+<insert>TEXT</insert>          text to put at the cursor. Empty (<insert></insert>) when nothing goes there.
+<edit line="N">TEXT</edit>     replace line N, or lines "N-M", with TEXT.
+<edit after="N">TEXT</edit>    add TEXT after line N (0 is the top of the file).
+
+Your answer always starts with <insert>. TEXT is exact code with its indentation, without the line numbers. Follow the project notes. Never change a line you were not asked about. Keep the answer short.
+
+Tasks:
+- complete: write what the person is about to type at the cursor. If it needs something elsewhere in the file (an import, a declaration), add an edit block for it after the insert.
+- next_edit: the person's changes may need more changes elsewhere in the file. Leave the insert empty and give only the edit blocks. If nothing is needed, answer <insert></insert> alone.
+- rewrite: do what the instruction says to the lines named (or insert at the cursor if none).
+
+Examples (the file shown is not the one you will be given):
+
+task complete, cursor in "const d = parseISO(<cursor/>" and no import of parseISO:
+<insert>day);</insert>
+<edit after="1">import { parseISO } from "date-fns";</edit>
+
+task next_edit, after "- 12| sum(items)" became "+ 12| sumCents(items)" and line 30 still says "  return sum(rows);":
+<insert></insert>
+<edit line="30">  return sumCents(rows);</edit>
+
+task rewrite lines 5-6, instruction "return null on a parse error":
+<insert></insert>
+<edit line="5-6">  const d = parse(day) ?? null;
+  return { total, d };</edit>`;
+
+// ---- the window ---------------------------------------------------------------------------------------------------
+
+const IMPORT_LINE = /^\s*(import\b|export .* from\b|from\b .* import\b|using\b|#include\b|use\b|package\b|(const|let|var)\b.*\brequire\()/;
+
+/** The lines to show, as sorted ranges from 1 inclusive: the whole file if it fits, else the head with the largest window round the cursor. */
+export function chooseWindow(lines: readonly string[], cursorLine: number, budgetChars: number): [number, number][] {
+  const n = lines.length;
+  const cost = (i: number): number => (lines[i - 1]?.length ?? 0) + 8;
+  let total = 0;
+  for (let i = 1; i <= n; i++) total += cost(i);
+  if (total <= budgetChars) return [[1, n]];
+
+  // The head: the imports at the top of the file, which an added import is placed by.
+  let head = 0;
+  for (let i = 1; i <= Math.min(n, 60); i++) if (IMPORT_LINE.test(lines[i - 1] ?? "")) head = i;
+  let left = budgetChars;
+  for (let i = 1; i <= head; i++) left -= cost(i);
+  if (left < 0) {
+    head = 0;
+    left = budgetChars;
+  }
+  const at = Math.min(Math.max(cursorLine, 1), n);
+  let from = at;
+  let to = at;
+  left -= cost(at);
+  // Grow one line each way in turn until nothing more fits (the side that has run out of lines or room stops).
+  for (;;) {
+    let grew = false;
+    if (from > 1 && cost(from - 1) <= left) {
+      from--;
+      left -= cost(from);
+      grew = true;
+    }
+    if (to < n && cost(to + 1) <= left) {
+      to++;
+      left -= cost(to);
+      grew = true;
+    }
+    if (!grew) break;
+  }
+  const ranges: [number, number][] = head > 0 && from > head + 1 ? [[1, head]] : [];
+  if (ranges.length === 0 && head > 0) from = 1;
+  ranges.push([from, to]);
+  return ranges;
+}
+
+const lineStarts = (text: string): number[] => {
+  const starts = [0];
+  for (let i = 0; i < text.length; i++) if (text[i] === "\n") starts.push(i + 1);
+  return starts;
+};
+
+/** The line (from 1) an offset is on. */
+function lineOf(starts: readonly number[], offset: number): number {
+  let line = 1;
+  for (let i = 0; i < starts.length; i++) {
+    if ((starts[i] ?? 0) <= offset) line = i + 1;
+    else break;
+  }
+  return line;
+}
+
+// ---- the prompt ---------------------------------------------------------------------------------------------------
+
+const diffBlock = (c: InstructChange): string => {
+  const side = (text: string, mark: string, from: number): string =>
+    text === ""
+      ? ""
+      : text
+          .replace(/\n$/, "")
+          .split("\n")
+          .map((l, i) => `${mark} ${from + i}| ${l}\n`)
+          .join("");
+  return `<changes path="${c.path}" source="${c.source ?? "user"}">\n${side(c.original, "-", c.start)}${side(c.updated, "+", c.start)}</changes>\n`;
+};
+
+export function renderInstruct(req: InstructRequest): RenderedInstruct {
+  const lines = req.text.split("\n");
+  const starts = lineStarts(req.text);
+  const cursorLine = lineOf(starts, req.cursor);
+  const shown = chooseWindow(lines, cursorLine, req.budgetChars ?? DEFAULT_BUDGET);
+
+  const body: string[] = [];
+  shown.forEach(([from, to], k) => {
+    if (k > 0) body.push("…");
+    for (let i = from; i <= to; i++) {
+      let line = lines[i - 1] ?? "";
+      if (i === cursorLine) {
+        const col = req.cursor - (starts[i - 1] ?? 0);
+        line = `${line.slice(0, col)}<cursor/>${line.slice(col)}`;
+      }
+      body.push(`${i}| ${line}`);
+    }
+  });
+  const whole = shown.length === 1 && shown[0]?.[0] === 1 && shown[0]?.[1] === lines.length;
+  const range = whole ? "" : ` lines="${shown.map(([a, b]) => `${a}-${b}`).join(",")} of ${lines.length}"`;
+
+  const parts: string[] = [];
+  if (req.notes !== undefined && req.notes !== "") parts.push(`<notes>\n${req.notes}\n</notes>\n`);
+  for (const f of req.files ?? []) parts.push(`<file path="${f.path}">\n${f.text.replace(/\n$/, "")}\n</file>\n`);
+  for (const c of req.changes ?? []) parts.push(diffBlock(c));
+  parts.push(`<current path="${req.path}"${range}>\n${body.join("\n")}\n</current>\n`);
+  if (req.remindNotes === true && req.notes !== undefined && req.notes !== "") parts.push(`Remember: ${req.notes.replace(/\n/g, " ")}\n`);
+  const sel =
+    req.selection === undefined
+      ? ""
+      : ` lines="${req.selection.start === req.selection.end ? req.selection.start : `${req.selection.start}-${req.selection.end}`}"`;
+  parts.push(req.kind === "rewrite" ? `<task kind="rewrite"${sel}>${req.instruction ?? ""}</task>` : `<task kind="${req.kind}"/>`);
+  return { system: INSTRUCT_SYSTEM, user: parts.join(""), prefill: PREFILL, shown, lineCount: lines.length, cursorLine };
+}
+
+// ---- the answer ---------------------------------------------------------------------------------------------------
+
+const oneNewlineOff = (s: string): string => s.replace(/^\n/, "").replace(/\n$/, "");
+
+/** What the model wrote (after the prefill, or with it) as an insertion and edits; nothing here is checked against the file yet. */
+export function parseInstruct(output: string, rendered: Pick<RenderedInstruct, "prefill">): InstructAnswer {
+  const problems: string[] = [];
+  let text = output.replace(/^```[a-z]*\n/, "").replace(/\n```\s*$/, "");
+  if (!text.startsWith(rendered.prefill)) text = rendered.prefill + text;
+  const open = rendered.prefill.length;
+  const close = text.indexOf("</insert>", open);
+  const firstEdit = text.indexOf("<edit", open);
+  let insert = "";
+  let rest: string;
+  if (close >= 0 && (firstEdit < 0 || close < firstEdit)) {
+    insert = text.slice(open, close);
+    rest = text.slice(close + "</insert>".length);
+  } else if (firstEdit >= 0) {
+    insert = text.slice(open, firstEdit).replace(/\n$/, "");
+    problems.push("the insertion was not closed");
+    rest = text.slice(firstEdit);
+  } else {
+    problems.push("the insertion was not closed and nothing followed it: left out as probably cut short");
+    rest = "";
+  }
+  const edits: InstructEdit[] = [];
+  const re = /<edit\s+(line|after)="(\d+)(?:-(\d+))?"\s*>([\s\S]*?)<\/edit>/g;
+  let last = 0;
+  for (let m = re.exec(rest); m !== null; m = re.exec(rest)) {
+    last = re.lastIndex;
+    const a = Number(m[2]);
+    const content = oneNewlineOff(m[4] ?? "");
+    if (m[1] === "after") edits.push({ kind: "after", line: a, text: content });
+    else {
+      const b = m[3] === undefined ? a : Number(m[3]);
+      if (b < a) problems.push(`edit of lines ${a}-${b} runs backwards`);
+      else edits.push({ kind: "replace", start: a, end: b, text: content });
+    }
+  }
+  if (/<edit\b/.test(rest.slice(last))) problems.push("the last edit was not closed: left out as probably cut short");
+  return { insert, edits, problems };
+}
+
+/** The answer's blocks that fit the file: the lines exist and were shown, no two edits meet, and an edit does not touch the line the insertion is in. */
+export function checkInstruct(
+  answer: InstructAnswer,
+  rendered: Pick<RenderedInstruct, "shown" | "lineCount" | "cursorLine">,
+): InstructAnswer {
+  const problems = [...answer.problems];
+  const isShown = (n: number): boolean => rendered.shown.some(([a, b]) => n >= a && n <= b);
+  const kept: InstructEdit[] = [];
+  const taken: [number, number][] = [];
+  for (const e of answer.edits) {
+    const [a, b] = e.kind === "replace" ? [e.start, e.end] : [e.line, e.line];
+    const label = e.kind === "replace" ? `lines ${a}-${b}` : `after ${a}`;
+    const lines = e.kind === "replace" ? Array.from({ length: b - a + 1 }, (_, i) => a + i) : e.line === 0 ? [] : [e.line];
+    if (e.kind === "replace" && (a < 1 || b > rendered.lineCount)) problems.push(`edit of ${label} is outside the file`);
+    else if (e.kind === "after" && e.line > rendered.lineCount) problems.push(`edit ${label} is outside the file`);
+    else if (!lines.every(isShown)) problems.push(`edit of ${label} is outside what was shown`);
+    else if (e.kind === "replace" && answer.insert !== "" && a <= rendered.cursorLine && rendered.cursorLine <= b)
+      problems.push(`edit of ${label} is on the line of the insertion`);
+    else {
+      // Two replacements may not share a line; an addition may sit beside anything but inside a replaced range.
+      const span: [number, number] = e.kind === "replace" ? [a, b] : [a + 0.5, a + 0.5];
+      if (taken.some(([x, y]) => span[0] <= y && x <= span[1])) problems.push(`edit of ${label} overlaps another`);
+      else {
+        taken.push(span);
+        kept.push(e);
+      }
+    }
+  }
+  return { insert: answer.insert, edits: kept, problems };
+}
+
+/** The text with the answer made: the insertion at the cursor and each edit, all in the numbering of `text` as it was. */
+export function applyInstruct(text: string, cursor: number, answer: InstructAnswer): string {
+  const starts = lineStarts(text);
+  const count = starts.length;
+  const lineStart = (n: number): number => (n > count ? text.length : (starts[n - 1] ?? text.length));
+  const ops: { from: number; to: number; text: string; order: number }[] = [];
+  if (answer.insert !== "") ops.push({ from: cursor, to: cursor, text: answer.insert, order: 1 });
+  for (const e of answer.edits) {
+    if (e.kind === "replace") {
+      const from = lineStart(e.start);
+      const endsWithNewline = e.end < count;
+      const to = endsWithNewline ? lineStart(e.end + 1) : text.length;
+      ops.push({ from, to, text: endsWithNewline ? `${e.text}\n` : e.text, order: 0 });
+    } else if (e.line >= count) {
+      // After the last line, which may or may not end in a newline (an empty last line is the end of the newline before it).
+      const lastEmpty = text.endsWith("\n");
+      ops.push({ from: text.length, to: text.length, text: lastEmpty ? `${e.text}\n` : `\n${e.text}`, order: 0 });
+    } else ops.push({ from: lineStart(e.line + 1), to: lineStart(e.line + 1), text: `${e.text}\n`, order: 0 });
+  }
+  ops.sort((a, b) => b.from - a.from || b.order - a.order);
+  let out = text;
+  for (const op of ops) out = out.slice(0, op.from) + op.text + out.slice(op.to);
+  return out;
+}
+
+export const instruct: InstructFormat = {
+  kind: "instruct",
+  id: "instruct",
+  render: renderInstruct,
+  parse: (output, rendered) => checkInstruct(parseInstruct(output, rendered), rendered),
+};
