@@ -6,9 +6,10 @@ import { promisify } from "node:util";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, test } from "node:test";
-import { sweepNextEdit, zeta21 } from "../../providers/completion/index.ts";
+import { sweepNextEdit, zeta21, type EditRequest } from "../../providers/completion/index.ts";
 import {
   execRowFor,
+  editRequestFor,
   noteNear,
   requestFor,
   parseExecArgs,
@@ -134,6 +135,21 @@ describe("the suite", () => {
         `${t.id}: the natural answer is right without the stub`,
       );
     }
+  });
+
+  test("a fill-in task becomes a next-edit request: the file with the gap empty, the cursor in the gap, and nothing recent", () => {
+    const t = fimTasksOf(suite.find((x) => x.id === "cross-money") as Spec)[0] as ExecFimTask;
+    const r = editRequestFor(t, "edit-as-completion") as EditRequest;
+    assert.equal(r.text, t.prefix + t.suffix);
+    assert.equal(r.text.slice(0, r.cursor), t.prefix);
+    assert.equal(r.recentChanges, undefined);
+    assert.equal(editRequestFor(t, "edit-as-completion+files")?.files?.[0]?.path, "money.js");
+    assert.equal(editRequestFor(t, "edit-as-completion+notes-near"), undefined);
+    assert.equal(editRequestFor(t, "completion"), undefined);
+    const n = fimTasksOf(suite.find((x) => x.id === "notes-ids") as Spec)[0] as ExecFimTask;
+    const near = editRequestFor(n, "edit-as-completion+notes-near") as EditRequest;
+    assert.match(near.text.slice(0, near.cursor), /\/\/ Ids are 1-based.*\n {2}$/);
+    assert.equal(editRequestFor(n, "edit-as-completion+files"), undefined);
   });
 
   test("the near-note arm puts the note on the line above the one being written, at its indentation", () => {
@@ -311,7 +327,7 @@ describe("the run", () => {
         { label: "small", format: "sweep-next-edit-1.5b", model: "oracle" },
         { label: "zeta", format: "zeta-2.1", model: "oracle" },
       ],
-      arms: ["completion", "infill"],
+      arms: ["completion", "infill", "edit"],
       specs,
       fim: fimTasks,
       edits,
@@ -322,6 +338,26 @@ describe("the run", () => {
     };
   });
   after(() => server.close());
+
+  test("a next-edit model is given the fill-in tasks by the edit-as-completion arms, and the edits without history by edit-no-history", async () => {
+    const small = {
+      ...plan,
+      targets: plan.targets.filter((t) => t.label === "sweep"),
+      fim: plan.fim.slice(0, 3),
+      edits: plan.edits.slice(0, 3),
+    };
+    const samples = await runExecSamples({
+      ...small,
+      arms: ["edit", "edit-no-history", "edit-as-completion", "edit-as-completion+files", "edit-as-completion+notes-near"],
+    });
+    const of = (a: string) => samples.filter((x) => x.arm === a);
+    assert.equal(of("edit").length, 3);
+    assert.equal(of("edit-no-history").length, 3);
+    assert.equal(of("edit-as-completion").length, 3);
+    assert.equal(of("edit-as-completion+files").length, 0, "these three tasks have no other files");
+    assert.ok(of("edit-as-completion").every((x) => x.verdict !== undefined && x.set === "single"));
+    assert.ok(of("edit").every((x) => x.verdict === "pass"));
+  });
 
   test("fill-in-the-middle formats get the fill-in tasks by each arm and the next-edit format gets the edits", async () => {
     asked.length = 0;
@@ -463,7 +499,7 @@ describe("the command", () => {
     assert.equal(o.filters, false);
     assert.throws(() => parseExecArgs(["--model", "nope"]), /NAME=FORMAT/);
     assert.throws(() => parseExecArgs(["--model", "a=nonsense"]), /unknown/i);
-    assert.throws(() => parseExecArgs(["--arms", "edit"]), /unknown arm/);
+    assert.throws(() => parseExecArgs(["--arms", "nonsense"]), /unknown arm/);
     assert.throws(() => parseExecArgs(["--wat"]), /unknown option/);
   });
 

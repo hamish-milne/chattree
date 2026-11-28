@@ -12,7 +12,11 @@
  *   node tools/exec-bench.ts --summarize bench-runs/exec-a,bench-runs/exec-b --out bench-runs/exec-all   (the samples of several runs, together)
  *
  * --model NAME=FORMAT (repeatable), --server URL and --yes are as for `tools/completion-bench.ts`. --arms completion,infill (fill-in-the-middle
- * formats only; default both). --limit N: only N tasks of each kind, spread evenly through the suite. --only TEXT: tasks whose id has TEXT in it.
+ * formats only; default both), `edit` for the edit tasks. The others: `completion+files` and `infill+files` (the other files of a cross-file task in the
+ * prompt), `completion+notes`, `completion+notes-file` and `completion+notes-near` (the note at the top of the file, as a pseudo-file, and as a
+ * comment above the line being written), and for a next-edit format `edit-no-history` (the edit tasks without the recent change) and
+ * `edit-as-completion`, `edit-as-completion+files`, `edit-as-completion+notes-near` (the fill-in tasks as a file with a gap and the cursor in it). A
+ * model is only given the arms its format has. --limit N: only N tasks of each kind, spread evenly through the suite. --only TEXT: tasks whose id has TEXT in it.
  * --max-tokens N (default 128; 512 for edits), --timeout-seconds N (default 180), --no-filters (do not score the answer as it would be shown),
  * --out DIR, --resume DIR. The code that models write is run in a child process with no access to files, processes or the network, which is
  * enough for a test of a local model and not a defence against code made to attack.
@@ -32,6 +36,7 @@ import {
   completionFormat,
   shown,
   type CompleteOptions,
+  type EditRequest,
   type FimRequest,
   type Timings,
 } from "../providers/completion/index.ts";
@@ -57,7 +62,11 @@ export type ExecArm =
   | "completion+notes"
   | "completion+notes-file"
   | "completion+notes-near"
-  | "edit";
+  | "edit"
+  | "edit-no-history"
+  | "edit-as-completion"
+  | "edit-as-completion+files"
+  | "edit-as-completion+notes-near";
 export type ExecTaskKind = ExecKind | "rename" | "call-site";
 /** A row of the summary can also be a part of the suite. */
 export type ExecRowKind = ExecTaskKind | "all" | `set:${string}`;
@@ -70,10 +79,45 @@ export const FIM_ARMS: readonly ExecArm[] = [
   "completion+notes-file",
   "completion+notes-near",
 ];
+/**
+ * The arms for a next-edit format. `edit` is the edit tasks as they are made; `edit-no-history` the same without the recent change, to
+ * see what the history is worth; `edit-as-completion*` give the fill-in tasks to an edit model as a file with a gap and the cursor in
+ * it, apply what it proposes and run the result, which is what a next-edit model as a completion model would do.
+ */
+export const EDIT_ARMS: readonly ExecArm[] = [
+  "edit",
+  "edit-no-history",
+  "edit-as-completion",
+  "edit-as-completion+files",
+  "edit-as-completion+notes-near",
+];
+export const ALL_ARMS: readonly ExecArm[] = [...FIM_ARMS, ...EDIT_ARMS];
+const isEditArm = (arm: ExecArm): boolean => EDIT_ARMS.includes(arm);
+
+/** A fill-in task as a request to a next-edit format: the file with the gap empty, the cursor in the gap, nothing recent. */
+export function editRequestFor(task: ExecFimTask, arm: ExecArm): EditRequest | undefined {
+  const text = task.prefix + task.suffix;
+  const base: EditRequest = { path: task.path, text, before: text, cursor: task.prefix.length };
+  switch (arm) {
+    case "edit-as-completion":
+      return base;
+    case "edit-as-completion+files":
+      return task.context.length === 0 ? undefined : { ...base, files: task.context };
+    case "edit-as-completion+notes-near": {
+      if (task.notes === undefined) return undefined;
+      const prefix = noteNear(task.notes, task.prefix);
+      const noted = prefix + task.suffix;
+      return { ...base, text: noted, before: noted, cursor: prefix.length };
+    }
+    default:
+      return undefined;
+  }
+}
+
 /** The arms that run on every task; the others need the task to have files or notes to give. */
 export const PLAIN_ARMS: readonly ExecArm[] = ["completion", "infill"];
 /** The default: what the suite measured before the context arms were added. */
-export const DEFAULT_ARMS: readonly ExecArm[] = [...PLAIN_ARMS];
+export const DEFAULT_ARMS: readonly ExecArm[] = [...PLAIN_ARMS, "edit"];
 
 /** The note, as a comment at the top of the file being completed. */
 export const noteBanner = (notes: string): string =>
@@ -110,6 +154,10 @@ export function requestFor(task: ExecFimTask, arm: ExecArm): FimRequest | undefi
     case "completion+notes-file":
       return task.notes === undefined ? undefined : { ...req, files: [{ path: "NOTES.md", text: task.notes }] };
     case "edit":
+    case "edit-no-history":
+    case "edit-as-completion":
+    case "edit-as-completion+files":
+    case "edit-as-completion+notes-near":
       break;
   }
   return undefined;
@@ -225,30 +273,46 @@ export async function runExecSamples(
   }
 
   for (const target of plan.targets) {
-    for (const task of plan.edits) {
-      const format = completionFormat(target.format);
-      if (format.kind !== "edit") continue;
-      if (hooks.done?.has(key({ target: target.label, arm: "edit", task: task.id })) === true) continue;
-      const sample: ExecSample = { target: target.label, format: target.format, arm: "edit", task: task.id, kind: task.kind };
-      try {
-        const rendered = format.render({
-          path: task.path,
-          text: task.stale,
-          before: spec(task.spec).reference,
-          cursor: task.cursor,
-          recentChanges: [task.recent],
-          linesAfter: task.linesAfter,
-        });
-        const r = await completeRaw(rendered, base(target, plan.editTokens));
-        const suggestion = format.parse(r.text, rendered);
-        const s = spec(task.spec);
-        const result = applyLines(task.stale, suggestion.startLine, suggestion.endLine, suggestion.text);
-        Object.assign(sample, { text: suggestion.text, stopType: r.stopType, timings: r.timings, exact: same(result, task.after) });
-        sample.verdict = await grade(s, result);
-      } catch (e) {
-        fail(sample, e);
+    const format = completionFormat(target.format);
+    if (format.kind !== "edit") continue;
+    for (const arm of plan.arms.filter(isEditArm)) {
+      const items: readonly (ExecEditTask | ExecFimTask)[] = arm === "edit" || arm === "edit-no-history" ? plan.edits : plan.fim;
+      for (const task of items) {
+        const request: EditRequest | undefined =
+          "recent" in task
+            ? {
+                path: task.path,
+                text: task.stale,
+                before: spec(task.spec).reference,
+                cursor: task.cursor,
+                recentChanges: arm === "edit" ? [task.recent] : [],
+                linesAfter: task.linesAfter,
+              }
+            : editRequestFor(task, arm);
+        if (request === undefined) continue;
+        if (hooks.done?.has(key({ target: target.label, arm, task: task.id })) === true) continue;
+        const sample: ExecSample = {
+          target: target.label,
+          format: target.format,
+          arm,
+          task: task.id,
+          kind: task.kind,
+          set: "recent" in task ? undefined : task.set,
+        };
+        try {
+          const rendered = format.render(request);
+          const r = await completeRaw(rendered, base(target, plan.editTokens));
+          const suggestion = format.parse(r.text, rendered);
+          const s = spec(task.spec);
+          const result = applyLines(request.text, suggestion.startLine, suggestion.endLine, suggestion.text);
+          const wanted = "recent" in task ? task.after : withFill(s, task, task.expected);
+          Object.assign(sample, { text: suggestion.text, stopType: r.stopType, timings: r.timings, exact: same(result, wanted) });
+          sample.verdict = await grade(s, result);
+        } catch (e) {
+          fail(sample, e);
+        }
+        await emit(sample);
       }
-      await emit(sample);
     }
   }
   return out;
@@ -313,7 +377,7 @@ export function summarizeExec(samples: readonly ExecSample[]): { rows: ExecRow[]
   const targets = [...new Set(samples.map((s) => s.target))];
   const rows: ExecRow[] = [];
   for (const t of targets) {
-    for (const a of [...FIM_ARMS, "edit"] as const) {
+    for (const a of ALL_ARMS) {
       const mine = samples.filter((s) => s.target === t && s.arm === a);
       if (mine.length === 0) continue;
       const kinds = [...new Set(mine.map((s) => s.kind))].sort();
@@ -400,7 +464,7 @@ export function parseExecArgs(argv: readonly string[]): ExecCliOptions {
         o.arms = value()
           .split(",")
           .map((x) => {
-            if (!(FIM_ARMS as readonly string[]).includes(x)) throw new Error(`unknown arm ${x}; known: ${FIM_ARMS.join(", ")}`);
+            if (!(ALL_ARMS as readonly string[]).includes(x)) throw new Error(`unknown arm ${x}; known: ${ALL_ARMS.join(", ")}`);
             return x as ExecArm;
           });
         break;
@@ -501,8 +565,10 @@ async function main(): Promise<void> {
   if (o.models.length === 0) throw new Error("give at least one --model NAME=FORMAT");
   const specs = await loadSuite();
   const { fim, edits } = planTasks(specs, o);
-  const wantsFim = o.models.some((m) => completionFormat(m.format).kind === "fim");
-  const wantsEdit = o.models.some((m) => completionFormat(m.format).kind === "edit");
+  const kinds = new Set(o.models.map((m) => completionFormat(m.format).kind));
+  const asCompletion = o.arms.some((a) => isEditArm(a) && a.startsWith("edit-as-completion"));
+  const wantsFim = kinds.has("fim") || (kinds.has("edit") && asCompletion);
+  const wantsEdit = kinds.has("edit") && o.arms.some((a) => a === "edit" || a === "edit-no-history");
   const plan0 = { fim: wantsFim ? fim : [], edits: wantsEdit ? edits : [] };
   if (plan0.fim.length + plan0.edits.length === 0) throw new Error("no tasks match");
   let baseUrl = o.server;
