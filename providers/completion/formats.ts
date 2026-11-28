@@ -291,7 +291,6 @@ export const zeta21: EditFormat = {
 };
 
 const FORMATS: readonly CompletionFormat[] = [
-  instruct,
   qwenCoder,
   seedCoder,
   mellum,
@@ -300,6 +299,7 @@ const FORMATS: readonly CompletionFormat[] = [
   sweepNextEdit,
   sweepNextEditSmall,
   zeta21,
+  instruct,
 ];
 
 export function completionFormats(): readonly CompletionFormat[] {
