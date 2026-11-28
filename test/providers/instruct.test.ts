@@ -142,13 +142,28 @@ describe("the answer", () => {
     }
   });
 
-  test("the answer starts with an empty insertion for a next edit, so the model goes straight to the edits", () => {
-    const r = renderInstruct({ path: "a.ts", text: FILE, cursor: at("parseISO("), kind: "next_edit" });
-    assert.equal(r.prefill, "<insert></insert>");
-    const a = parseInstruct('\n<edit line="5">  const d = parseISO(day);</edit>', r);
+  test("the answer starts as the task forces it, and not at all for auto", () => {
+    const base = { path: "a.ts", text: FILE, cursor: at("parseISO(") };
+    assert.equal(renderInstruct({ ...base, kind: "auto" }).prefill, "");
+    assert.equal(renderInstruct({ ...base, kind: "complete" }).prefill, "<insert>");
+    const edit = renderInstruct({ ...base, kind: "next_edit" });
+    assert.equal(edit.prefill, "<edit ");
+    const a = parseInstruct('line="5">  const d = parseISO(day);</edit>', edit);
     assert.equal(a.insert, "");
     assert.deepEqual(a.edits, [{ kind: "replace", start: 5, end: 5, text: "  const d = parseISO(day);" }]);
-    assert.equal(renderInstruct({ path: "a.ts", text: FILE, cursor: at("parseISO("), kind: "complete" }).prefill, "<insert>");
+    assert.equal(renderInstruct({ ...base, kind: "rewrite", selection: { start: 5, end: 6 } }).prefill, '<edit line="5-6">');
+    assert.equal(renderInstruct({ ...base, kind: "rewrite" }).prefill, "<insert>");
+  });
+
+  test("with no prefill the answer may be an insertion and edits, edits alone, or nothing", () => {
+    const r = renderInstruct({ path: "a.ts", text: FILE, cursor: at("parseISO("), kind: "auto" });
+    const both = parseInstruct('<insert>day);</insert>\n<edit after="1">import x;</edit>', r);
+    assert.equal(both.insert, "day);");
+    assert.equal(both.edits.length, 1);
+    const only = parseInstruct('\n<edit line="6">  return total;</edit>', r);
+    assert.equal(only.insert, "");
+    assert.equal(only.edits.length, 1);
+    assert.deepEqual(parseInstruct("", r), { insert: "", edits: [], problems: [] });
   });
 
   test("an insertion repeating what follows the cursor has it cut off", () => {

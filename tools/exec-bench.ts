@@ -75,7 +75,9 @@ export type ExecArm =
   | "instruct+notes"
   | "instruct+notes-near"
   | "instruct-edit"
-  | "instruct-edit-no-history";
+  | "instruct-edit-no-history"
+  | "instruct-forced"
+  | "instruct-edit-forced";
 export type ExecTaskKind = ExecKind | "rename" | "call-site";
 /** A row of the summary can also be a part of the suite. */
 export type ExecRowKind = ExecTaskKind | "all" | `set:${string}`;
@@ -103,7 +105,8 @@ export const EDIT_ARMS: readonly ExecArm[] = [
 /**
  * The arms for the instruct format (a chat model, our own prompt: `providers/completion/instruct.ts`). `instruct` is the fill-in tasks; `+files`,
  * `+notes` (in the notes block) and `+notes-near` (also said again above the task) as for the other formats; `instruct-edit` is the edit tasks, with
- * the recent change in the log of changes, and `instruct-edit-no-history` without it.
+ * the recent change in the log of changes, and `instruct-edit-no-history` without it. These leave the model to decide what to answer (task `auto`, no
+ * prefill); `instruct-forced` and `instruct-edit-forced` force a completion and a next edit by starting the answer for it.
  */
 export const INSTRUCT_ARMS: readonly ExecArm[] = [
   "instruct",
@@ -112,16 +115,20 @@ export const INSTRUCT_ARMS: readonly ExecArm[] = [
   "instruct+notes-near",
   "instruct-edit",
   "instruct-edit-no-history",
+  "instruct-forced",
+  "instruct-edit-forced",
 ];
 export const ALL_ARMS: readonly ExecArm[] = [...FIM_ARMS, ...EDIT_ARMS, ...INSTRUCT_ARMS];
 const isInstructArm = (arm: ExecArm): boolean => INSTRUCT_ARMS.includes(arm);
 
 /** A fill-in task as a request to the instruct format: the file with the gap empty and the cursor in it. */
 export function instructRequestFor(task: ExecFimTask, arm: ExecArm): InstructRequest | undefined {
-  const base: InstructRequest = { path: task.path, text: task.prefix + task.suffix, cursor: task.prefix.length, kind: "complete" };
+  const base: InstructRequest = { path: task.path, text: task.prefix + task.suffix, cursor: task.prefix.length, kind: "auto" };
   switch (arm) {
     case "instruct":
       return base;
+    case "instruct-forced":
+      return { ...base, kind: "complete" };
     case "instruct+files":
       return task.context.length === 0 ? undefined : { ...base, files: task.context };
     case "instruct+notes":
@@ -139,8 +146,8 @@ export function instructEditRequestFor(task: ExecEditTask, arm: ExecArm): Instru
     path: task.path,
     text: task.stale,
     cursor: task.cursor,
-    kind: "next_edit",
-    ...(arm === "instruct-edit" ? { changes: [{ ...task.recent, source: "user" as const }] } : {}),
+    kind: arm === "instruct-edit-forced" ? "next_edit" : "auto",
+    ...(arm !== "instruct-edit-no-history" ? { changes: [{ ...task.recent, source: "user" as const }] } : {}),
   };
 }
 const isEditArm = (arm: ExecArm): boolean => EDIT_ARMS.includes(arm);
@@ -215,6 +222,8 @@ export function requestFor(task: ExecFimTask, arm: ExecArm): FimRequest | undefi
     case "instruct+notes-near":
     case "instruct-edit":
     case "instruct-edit-no-history":
+    case "instruct-forced":
+    case "instruct-edit-forced":
       break;
   }
   return undefined;

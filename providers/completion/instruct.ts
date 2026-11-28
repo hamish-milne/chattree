@@ -2,13 +2,14 @@
  * The instruct format: a general chat model, not one trained for completion, is shown the project and the file in a fixed layout and answers in a
  * small grammar that covers all the jobs of a code editor at once.
  *
- *   <insert>TEXT</insert>              text to put at the cursor (empty: nothing there)
+ *   <insert>TEXT</insert>              text to put at the cursor
  *   <edit line="N">TEXT</edit>         replace line N (or lines "N-M") with TEXT
  *   <edit after="N">TEXT</edit>        add TEXT after line N (0: at the top of the file)
  *
- * so a completion, the import it needs, a next edit, and "rewrite this selection as I say" are the same request with a different `kind`. The
- * answer starts with `<insert>` already written (the prefill), so the first thing a model does is write, or close, the insertion, and the
- * editor can show it as ghost text as soon as `</insert>` arrives; edits follow and are checked against the file before they are offered.
+ * so a completion, the import it needs, a next edit, and "rewrite this selection as I say" are the same request with a different `kind`. By
+ * default (`auto`) the model answers with what it thinks fit, an insertion first and then any edits, or nothing; a forced kind starts the answer for
+ * it (`<insert>`, `<edit `, `<edit line="A-B">`). The editor can show the insertion as ghost text as soon as `</insert>` arrives; edits are
+ * checked against the file before they are offered.
  *
  * The prompt is laid out for a server that keeps the start of the last prompt: what does not change comes first (instructions, notes, other files),
  * then the log of the person's changes, which only grows, and the window of the file last, numbered as the file is now, so a line number in an
@@ -17,7 +18,12 @@
 import { shown } from "./filters.ts";
 import type { ContextFile, InstructFormat, RecentChange } from "./format.ts";
 
-export type InstructKind = "complete" | "next_edit" | "rewrite";
+/**
+ * What the model is asked for. `auto` is the default: it answers with whatever it thinks fit, and nothing is written for it. The others force
+ * the answer to start a certain way (the prefill): `complete` with `<insert>`, `next_edit` with `<edit `, `rewrite` of named lines with
+ * `<edit line="FROM-TO">`.
+ */
+export type InstructKind = "auto" | "complete" | "next_edit" | "rewrite";
 
 /** A change in the person's log: who made it says whether to trust it as a direction. */
 export interface InstructChange extends RecentChange {
@@ -69,36 +75,34 @@ export interface InstructAnswer {
 }
 
 const OPEN = "<insert>";
-const EMPTY = "<insert></insert>";
 const DEFAULT_BUDGET = 24_000;
 
 export const INSTRUCT_SYSTEM = `You are the editing engine of a code editor. You are shown the project notes, some read-only files, the person's recent changes, and the file being edited, with its lines numbered and the cursor marked <cursor/>. Each line is shown as N| followed at once by the line's own text, so "12|  x = 1;" is line 12, indented by two spaces.
 
-Answer ONLY with these blocks, with no explanation and no code fences:
+Answer ONLY with these blocks, with no explanation and no code fences. Give what you think is useful: at most one <insert>, which comes first, then any number of <edit>s. If nothing is needed, write nothing at all.
 
-<insert>TEXT</insert>          text to put at the cursor. Empty (<insert></insert>) when nothing goes there.
+<insert>TEXT</insert>          text to put at the cursor.
 <edit line="N">TEXT</edit>     replace line N, or lines "N-M", with TEXT.
 <edit after="N">TEXT</edit>    add TEXT after line N (0 is the top of the file).
 
-Your answer starts with <insert>, which is already written for you (for next_edit, and for a rewrite of named lines, <insert></insert> is written and you go on with the edit blocks). TEXT is exact code with its indentation, without the line numbers. Follow the project notes. Never change a line you were not asked about. Keep the answer short.
+TEXT is exact code with its indentation, without the line numbers. Follow the project notes. Never change a line you were not asked about. Keep the answer short.
 
-Tasks:
+The task says what is wanted:
+- auto: the person has paused. Complete what they are typing at the cursor, if that is what is wanted, and make any edits their changes call for elsewhere.
 - complete: write what the person is about to type at the cursor. If it needs something elsewhere in the file (an import, a declaration), add an edit block for it after the insert.
-- next_edit: the person's changes may need more changes elsewhere in the file. The cursor is only where they were working: do not complete it. Give the edit blocks, one for each line that must change. If nothing is needed, write nothing more.
+- next_edit: the person's changes may need more changes elsewhere in the file. The cursor is only where they were working: do not complete it. Give one edit block for each line that must change.
 - rewrite: do what the instruction says to the lines named (or insert at the cursor if none).
 
 Examples (the file shown is not the one you will be given):
 
-task complete, cursor in "const d = parseISO(<cursor/>" and no import of parseISO:
+cursor in "const d = parseISO(<cursor/>" and no import of parseISO:
 <insert>day);</insert>
 <edit after="1">import { parseISO } from "date-fns";</edit>
 
-task next_edit, after "- 12|  sum(items)" became "+ 12|  sumCents(items)" and line 30 is "30|  return sum(rows);":
-<insert></insert>
+after "- 12|  sum(items)" became "+ 12|  sumCents(items)" and line 30 is "30|  return sum(rows);":
 <edit line="30">  return sumCents(rows);</edit>
 
-task rewrite lines 5-6, instruction "return null on a parse error":
-<insert></insert>
+rewrite lines 5-6, instruction "return null on a parse error":
 <edit line="5-6">  const d = parse(day) ?? null;
   return { total, d };</edit>`;
 
@@ -178,6 +182,14 @@ const diffBlock = (c: InstructChange): string => {
   return `<changes path="${c.path}" source="${c.source ?? "user"}">\n${side(c.original, "-", c.start)}${side(c.updated, "+", c.start)}</changes>\n`;
 };
 
+function prefillFor(req: InstructRequest): string {
+  const sel = req.selection;
+  if (req.kind === "auto") return "";
+  if (req.kind === "next_edit") return "<edit ";
+  if (req.kind === "rewrite" && sel !== undefined) return `<edit line="${sel.start === sel.end ? sel.start : `${sel.start}-${sel.end}`}">`;
+  return OPEN;
+}
+
 export function renderInstruct(req: InstructRequest): RenderedInstruct {
   const lines = req.text.split("\n");
   const starts = lineStarts(req.text);
@@ -210,9 +222,9 @@ export function renderInstruct(req: InstructRequest): RenderedInstruct {
       ? ""
       : ` lines="${req.selection.start === req.selection.end ? req.selection.start : `${req.selection.start}-${req.selection.end}`}"`;
   parts.push(req.kind === "rewrite" ? `<task kind="rewrite"${sel}>${req.instruction ?? ""}</task>` : `<task kind="${req.kind}"/>`);
-  // Where the task is about edits and not about the cursor, the insertion is already written, empty: a model left to write it would complete the
-  // line the cursor is on (the end of a renamed word) when it should be changing the rest.
-  const prefill = req.kind === "next_edit" || (req.kind === "rewrite" && req.selection !== undefined) ? EMPTY : OPEN;
+  // The answer's first words, for a task that is forced; `auto` leaves them to the model. (An empty insertion cannot be the prefill: the model reads
+  // it as a finished answer and stops.)
+  const prefill = prefillFor(req);
   return {
     system: INSTRUCT_SYSTEM,
     user: parts.join(""),
@@ -234,21 +246,24 @@ export function parseInstruct(output: string, rendered: Pick<RenderedInstruct, "
   const problems: string[] = [];
   let text = output.replace(/^```[a-z]*\n/, "").replace(/\n```\s*$/, "");
   if (!text.startsWith(rendered.prefill)) text = rendered.prefill + text;
-  const open = OPEN.length;
-  const close = text.indexOf("</insert>", open);
-  const firstEdit = text.indexOf("<edit", open);
+  text = text.replace(/^\s+/, "");
   let insert = "";
-  let rest: string;
-  if (close >= 0 && (firstEdit < 0 || close < firstEdit)) {
-    insert = text.slice(open, close);
-    rest = text.slice(close + "</insert>".length);
-  } else if (firstEdit >= 0) {
-    insert = text.slice(open, firstEdit).replace(/\n$/, "");
-    problems.push("the insertion was not closed");
-    rest = text.slice(firstEdit);
-  } else {
-    problems.push("the insertion was not closed and nothing followed it: left out as probably cut short");
-    rest = "";
+  let rest = text;
+  if (text.startsWith(OPEN)) {
+    const open = OPEN.length;
+    const close = text.indexOf("</insert>", open);
+    const firstEdit = text.indexOf("<edit", open);
+    if (close >= 0 && (firstEdit < 0 || close < firstEdit)) {
+      insert = text.slice(open, close);
+      rest = text.slice(close + "</insert>".length);
+    } else if (firstEdit >= 0) {
+      insert = text.slice(open, firstEdit).replace(/\n$/, "");
+      problems.push("the insertion was not closed");
+      rest = text.slice(firstEdit);
+    } else {
+      problems.push("the insertion was not closed and nothing followed it: left out as probably cut short");
+      rest = "";
+    }
   }
   const edits: InstructEdit[] = [];
   const re = /<edit\s+(line|after)="(\d+)(?:-(\d+))?"\s*>([\s\S]*?)<\/edit>/g;

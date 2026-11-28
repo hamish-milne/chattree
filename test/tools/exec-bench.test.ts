@@ -155,11 +155,11 @@ describe("the suite", () => {
     assert.equal(editRequestFor(n, "edit-as-completion+files"), undefined);
   });
 
-  test("a fill-in task is a request to the instruct format: the file with the gap empty, a complete task, the other files and notes as asked", () => {
+  test("a fill-in task is a request to the instruct format: the file with the gap empty, an auto task, the other files and notes as asked", () => {
     const t = fimTasksOf(suite.find((x) => x.id === "cross-money") as Spec)[0] as ExecFimTask;
     const r = instructRequestFor(t, "instruct") as InstructRequest;
     assert.equal(r.text, t.prefix + t.suffix);
-    assert.equal(r.kind, "complete");
+    assert.equal(r.kind, "auto");
     assert.equal(instructRequestFor(t, "instruct+files")?.files?.[0]?.path, "money.js");
     assert.equal(instructRequestFor(t, "instruct+notes"), undefined);
     const n = fimTasksOf(suite.find((x) => x.id === "notes-ids") as Spec)[0] as ExecFimTask;
@@ -169,7 +169,8 @@ describe("the suite", () => {
     const e = editTasksOf(suite.find((x) => x.id === "clamp") as Spec)[0] as ReturnType<typeof editTasksOf>[number];
     assert.equal(instructEditRequestFor(e, "instruct-edit").changes?.[0]?.source, "user");
     assert.equal(instructEditRequestFor(e, "instruct-edit-no-history").changes, undefined);
-    assert.equal(instructEditRequestFor(e, "instruct-edit").kind, "next_edit");
+    assert.equal(instructEditRequestFor(e, "instruct-edit").kind, "auto");
+    assert.equal(instructEditRequestFor(e, "instruct-edit-forced").kind, "next_edit");
   });
 
   test("the near-note arm puts the note on the line above the one being written, at its indentation", () => {
@@ -314,16 +315,22 @@ describe("the run", () => {
         if (rq.url === "/v1/chat/completions") {
           const messages = body["messages"] as { role: string; content: string }[];
           const user = messages.find((m) => m.role === "user")?.content ?? "";
-          let answer = "</insert>";
-          const fill = fimTasks.find((t) => renderInstruct(instructRequestFor(t, "instruct") as InstructRequest).user === user);
+          const prefill = messages.find((m) => m.role === "assistant")?.content ?? "";
+          let answer = "";
+          const fill = fimTasks.find((t) =>
+            ["instruct", "instruct-forced"].some(
+              (a) => renderInstruct(instructRequestFor(t, a as ExecArm) as InstructRequest).user === user,
+            ),
+          );
           const edit = edits.find((t) =>
-            ["instruct-edit", "instruct-edit-no-history"].some(
+            ["instruct-edit", "instruct-edit-no-history", "instruct-edit-forced"].some(
               (a) => renderInstruct(instructEditRequestFor(t, a as ExecArm)).user === user,
             ),
           );
           if (body["model"] === "chat-wrong") answer = "nonsense";
-          else if (fill !== undefined) answer = `${fill.expected}</insert>`;
-          else if (edit !== undefined) answer = `</insert>\n${diffEdit(edit.stale, edit.after)}`;
+          else if (fill !== undefined) answer = `<insert>${fill.expected}</insert>`;
+          else if (edit !== undefined) answer = diffEdit(edit.stale, edit.after);
+          if (body["model"] !== "chat-wrong" && answer.startsWith(prefill)) answer = answer.slice(prefill.length);
           res.end(
             JSON.stringify({
               choices: [{ message: { content: answer }, finish_reason: "stop" }],
@@ -474,7 +481,11 @@ describe("the run", () => {
       { label: "chat", format: "instruct", model: "chat" },
       { label: "chat-wrong", format: "instruct", model: "chat-wrong" },
     ];
-    const samples = await runExecSamples({ ...plan, targets, arms: ["instruct", "instruct-edit", "instruct-edit-no-history"] });
+    const samples = await runExecSamples({
+      ...plan,
+      targets,
+      arms: ["instruct", "instruct-edit", "instruct-edit-no-history", "instruct-forced", "instruct-edit-forced"],
+    });
     const of = (t: string, a: string) => samples.filter((x) => x.target === t && x.arm === a);
     assert.equal(of("chat", "instruct").length, plan.fim.length);
     assert.ok(
@@ -491,6 +502,12 @@ describe("the run", () => {
       ),
     );
     assert.equal(of("chat", "instruct-edit-no-history").length, plan.edits.length);
+    for (const arm of ["instruct-forced", "instruct-edit-forced"]) {
+      assert.ok(
+        of("chat", arm).every((x) => x.verdict === "pass"),
+        `${arm}: the answer continues from the start written for it`,
+      );
+    }
     assert.ok(of("chat-wrong", "instruct").every((x) => x.verdict !== undefined && x.verdict !== "pass"));
     assert.ok(
       of("chat-wrong", "instruct-edit").every((x) => x.verdict !== "pass"),

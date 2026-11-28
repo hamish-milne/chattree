@@ -324,7 +324,9 @@ First run (Qwen3-Coder-30B only): fill-in 58%, instruct-edit 16%, instruct-edit-
 2. The insert was not filtered like the other formats, so it repeated what followed the cursor. The format's `parse` now applies `shown()`.
 3. Lines were numbered `N| text`; the model copied the space into replacements (indent off by one). Now `N|text`, and the prompt says the text follows the bar at once.
 
-Offline regrade of the old samples with 1 and 2 applied estimated: single fill-in 84%, cross 25% (+files 69%), broken 10% (+notes 70%), notes 0% (+notes 50%), instruct-edit about 70%, no-history about 59%. Fault 3 is untested on real output.
+Second run (79996469): the empty-insert prefill of fix 1 made the model end its turn after one token on every edit task (`<insert></insert>` reads as a finished answer). Replaced by: no prefill by default (task `auto`: the model answers with at most one `<insert>`, first, then any `<edit>`s, or nothing at all, with no `<none>` marker); a forced task starts the answer for the model: `complete` `<insert>`, `next_edit` `<edit `, `rewrite` of named lines `<edit line="A-B">`. The task tag stays in the prompt (the instruction of a rewrite has to go somewhere, and the model should know why its answer starts as it does). Bench arms: `instruct`, `instruct+files`, `instruct+notes`, `instruct+notes-near`, `instruct-edit`, `instruct-edit-no-history` are `auto`; `instruct-forced` and `instruct-edit-forced` force `complete` and `next_edit`.
+
+Offline regrade of the first run's samples with 1 and 2 applied estimated: single fill-in 84%, cross 25% (+files 69%), broken 10% (+notes 70%), notes 0% (+notes 50%), instruct-edit about 70%, no-history about 59%. Fault 3 is untested on real output.
 
 A general chat model, not one trained for completion, shown the project in a fixed layout (`providers/completion/instruct.ts`, format id `instruct`, sent through `/v1/chat/completions` by `completeChat`). One grammar does every job, so a completion, the import it needs, a next edit and "rewrite these lines as I say" differ only in the task:
 
