@@ -285,7 +285,38 @@ The numbers are small samples (10 to 16 tasks per cell for context and notes, 63
 - **Formats as data.** Fill-in formats are already almost plain data: the three sentinels, `psm` or `spm`, the extra tokens, the stop strings, and three small functions for the file sections (repository line, other-file header, target header). Making those three string templates (`{name}`, `{path}`) turns a fill-in format into a JSON-able object that can come from configuration, which is the plan for those. The edit formats (Sweep 7B and 1.5B, Zeta 2.1) are different layouts with their own markers and parsers; they stay code, and a new one is a code change.
 - **The edit history.** Every edit task passes the change as `recentChanges` (for Zeta it becomes the `edit_history` diff block, for Sweep its `original`/`updated` sections), and the rename and call-site tasks cannot be solved without it, so it is exercised, and the layout has unit tests. It is not ablated: no arm withholds it to show how much it matters. Zeta's caching is not measured either: the typing tool only does fill-in formats. Reasoning from the prompt, its suffix comes first and the file last, so typing inside a region should mostly be cached, while the history block sits before the file and changes after every accepted edit, so each new edit re-evaluates the file.
 
-**Next measurements.** (1) and (2) are built (2026-11-28): the arms `edit-no-history` and `edit-as-completion` (with `+files` and `+notes-near`), run against the edit formats by `tools/exec-bench.ts`; their results are not in yet. (3) Typing replay for edit formats. (4) A bench arm with the file list chosen by a mechanism. (5) An instruct model with a prompt and output format of our own, run through the chat endpoint: the same tasks, plus the combined case (a completion that also adds the import elsewhere), which no model above can do. Candidate: **Qwen3-Coder-30B-A3B-Instruct** (Apache-2.0; 30.5B parameters, 3.3B active, so it generates about as fast as a 3B model once loaded; non-thinking only, the model card says it writes no `<think>` blocks; 262,144-token context; the 4-bit GGUFs are 16 to 19 GB, so it wants a 24 GB GPU or partial offload; the card does not mention fill-in, which does not matter for a chat prompt). Others that came up in a search and have not been checked: Qwen3-Coder-Next (February 2026) and Qwen3.5-35B-A3B. The prompt keeps the stable parts (instructions, pinned files) first so the prompt cache holds across requests.
+### The full matrix, and the first target configuration (2026-11-28)
+
+One run of every model against every arm it has (`bench-runs/matrix`; Qwen 1.5B and 7B, Seed-Coder 8B, Mellum 4B, StarCoder2 7B, DeepSeek 6.7B, Sweep 1.5B and 7B, Zeta 2.1; latencies are medians per request on one GPU). The picture is made by `tools/plot-exec-bench.py`:
+
+![Latency against the share of tasks that work: fill-in tasks (left) and next-edit tasks (right)](images/completion-matrix-2026-11-28.png)
+
+| Fill-in tasks, 63 | Works | Median ms | Strategy |
+| --- | --: | --: | --- |
+| Sweep 7B asked for a completion | 95% | 509 | `edit-as-completion` |
+| Qwen 7B | 90% | 215 | `/infill` |
+| Seed-Coder 8B | 90% | 243 | `/completion` |
+| Zeta 2.1 asked for a completion | 90% | 1,653 | `edit-as-completion` |
+| Qwen 1.5B | 86% | 82 | `/completion` |
+| StarCoder2 7B | 83% | 244 | `/infill` |
+| Sweep 1.5B asked for a completion | 81% | 458 | `edit-as-completion` |
+| Mellum 4B | 76% | 174 | `/completion` |
+| DeepSeek 6.7B | 73% | 373 | `/infill` |
+
+| Next-edit tasks, 44 | With history | Without | Median ms |
+| --- | --: | --: | --: |
+| Sweep 7B | 91% | 82% | 1,092 |
+| Sweep 1.5B | 89% | 89% | 480 |
+| Zeta 2.1 | 84% | 64% | 2,104 |
+
+- **A next-edit model is a good completion model.** Sweep 7B asked for a completion (the file with a gap and the cursor in it) beat every fill-in model, and Zeta (0% as a fill-in format) does 90% this way. So one next-edit model can serve both jobs.
+- **The history matters** to Zeta (20 points) and to Sweep 7B (9 points); Sweep 1.5B's layout already shows the whole file before and after, so it makes no difference to it. This answers the question of whether `edit_history` is exercised and worth having.
+- **Context helps edit models as much as fill-in models** (pass rate without and with the other files on the 16 cross-file tasks: Sweep 7B 25% and 75%, Zeta 19% and 81%, Qwen 7B 25% and 81%, Qwen 1.5B 6% and 62%, StarCoder2 19% and 75%, Mellum 12% and 44%) and for the note near the cursor (`notes-*`, 10 tasks: Zeta 0% and 60%, Sweep 7B 10% and 50%, Qwen 7B 0% and 60%); on the `broken-*` tasks (note says a function is broken) Sweep 7B went from 10% to 70% and Zeta from 20% to 60%.
+- **Not helped by notes:** Mellum (`broken-*` 40% to 30%) and DeepSeek (40% to 10%, banner and near alike). They do not read prose notes in a fill-in prompt.
+
+**First target configuration (decided).** Qwen 1.5B for typing (82 ms, 86%, cached poorly but cheap to re-run); Sweep 7B for both next-edit suggestions and on-demand completion, as two separate entries that name the same model (so one copy is loaded and the two uses can be tuned apart). Both fit together on a consumer GPU. Files and notes near the cursor go to both. Zeta 2.1 is not needed: it is slower and weaker than Sweep 7B on every row measured.
+
+**Next measurements.** (1) and (2) are built (2026-11-28): the arms `edit-no-history` and `edit-as-completion` (with `+files` and `+notes-near`), run against the edit formats by `tools/exec-bench.ts`; their results are in (next section). (3) Typing replay for edit formats. (4) A bench arm with the file list chosen by a mechanism. (5) An instruct model with a prompt and output format of our own, run through the chat endpoint: the same tasks, plus the combined case (a completion that also adds the import elsewhere), which no model above can do. Candidate: **Qwen3-Coder-30B-A3B-Instruct** (Apache-2.0; 30.5B parameters, 3.3B active, so it generates about as fast as a 3B model once loaded; non-thinking only, the model card says it writes no `<think>` blocks; 262,144-token context; the 4-bit GGUFs are 16 to 19 GB, so it wants a 24 GB GPU or partial offload; the card does not mention fill-in, which does not matter for a chat prompt). Others that came up in a search and have not been checked: Qwen3-Coder-Next (February 2026) and Qwen3.5-35B-A3B. The prompt keeps the stable parts (instructions, pinned files) first so the prompt cache holds across requests.
 
 ### Open
 
