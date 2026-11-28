@@ -14,6 +14,7 @@
  * then the log of the person's changes, which only grows, and the window of the file last, numbered as the file is now, so a line number in an
  * answer never depends on the model having applied a diff in its head.
  */
+import { shown } from "./filters.ts";
 import type { ContextFile, InstructFormat, RecentChange } from "./format.ts";
 
 export type InstructKind = "complete" | "next_edit" | "rewrite";
@@ -53,6 +54,9 @@ export interface RenderedInstruct {
   shown: readonly (readonly [number, number])[];
   lineCount: number;
   cursorLine: number;
+  /** The text before and after the cursor, for taking off an insertion's end that repeats what is already there. */
+  before: string;
+  after: string;
 }
 
 export type InstructEdit = { kind: "replace"; start: number; end: number; text: string } | { kind: "after"; line: number; text: string };
@@ -64,10 +68,11 @@ export interface InstructAnswer {
   problems: string[];
 }
 
-const PREFILL = "<insert>";
+const OPEN = "<insert>";
+const EMPTY = "<insert></insert>";
 const DEFAULT_BUDGET = 24_000;
 
-export const INSTRUCT_SYSTEM = `You are the editing engine of a code editor. You are shown the project notes, some read-only files, the person's recent changes, and the file being edited, with its lines numbered and the cursor marked <cursor/>.
+export const INSTRUCT_SYSTEM = `You are the editing engine of a code editor. You are shown the project notes, some read-only files, the person's recent changes, and the file being edited, with its lines numbered and the cursor marked <cursor/>. Each line is shown as N| followed at once by the line's own text, so "12|  x = 1;" is line 12, indented by two spaces.
 
 Answer ONLY with these blocks, with no explanation and no code fences:
 
@@ -75,11 +80,11 @@ Answer ONLY with these blocks, with no explanation and no code fences:
 <edit line="N">TEXT</edit>     replace line N, or lines "N-M", with TEXT.
 <edit after="N">TEXT</edit>    add TEXT after line N (0 is the top of the file).
 
-Your answer always starts with <insert>. TEXT is exact code with its indentation, without the line numbers. Follow the project notes. Never change a line you were not asked about. Keep the answer short.
+Your answer starts with <insert>, which is already written for you (for next_edit, and for a rewrite of named lines, <insert></insert> is written and you go on with the edit blocks). TEXT is exact code with its indentation, without the line numbers. Follow the project notes. Never change a line you were not asked about. Keep the answer short.
 
 Tasks:
 - complete: write what the person is about to type at the cursor. If it needs something elsewhere in the file (an import, a declaration), add an edit block for it after the insert.
-- next_edit: the person's changes may need more changes elsewhere in the file. Leave the insert empty and give only the edit blocks. If nothing is needed, answer <insert></insert> alone.
+- next_edit: the person's changes may need more changes elsewhere in the file. The cursor is only where they were working: do not complete it. Give the edit blocks, one for each line that must change. If nothing is needed, write nothing more.
 - rewrite: do what the instruction says to the lines named (or insert at the cursor if none).
 
 Examples (the file shown is not the one you will be given):
@@ -88,7 +93,7 @@ task complete, cursor in "const d = parseISO(<cursor/>" and no import of parseIS
 <insert>day);</insert>
 <edit after="1">import { parseISO } from "date-fns";</edit>
 
-task next_edit, after "- 12| sum(items)" became "+ 12| sumCents(items)" and line 30 still says "  return sum(rows);":
+task next_edit, after "- 12|  sum(items)" became "+ 12|  sumCents(items)" and line 30 is "30|  return sum(rows);":
 <insert></insert>
 <edit line="30">  return sumCents(rows);</edit>
 
@@ -168,7 +173,7 @@ const diffBlock = (c: InstructChange): string => {
       : text
           .replace(/\n$/, "")
           .split("\n")
-          .map((l, i) => `${mark} ${from + i}| ${l}\n`)
+          .map((l, i) => `${mark} ${from + i}|${l}\n`)
           .join("");
   return `<changes path="${c.path}" source="${c.source ?? "user"}">\n${side(c.original, "-", c.start)}${side(c.updated, "+", c.start)}</changes>\n`;
 };
@@ -177,10 +182,10 @@ export function renderInstruct(req: InstructRequest): RenderedInstruct {
   const lines = req.text.split("\n");
   const starts = lineStarts(req.text);
   const cursorLine = lineOf(starts, req.cursor);
-  const shown = chooseWindow(lines, cursorLine, req.budgetChars ?? DEFAULT_BUDGET);
+  const windows = chooseWindow(lines, cursorLine, req.budgetChars ?? DEFAULT_BUDGET);
 
   const body: string[] = [];
-  shown.forEach(([from, to], k) => {
+  windows.forEach(([from, to], k) => {
     if (k > 0) body.push("…");
     for (let i = from; i <= to; i++) {
       let line = lines[i - 1] ?? "";
@@ -188,11 +193,11 @@ export function renderInstruct(req: InstructRequest): RenderedInstruct {
         const col = req.cursor - (starts[i - 1] ?? 0);
         line = `${line.slice(0, col)}<cursor/>${line.slice(col)}`;
       }
-      body.push(`${i}| ${line}`);
+      body.push(`${i}|${line}`);
     }
   });
-  const whole = shown.length === 1 && shown[0]?.[0] === 1 && shown[0]?.[1] === lines.length;
-  const range = whole ? "" : ` lines="${shown.map(([a, b]) => `${a}-${b}`).join(",")} of ${lines.length}"`;
+  const whole = windows.length === 1 && windows[0]?.[0] === 1 && windows[0]?.[1] === lines.length;
+  const range = whole ? "" : ` lines="${windows.map(([a, b]) => `${a}-${b}`).join(",")} of ${lines.length}"`;
 
   const parts: string[] = [];
   if (req.notes !== undefined && req.notes !== "") parts.push(`<notes>\n${req.notes}\n</notes>\n`);
@@ -205,7 +210,19 @@ export function renderInstruct(req: InstructRequest): RenderedInstruct {
       ? ""
       : ` lines="${req.selection.start === req.selection.end ? req.selection.start : `${req.selection.start}-${req.selection.end}`}"`;
   parts.push(req.kind === "rewrite" ? `<task kind="rewrite"${sel}>${req.instruction ?? ""}</task>` : `<task kind="${req.kind}"/>`);
-  return { system: INSTRUCT_SYSTEM, user: parts.join(""), prefill: PREFILL, shown, lineCount: lines.length, cursorLine };
+  // Where the task is about edits and not about the cursor, the insertion is already written, empty: a model left to write it would complete the
+  // line the cursor is on (the end of a renamed word) when it should be changing the rest.
+  const prefill = req.kind === "next_edit" || (req.kind === "rewrite" && req.selection !== undefined) ? EMPTY : OPEN;
+  return {
+    system: INSTRUCT_SYSTEM,
+    user: parts.join(""),
+    prefill,
+    shown: windows,
+    lineCount: lines.length,
+    cursorLine,
+    before: req.text.slice(0, req.cursor),
+    after: req.text.slice(req.cursor),
+  };
 }
 
 // ---- the answer ---------------------------------------------------------------------------------------------------
@@ -217,7 +234,7 @@ export function parseInstruct(output: string, rendered: Pick<RenderedInstruct, "
   const problems: string[] = [];
   let text = output.replace(/^```[a-z]*\n/, "").replace(/\n```\s*$/, "");
   if (!text.startsWith(rendered.prefill)) text = rendered.prefill + text;
-  const open = rendered.prefill.length;
+  const open = OPEN.length;
   const close = text.indexOf("</insert>", open);
   const firstEdit = text.indexOf("<edit", open);
   let insert = "";
@@ -311,5 +328,11 @@ export const instruct: InstructFormat = {
   kind: "instruct",
   id: "instruct",
   render: renderInstruct,
-  parse: (output, rendered) => checkInstruct(parseInstruct(output, rendered), rendered),
+  parse: (output, rendered) => {
+    const answer = checkInstruct(parseInstruct(output, rendered), rendered);
+    if (answer.insert === "") return answer;
+    // The same cuts as for the other formats: what repeats the text after the cursor (the `;` that is already there), an insert that is nothing.
+    const f = shown(answer.insert, rendered.before, rendered.after);
+    return { ...answer, insert: "text" in f ? f.text : "" };
+  },
 };

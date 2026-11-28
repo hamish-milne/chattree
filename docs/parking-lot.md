@@ -316,7 +316,15 @@ One run of every model against every arm it has (`bench-runs/matrix`; Qwen 1.5B 
 
 **First target configuration (decided).** Qwen 1.5B for typing (82 ms, 86%, cached poorly but cheap to re-run); Sweep 7B for both next-edit suggestions and on-demand completion, as two separate entries that name the same model (so one copy is loaded and the two uses can be tuned apart). Both fit together on a consumer GPU. Files and notes near the cursor go to both. Zeta 2.1 is not needed: it is slower and weaker than Sweep 7B on every row measured.
 
-### The instruct format (2026-11-28; built, first results pending)
+### The instruct format (2026-11-28; built, first results on Qwen3-Coder-30B were poor for fixable reasons, re-run pending)
+
+First run (Qwen3-Coder-30B only): fill-in 58%, instruct-edit 16%, instruct-edit-no-history 2%, exact match 0% everywhere. Three faults of ours, not the model's:
+
+1. The prefill `<insert>` on a `next_edit` task made the model write text at the cursor (` = start;`), 30 syntax errors. Now the prefill depends on the task: `<insert></insert>` for `next_edit` and `rewrite` with a selection, `<insert>` otherwise.
+2. The insert was not filtered like the other formats, so it repeated what followed the cursor. The format's `parse` now applies `shown()`.
+3. Lines were numbered `N| text`; the model copied the space into replacements (indent off by one). Now `N|text`, and the prompt says the text follows the bar at once.
+
+Offline regrade of the old samples with 1 and 2 applied estimated: single fill-in 84%, cross 25% (+files 69%), broken 10% (+notes 70%), notes 0% (+notes 50%), instruct-edit about 70%, no-history about 59%. Fault 3 is untested on real output.
 
 A general chat model, not one trained for completion, shown the project in a fixed layout (`providers/completion/instruct.ts`, format id `instruct`, sent through `/v1/chat/completions` by `completeChat`). One grammar does every job, so a completion, the import it needs, a next edit and "rewrite these lines as I say" differ only in the task:
 

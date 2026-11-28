@@ -6,6 +6,7 @@ import {
   chooseWindow,
   completeChat,
   completionFormat,
+  instruct,
   parseInstruct,
   renderInstruct,
   type InstructRequest,
@@ -27,8 +28,8 @@ describe("the instruct prompt", () => {
 
   test("shows the file numbered, with the cursor in its line, and starts the answer with the insertion", () => {
     const r = renderInstruct(req);
-    assert.match(r.user, /<current path="src\/cart\.ts">\n1\| import \{ sumCents \}/);
-    assert.match(r.user, /\n5\|   const d = parseISO\(<cursor\/>\n/);
+    assert.match(r.user, /<current path="src\/cart\.ts">\n1\|import \{ sumCents \}/);
+    assert.match(r.user, /\n5\|  const d = parseISO\(<cursor\/>\n/);
     assert.ok(r.user.endsWith('<task kind="complete"/>'));
     assert.equal(r.prefill, "<insert>");
     assert.equal(r.cursorLine, 5);
@@ -66,7 +67,7 @@ describe("the instruct prompt", () => {
     );
     assert.match(
       r.user,
-      /<changes path="src\/cart\.ts" source="user">\n- 4\| {3}const total = sum\(items\);\n\+ 4\| {3}const total = sumCents\(items\);\n<\/changes>/,
+      /<changes path="src\/cart\.ts" source="user">\n- 4\| {2}const total = sum\(items\);\n\+ 4\| {2}const total = sumCents\(items\);\n<\/changes>/,
     );
   });
 
@@ -78,8 +79,8 @@ describe("the instruct prompt", () => {
         { path: "a.ts", start: 8, end: 9, original: "p\nq\n", updated: "" },
       ],
     });
-    assert.match(r.user, /<changes path="a\.ts" source="user">\n\+ 3\| x\n\+ 4\| y\n<\/changes>/);
-    assert.match(r.user, /<changes path="a\.ts" source="user">\n- 8\| p\n- 9\| q\n<\/changes>/);
+    assert.match(r.user, /<changes path="a\.ts" source="user">\n\+ 3\|x\n\+ 4\|y\n<\/changes>/);
+    assert.match(r.user, /<changes path="a\.ts" source="user">\n- 8\|p\n- 9\|q\n<\/changes>/);
   });
 
   test("a rewrite names its lines and carries the instruction; a next edit has neither", () => {
@@ -139,6 +140,22 @@ describe("the answer", () => {
       assert.deepEqual(a.edits, [{ kind: "after", line: 1, text: 'import { parseISO } from "date-fns";' }]);
       assert.deepEqual(a.problems, []);
     }
+  });
+
+  test("the answer starts with an empty insertion for a next edit, so the model goes straight to the edits", () => {
+    const r = renderInstruct({ path: "a.ts", text: FILE, cursor: at("parseISO("), kind: "next_edit" });
+    assert.equal(r.prefill, "<insert></insert>");
+    const a = parseInstruct('\n<edit line="5">  const d = parseISO(day);</edit>', r);
+    assert.equal(a.insert, "");
+    assert.deepEqual(a.edits, [{ kind: "replace", start: 5, end: 5, text: "  const d = parseISO(day);" }]);
+    assert.equal(renderInstruct({ path: "a.ts", text: FILE, cursor: at("parseISO("), kind: "complete" }).prefill, "<insert>");
+  });
+
+  test("an insertion repeating what follows the cursor has it cut off", () => {
+    const text = "const x = 1;\nconst y = f();\n";
+    const r = renderInstruct({ path: "a.ts", text, cursor: text.indexOf(")"), kind: "complete" });
+    const a = instruct.parse("x + 1)</insert>", r);
+    assert.equal(a.insert, "x + 1");
   });
 
   test("an empty insertion is nothing at the cursor; an edit of lines has its newlines around the tag taken off, one each", () => {
