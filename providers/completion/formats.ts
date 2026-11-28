@@ -314,6 +314,7 @@ export function completionFormat(id: string): CompletionFormat {
 
 export function fimFormat(id: string): FimFormat {
   const f = completionFormat(id);
-  if (f.kind !== "fim") throw new Error(`${id} is a ${f.kind} format, not a fill-in-the-middle one`);
+  if (f.kind !== "fim")
+    throw new Error(`${id} is ${f.kind === "edit" ? "a next-edit" : "an instruct"} format, not a fill-in-the-middle one`);
   return f;
 }
