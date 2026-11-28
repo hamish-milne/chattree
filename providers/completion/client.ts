@@ -155,7 +155,9 @@ export interface ChatMessage {
  * (llama-server does this for a final assistant message), and a model that thinks is asked not to. What comes back is what the model wrote after
  * the start, and if the server sends the start again with it that is taken off.
  */
-export async function completeChat(messages: readonly ChatMessage[], o: CompleteOptions): Promise<CompletionResult> {
+export async function completeChat(given: readonly ChatMessage[], o: CompleteOptions): Promise<CompletionResult> {
+  // An empty assistant message is not "no start": the server closes that turn, and the model goes on in a new one, from nowhere.
+  const messages = given.at(-1)?.role === "assistant" && given.at(-1)?.content === "" ? given.slice(0, -1) : given;
   const body: Record<string, unknown> = {
     ...sampler(o),
     messages,

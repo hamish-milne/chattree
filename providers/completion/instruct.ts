@@ -8,7 +8,7 @@
  *
  * so a completion, the import it needs, a next edit, and "rewrite this selection as I say" are the same request with a different `kind`. By
  * default (`auto`) the model answers with what it thinks fit, an insertion first and then any edits, or nothing; a forced kind starts the answer for
- * it (`<insert>`, `<edit `, `<edit line="A-B">`). The editor can show the insertion as ghost text as soon as `</insert>` arrives; edits are
+ * it (`<insert>`, `<edit`, `<edit line="A-B">`). The editor can show the insertion as ghost text as soon as `</insert>` arrives; edits are
  * checked against the file before they are offered.
  *
  * The prompt is laid out for a server that keeps the start of the last prompt: what does not change comes first (instructions, notes, other files),
@@ -20,7 +20,7 @@ import type { ContextFile, InstructFormat, RecentChange } from "./format.ts";
 
 /**
  * What the model is asked for. `auto` is the default: it answers with whatever it thinks fit, and nothing is written for it. The others force
- * the answer to start a certain way (the prefill): `complete` with `<insert>`, `next_edit` with `<edit `, `rewrite` of named lines with
+ * the answer to start a certain way (the prefill): `complete` with `<insert>`, `next_edit` with `<edit`, `rewrite` of named lines with
  * `<edit line="FROM-TO">`.
  */
 export type InstructKind = "auto" | "complete" | "next_edit" | "rewrite";
@@ -185,7 +185,7 @@ const diffBlock = (c: InstructChange): string => {
 function prefillFor(req: InstructRequest): string {
   const sel = req.selection;
   if (req.kind === "auto") return "";
-  if (req.kind === "next_edit") return "<edit ";
+  if (req.kind === "next_edit") return "<edit";
   if (req.kind === "rewrite" && sel !== undefined) return `<edit line="${sel.start === sel.end ? sel.start : `${sel.start}-${sel.end}`}">`;
   return OPEN;
 }

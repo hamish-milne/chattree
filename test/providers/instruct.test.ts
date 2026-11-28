@@ -147,8 +147,8 @@ describe("the answer", () => {
     assert.equal(renderInstruct({ ...base, kind: "auto" }).prefill, "");
     assert.equal(renderInstruct({ ...base, kind: "complete" }).prefill, "<insert>");
     const edit = renderInstruct({ ...base, kind: "next_edit" });
-    assert.equal(edit.prefill, "<edit ");
-    const a = parseInstruct('line="5">  const d = parseISO(day);</edit>', edit);
+    assert.equal(edit.prefill, "<edit");
+    const a = parseInstruct(' line="5">  const d = parseISO(day);</edit>', edit);
     assert.equal(a.insert, "");
     assert.deepEqual(a.edits, [{ kind: "replace", start: 5, end: 5, text: "  const d = parseISO(day);" }]);
     assert.equal(renderInstruct({ ...base, kind: "rewrite", selection: { start: 5, end: 6 } }).prefill, '<edit line="5-6">');
@@ -317,6 +317,22 @@ describe("the chat request", () => {
     assert.equal(body["n_predict"], undefined);
     assert.deepEqual(body["chat_template_kwargs"], { enable_thinking: false });
     assert.equal((body["messages"] as unknown[]).length, 2);
+  });
+
+  test("leaves out an empty assistant message: it would close the turn and the model would go on from nowhere", async () => {
+    const seen: Record<string, unknown>[] = [];
+    const fake: typeof fetch = async (_u, init) => {
+      seen.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return new Response(JSON.stringify({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }] }));
+    };
+    await completeChat(
+      [
+        { role: "user", content: "q" },
+        { role: "assistant", content: "" },
+      ],
+      { baseUrl: "http://x", fetch: fake, model: "m" },
+    );
+    assert.equal(((seen[0]?.["messages"] ?? []) as unknown[]).length, 1);
   });
 
   test("is a format of its own kind", () => {
