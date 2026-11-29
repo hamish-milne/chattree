@@ -38,6 +38,8 @@ export interface CallCodec {
   read(body: string, tools: Tools): Read | undefined;
   /** The name, as soon as enough of the body has arrived to say. */
   peek(partial: string): string | undefined;
+  /** For a format that writes all the calls of a turn in one body (`joined` below): every call in it, or undefined if it cannot be read. */
+  readAll?(this: void, body: string, tools: Tools): Read[] | undefined;
   /** Whether a body that was cut off is whole anyway (the arguments are all there). */
   complete?(this: void, body: string): boolean;
   /** Markers inside the body that are tokens of their own (a separator). */
@@ -74,6 +76,11 @@ export interface FamilySpec {
     gap?: string;
     gapEmpty?: string;
     between?: string;
+    /**
+     * All the calls of a turn in one body: `start`, `open`, the calls with `between` between them, `close`, `end` (LFM2: one list in one pair
+     * of markers). The codec has `readAll`.
+     */
+    joined?: { open: string; close: string };
     /** The id a call is given when written into history, and that its result is answered with. Default: the call's own. */
     id?: (name: string, n: number) => string;
     codec: CallCodec;
@@ -311,13 +318,15 @@ export function renderFamily(spec: FamilySpec, input: RenderInput): Rendered {
         const c = spec.call;
         out += content !== "" ? (c.gap ?? "") : (c.gapEmpty ?? c.gap ?? "");
         out += c.section?.open ?? "";
-        out += calls
-          .map((b) => {
-            const id = c.id === undefined ? b.call_id : c.id(b.name, n++);
-            ids.set(b.call_id, { id, name: b.name });
-            return `${c.start}${c.codec.write({ name: b.name, id, args: b.args, ...(b.args_raw === undefined ? {} : { raw: b.args_raw }) })}${c.end ?? ""}`;
-          })
-          .join(c.between ?? "");
+        const written = calls.map((b) => {
+          const id = c.id === undefined ? b.call_id : c.id(b.name, n++);
+          ids.set(b.call_id, { id, name: b.name });
+          return c.codec.write({ name: b.name, id, args: b.args, ...(b.args_raw === undefined ? {} : { raw: b.args_raw }) });
+        });
+        out +=
+          c.joined === undefined
+            ? written.map((w) => `${c.start}${w}${c.end ?? ""}`).join(c.between ?? "")
+            : `${c.start}${c.joined.open}${written.join(c.between ?? "")}${c.joined.close}${c.end ?? ""}`;
         out += c.section?.close ?? "";
       }
       out += spec.assistant.close;
@@ -367,14 +376,18 @@ export function familyParser(spec: FamilySpec, tools: Tools, prompt: string): Pa
   const trim = new Trimmer();
 
   const finish = (out: Emit[]): void => {
-    const read = c.codec.read(call, tools);
-    if (read === undefined) {
+    const reads = c.codec.readAll?.(call, tools) ?? [c.codec.read(call, tools)];
+    if (reads.some((r) => r === undefined)) {
       // A body that does not read as a call is given back as text, markers and all, so what the model wrote is not lost.
       if (started) out.push({ kind: "call.end", raw: call });
       else out.push({ kind: "text", text: `${c.start}${call}${c.end ?? ""}` });
     } else {
-      if (!started) out.push({ kind: "call.start", name: read.name });
-      out.push({ kind: "call.end", ...("args" in read ? { args: read.args } : { raw: read.raw }) });
+      // The first call may already have been opened, by its name, while its arguments were still arriving.
+      reads.forEach((read, i) => {
+        if (read === undefined) return;
+        if (!(i === 0 && started)) out.push({ kind: "call.start", name: read.name });
+        out.push({ kind: "call.end", ...("args" in read ? { args: read.args } : { raw: read.raw }) });
+      });
     }
     started = false;
     call = "";

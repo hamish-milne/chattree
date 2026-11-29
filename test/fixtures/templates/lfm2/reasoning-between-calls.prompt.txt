@@ -1,0 +1,16 @@
+<|startoftext|><|im_start|>system
+You are a terse coding agent working in a workspace. Use the tools; do not guess file contents.
+List of tools: [{"type": "function", "function": {"name": "read", "description": "Read a file. Returns its lines, numbered, and its version.", "parameters": {"type": "object", "additionalProperties": false, "properties": {"path": {"type": "string", "description": "Path of the file, relative to the workspace root."}, "limit": {"type": "integer", "description": "At most this many lines."}}, "required": ["path"]}}}, {"type": "function", "function": {"name": "write", "description": "Create a file, or replace one whole. Give the complete new content.", "parameters": {"type": "object", "additionalProperties": false, "properties": {"path": {"type": "string", "description": "Path of the file."}, "content": {"type": "string", "description": "The complete new content of the file."}}, "required": ["path", "content"]}}}]<|im_end|>
+<|im_start|>user
+Copy a.txt to b.txt.<|im_end|>
+<|im_start|>assistant
+<think>MARK-ALPHA I should read a.txt first, to know what to copy.</think><|tool_call_start|>[read(path='a.txt')]<|tool_call_end|><|im_end|>
+<|im_start|>tool
+=== a.txt (1 line, version 11111111) ===
+1	hello<|im_end|>
+<|im_start|>assistant
+<think>MARK-BETA The file says hello, so b.txt gets the same line.</think><|tool_call_start|>[write(path='b.txt', content='hello\n')]<|tool_call_end|><|im_end|>
+<|im_start|>tool
+wrote b.txt (1 line)<|im_end|>
+<|im_start|>assistant
+<think>

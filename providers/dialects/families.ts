@@ -1,6 +1,7 @@
 import type { ToolDefinition } from "../../harness/definitions.ts";
 import type { Dialect } from "../dialect.ts";
 import { defineFamily, fencedJson, jsonCall, nameThenJson, tagParams, type FamilySpec } from "./family.ts";
+import { pythonCall } from "./pythonic.ts";
 import { spacedJson } from "./scan.ts";
 
 /**
@@ -14,6 +15,7 @@ import { spacedJson } from "./scan.ts";
  *   glm       GLM-4.7 and later (Flash too): a tag for each argument with no newlines, and the prompt ends inside `<think>`;
  *   glm46     GLM-4.5 and 4.6: the same tags with newlines between them, `<think></think>` stands for reasoning that is not replayed;
  *   kimi-vl   Kimi-VL, Thinking and Instruct (one template for both): no tool calls, thinking between `◁think▷` and `◁/think▷`;
+ *   lfm2      Liquid LFM2 and LFM2.5: tools as `List of tools: [...]` in the system turn, calls as Python expressions in one list, always thinking;
  *   deepseek-r1  the R1 distills (and R1): DeepSeek's original call format, which the models' template can only replay: it never writes the
  *   tool list.
  */
@@ -154,7 +156,42 @@ export const glmDialect: Dialect = defineFamily(glm);
 export const kimiVlDialect: Dialect = defineFamily(kimiVl);
 export const deepseekR1Dialect: Dialect = defineFamily(deepseekR1);
 
-export const familyDialects = (): Dialect[] => [hermesDialect, mistralDialect, glm46Dialect, glmDialect, kimiVlDialect, deepseekR1Dialect];
+// ---- Liquid LFM2 / LFM2.5 -------------------------------------------------------------------------------------------------
+
+const lfm2: FamilySpec = {
+  id: "lfm2",
+  // The BOS is written here: the server does not add one for these models, and the template spells it.
+  head: ({ system, tools }) => {
+    const list =
+      tools.length === 0 ? "" : `${system === "" ? "" : "\n"}List of tools: [${tools.map((t) => spacedJson(tool(t))).join(", ")}]`;
+    return `<|startoftext|>${system === "" && tools.length === 0 ? "" : `<|im_start|>system\n${system}${list}${ENDS}`}`;
+  },
+  user: { open: "<|im_start|>user\n", close: ENDS },
+  assistant: { open: "<|im_start|>assistant\n", close: ENDS },
+  // Each result is a message of its own, in the `tool` role.
+  results: { item: `<|im_start|>tool\n{content}${ENDS}` },
+  call: {
+    start: "<|tool_call_start|>",
+    end: "<|tool_call_end|>",
+    joined: { open: "[", close: "]" },
+    between: ", ",
+    codec: pythonCall(),
+  },
+  // The model always thinks, and the template ends the prompt inside the tag. An empty block asks it to answer at once (what the LFM3 template does
+  // for `enable_thinking: false`).
+  think: { open: "<think>", close: "</think>", start: "<think>", skip: "<think></think>" },
+};
+export const lfm2Dialect: Dialect = defineFamily(lfm2);
+
+export const familyDialects = (): Dialect[] => [
+  hermesDialect,
+  mistralDialect,
+  glm46Dialect,
+  glmDialect,
+  kimiVlDialect,
+  deepseekR1Dialect,
+  lfm2Dialect,
+];
 
 // Kimi K2, DeepSeek V3.1 and MiniMax-M2 have no declaration here: a declaration is checked against the model's template, and no hosted
 // service offers a raw prompt endpoint to check these against.
