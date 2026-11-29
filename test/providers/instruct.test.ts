@@ -26,12 +26,11 @@ const at = (marker: string): number => FILE.indexOf(marker) + marker.length;
 describe("the instruct prompt", () => {
   const req: InstructRequest = { path: "src/cart.ts", text: FILE, cursor: at("parseISO("), kind: "complete" };
 
-  test("shows the file numbered, with the cursor in its line, and starts the answer with the insertion", () => {
+  test("shows the file numbered, with the cursor in its line, and frames the task", () => {
     const r = renderInstruct(req);
     assert.match(r.user, /<current path="src\/cart\.ts">\n1\|import \{ sumCents \}/);
     assert.match(r.user, /\n5\|  const d = parseISO\(<cursor\/>\n/);
     assert.ok(r.user.endsWith('<task kind="complete"/>'));
-    assert.equal(r.prefill, "<insert>");
     assert.equal(r.cursorLine, 5);
     assert.deepEqual(r.shown, [[1, 7]]);
     assert.match(r.system, /<edit after="N">/);
@@ -128,75 +127,75 @@ describe("the window of the file", () => {
 });
 
 describe("the answer", () => {
-  const rendered = renderInstruct({ path: "a.ts", text: FILE, cursor: at("parseISO("), kind: "complete" });
-
-  test("is an insertion, then edits; the start the model was given may or may not come back", () => {
+  test("is an insertion, then edits, with or without a newline between", () => {
     for (const raw of [
-      'day);</insert>\n<edit after="1">import { parseISO } from "date-fns";</edit>',
+      '<insert>day);</insert>\n<edit after="1">import { parseISO } from "date-fns";</edit>',
       '<insert>day);</insert><edit after="1">import { parseISO } from "date-fns";</edit>',
     ]) {
-      const a = parseInstruct(raw, rendered);
+      const a = parseInstruct(raw);
       assert.equal(a.insert, "day);");
       assert.deepEqual(a.edits, [{ kind: "after", line: 1, text: 'import { parseISO } from "date-fns";' }]);
       assert.deepEqual(a.problems, []);
     }
   });
 
-  test("the answer starts as the task forces it, and not at all for auto", () => {
+  test("the task is only a framing: the same data goes in for each, and nothing is written for the model", () => {
     const base = { path: "a.ts", text: FILE, cursor: at("parseISO(") };
-    assert.equal(renderInstruct({ ...base, kind: "auto" }).prefill, "");
-    assert.equal(renderInstruct({ ...base, kind: "complete" }).prefill, "<insert>");
-    const edit = renderInstruct({ ...base, kind: "next_edit" });
-    assert.equal(edit.prefill, "<edit");
-    const a = parseInstruct(' line="5">  const d = parseISO(day);</edit>', edit);
-    assert.equal(a.insert, "");
-    assert.deepEqual(a.edits, [{ kind: "replace", start: 5, end: 5, text: "  const d = parseISO(day);" }]);
-    assert.equal(renderInstruct({ ...base, kind: "rewrite", selection: { start: 5, end: 6 } }).prefill, '<edit line="5-6">');
-    assert.equal(renderInstruct({ ...base, kind: "rewrite" }).prefill, "<insert>");
+    const auto = renderInstruct({ ...base, kind: "auto" });
+    const complete = renderInstruct({ ...base, kind: "complete" });
+    const next = renderInstruct({ ...base, kind: "next_edit" });
+    assert.ok(auto.user.endsWith('<task kind="auto"/>'));
+    assert.ok(next.user.endsWith('<task kind="next_edit"/>'));
+    const head = (u: string): string => u.slice(0, u.lastIndexOf("<task"));
+    assert.equal(head(auto.user), head(complete.user));
+    assert.equal(head(auto.user), head(next.user));
+    assert.equal(auto.system, next.system);
+    assert.equal("prefill" in auto, false);
+    assert.match(auto.system, /Prefer an <insert> to an <edit>/);
+    assert.match(auto.system, /next_edit: .*does not depend on the cursor/);
   });
 
-  test("with no prefill the answer may be an insertion and edits, edits alone, or nothing", () => {
-    const r = renderInstruct({ path: "a.ts", text: FILE, cursor: at("parseISO("), kind: "auto" });
-    const both = parseInstruct('<insert>day);</insert>\n<edit after="1">import x;</edit>', r);
+  test("the answer may be an insertion and edits, edits alone, or nothing", () => {
+    const both = parseInstruct('<insert>day);</insert>\n<edit after="1">import x;</edit>');
     assert.equal(both.insert, "day);");
     assert.equal(both.edits.length, 1);
-    const only = parseInstruct('\n<edit line="6">  return total;</edit>', r);
+    const only = parseInstruct('\n<edit line="6">  return total;</edit>');
     assert.equal(only.insert, "");
     assert.equal(only.edits.length, 1);
-    assert.deepEqual(parseInstruct("", r), { insert: "", edits: [], problems: [] });
+    assert.deepEqual(parseInstruct(""), { insert: "", edits: [], problems: [] });
   });
 
   test("an insertion repeating what follows the cursor has it cut off", () => {
     const text = "const x = 1;\nconst y = f();\n";
     const r = renderInstruct({ path: "a.ts", text, cursor: text.indexOf(")"), kind: "complete" });
-    const a = instruct.parse("x + 1)</insert>", r);
+    const a = instruct.parse("<insert>x + 1)</insert>", r);
     assert.equal(a.insert, "x + 1");
   });
 
   test("an empty insertion is nothing at the cursor; an edit of lines has its newlines around the tag taken off, one each", () => {
-    const a = parseInstruct('</insert>\n<edit line="5-6">\n  a();\n  b();\n</edit>', rendered);
+    const a = parseInstruct('<insert></insert>\n<edit line="5-6">\n  a();\n  b();\n</edit>');
     assert.equal(a.insert, "");
     assert.deepEqual(a.edits, [{ kind: "replace", start: 5, end: 6, text: "  a();\n  b();" }]);
   });
 
   test("an insertion keeps its text exactly, blank space and all", () => {
-    assert.equal(parseInstruct("\n  next();\n</insert>", rendered).insert, "\n  next();\n");
+    assert.equal(parseInstruct("<insert>\n  next();\n</insert>").insert, "\n  next();\n");
   });
 
   test("an answer that was cut short leaves out what is unfinished and says so", () => {
-    const unclosed = parseInstruct("day);", rendered);
+    const unclosed = parseInstruct("<insert>day);");
     assert.equal(unclosed.insert, "");
     assert.match(unclosed.problems.join(), /cut short/);
-    const cutEdit = parseInstruct('day);</insert><edit line="2">x</edit><edit line="4">half', rendered);
+    const cutEdit = parseInstruct('<insert>day);</insert><edit line="2">x</edit><edit line="4">half');
     assert.equal(cutEdit.edits.length, 1);
     assert.match(cutEdit.problems.join(), /last edit was not closed/);
-    const missingClose = parseInstruct('day);\n<edit line="2">x</edit>', rendered);
+    const missingClose = parseInstruct('<insert>day);\n<edit line="2">x</edit>');
     assert.equal(missingClose.insert, "day);");
     assert.match(missingClose.problems.join(), /was not closed/);
   });
 
   test("a code fence round the answer and a backwards range are dealt with", () => {
-    const a = parseInstruct('```xml\n<insert>x</insert>\n<edit line="6-5">y</edit>\n```', rendered);
+    const a = parseInstruct('```xml\n<insert>x</insert>\n<edit line="6-5">y</edit>\n```');
     assert.equal(a.insert, "x");
     assert.deepEqual(a.edits, []);
     assert.match(a.problems.join(), /runs backwards/);

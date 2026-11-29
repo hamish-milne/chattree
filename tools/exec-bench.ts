@@ -74,10 +74,13 @@ export type ExecArm =
   | "instruct+files"
   | "instruct+notes"
   | "instruct+notes-near"
+  | "instruct-complete"
+  | "instruct-think"
+  | "instruct-complete-think"
   | "instruct-edit"
-  | "instruct-edit-no-history"
-  | "instruct-forced"
-  | "instruct-edit-forced";
+  | "instruct-next-edit"
+  | "instruct-edit-think"
+  | "instruct-next-edit-think";
 export type ExecTaskKind = ExecKind | "rename" | "call-site";
 /** A row of the summary can also be a part of the suite. */
 export type ExecRowKind = ExecTaskKind | "all" | `set:${string}`;
@@ -103,31 +106,40 @@ export const EDIT_ARMS: readonly ExecArm[] = [
   "edit-as-completion+notes-near",
 ];
 /**
- * The arms for the instruct format (a chat model, our own prompt: `providers/completion/instruct.ts`). `instruct` is the fill-in tasks; `+files`,
- * `+notes` (in the notes block) and `+notes-near` (also said again above the task) as for the other formats; `instruct-edit` is the edit tasks, with
- * the recent change in the log of changes, and `instruct-edit-no-history` without it. These leave the model to decide what to answer (task `auto`, no
- * prefill); `instruct-forced` and `instruct-edit-forced` force a completion and a next edit by starting the answer for it.
+ * The arms for the instruct format (a chat model, our own prompt: `providers/completion/instruct.ts`). The same data goes into every arm of a set;
+ * the arms differ in how the task is framed, and `-think` gives the model a small thinking budget first (a model whose template cannot think
+ * ignores it). The fill-in tasks: `instruct` (task `auto`: the person has paused), `instruct-complete` (a command for the text at the cursor),
+ * `+files`, `+notes` (in the notes block) and `+notes-near` (also said again above the task) as for the other formats, with `auto`. The edit tasks,
+ * each with the recent change in the log of changes: `instruct-edit` (`auto`) and `instruct-next-edit` (a command for what else must change).
+ * Whether the answer used an insertion is recorded: an edit task should get none.
  */
 export const INSTRUCT_ARMS: readonly ExecArm[] = [
   "instruct",
+  "instruct-complete",
+  "instruct-think",
+  "instruct-complete-think",
   "instruct+files",
   "instruct+notes",
   "instruct+notes-near",
   "instruct-edit",
-  "instruct-edit-no-history",
-  "instruct-forced",
-  "instruct-edit-forced",
+  "instruct-next-edit",
+  "instruct-edit-think",
+  "instruct-next-edit-think",
 ];
 export const ALL_ARMS: readonly ExecArm[] = [...FIM_ARMS, ...EDIT_ARMS, ...INSTRUCT_ARMS];
 const isInstructArm = (arm: ExecArm): boolean => INSTRUCT_ARMS.includes(arm);
+const isInstructEditArm = (arm: ExecArm): boolean => arm.startsWith("instruct-edit") || arm.startsWith("instruct-next-edit");
+const thinks = (arm: ExecArm): boolean => arm.endsWith("-think");
 
 /** A fill-in task as a request to the instruct format: the file with the gap empty and the cursor in it. */
 export function instructRequestFor(task: ExecFimTask, arm: ExecArm): InstructRequest | undefined {
   const base: InstructRequest = { path: task.path, text: task.prefix + task.suffix, cursor: task.prefix.length, kind: "auto" };
   switch (arm) {
     case "instruct":
+    case "instruct-think":
       return base;
-    case "instruct-forced":
+    case "instruct-complete":
+    case "instruct-complete-think":
       return { ...base, kind: "complete" };
     case "instruct+files":
       return task.context.length === 0 ? undefined : { ...base, files: task.context };
@@ -146,8 +158,8 @@ export function instructEditRequestFor(task: ExecEditTask, arm: ExecArm): Instru
     path: task.path,
     text: task.stale,
     cursor: task.cursor,
-    kind: arm === "instruct-edit-forced" ? "next_edit" : "auto",
-    ...(arm !== "instruct-edit-no-history" ? { changes: [{ ...task.recent, source: "user" as const }] } : {}),
+    kind: arm.startsWith("instruct-next-edit") ? "next_edit" : "auto",
+    changes: [{ ...task.recent, source: "user" as const }],
   };
 }
 const isEditArm = (arm: ExecArm): boolean => EDIT_ARMS.includes(arm);
@@ -221,9 +233,12 @@ export function requestFor(task: ExecFimTask, arm: ExecArm): FimRequest | undefi
     case "instruct+notes":
     case "instruct+notes-near":
     case "instruct-edit":
-    case "instruct-edit-no-history":
-    case "instruct-forced":
-    case "instruct-edit-forced":
+    case "instruct-complete":
+    case "instruct-think":
+    case "instruct-complete-think":
+    case "instruct-next-edit":
+    case "instruct-edit-think":
+    case "instruct-next-edit-think":
       break;
   }
   return undefined;
@@ -250,6 +265,8 @@ export interface ExecSample {
   verdict?: Verdict | undefined;
   /** The same, after the filters that cut what repeats the text after the cursor; only for fill-in-the-middle. */
   shownVerdict?: Verdict | "suppressed" | undefined;
+  /** For the instruct format: whether the answer had an insertion at the cursor (an edit task should not). */
+  inserted?: boolean | undefined;
   /** Whether the text is the same as the original's (blank space at the ends aside): it need not be to pass. */
   exact?: boolean | undefined;
   unsupported?: boolean | undefined;
@@ -267,6 +284,8 @@ export interface ExecPlan {
   edits: readonly ExecEditTask[];
   maxTokens: number;
   editTokens: number;
+  /** Tokens the `-think` arms may think for (default 512). */
+  thinkBudget: number;
   timeoutMs: number;
   filters: boolean;
   fetch?: typeof fetch | undefined;
@@ -385,7 +404,7 @@ export async function runExecSamples(
     const format = completionFormat(target.format);
     if (format.kind !== "instruct") continue;
     for (const arm of plan.arms.filter(isInstructArm)) {
-      const items: readonly (ExecEditTask | ExecFimTask)[] = arm.startsWith("instruct-edit") ? plan.edits : plan.fim;
+      const items: readonly (ExecEditTask | ExecFimTask)[] = isInstructEditArm(arm) ? plan.edits : plan.fim;
       for (const task of items) {
         const request = "recent" in task ? instructEditRequestFor(task, arm) : instructRequestFor(task, arm);
         if (request === undefined) continue;
@@ -404,11 +423,11 @@ export async function runExecSamples(
             [
               { role: "system", content: rendered.system },
               { role: "user", content: rendered.user },
-              { role: "assistant", content: rendered.prefill },
             ],
-            base(target, plan.editTokens),
+            { ...base(target, plan.editTokens), thinkingBudget: thinks(arm) ? plan.thinkBudget : 0 },
           );
           const answer = format.parse(r.text, rendered);
+          sample.inserted = answer.insert !== "";
           const s = spec(task.spec);
           const result = applyInstruct(request.text, request.cursor, answer);
           const wanted = "recent" in task ? task.after : withFill(s, task, task.expected);
@@ -450,6 +469,8 @@ export interface ExecRow {
   syntax: number;
   timeout: number;
   crash: number;
+  /** For the instruct format: how many answers had an insertion. */
+  inserted: string;
   ms: string;
 }
 
@@ -475,6 +496,7 @@ export function execRowFor(target: string, arm: ExecArm, kind: ExecRowKind, all:
     syntax: count("syntax"),
     timeout: count("timeout"),
     crash: count("crash"),
+    inserted: ok.some((s) => s.inserted !== undefined) ? pct(ok.filter((s) => s.inserted === true).length, ok.length) : "-",
     ms: median(ok.flatMap((s) => (s.timings === undefined ? [] : [s.timings.totalMs]))),
   };
 }
@@ -492,13 +514,13 @@ export function summarizeExec(samples: readonly ExecSample[]): { rows: ExecRow[]
     }
   }
   const head =
-    "| model | arm | kind | n | err | no-infill | **works** | works, as shown | exact text | works but not exact | wrong output | syntax error | timeout | crash | ms p50 |\n" +
-    "|---|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|\n";
+    "| model | arm | kind | n | err | no-infill | **works** | works, as shown | exact text | works but not exact | wrong output | syntax error | timeout | crash | with insert | ms p50 |\n" +
+    "|---|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|\n";
   const body = rows
     .filter((r) => r.n + r.errors + r.unsupported > 0)
     .map(
       (r) =>
-        `| ${r.target} | ${r.arm} | ${r.kind} | ${r.n} | ${r.errors} | ${r.unsupported} | **${pct(r.pass, r.n)}** | ${r.arm === "edit" ? "-" : pct(r.shownPass, r.n)} | ${pct(r.exact, r.n)} | ${r.passNotExact} | ${r.wrong} | ${r.syntax} | ${r.timeout} | ${r.crash} | ${r.ms} |`,
+        `| ${r.target} | ${r.arm} | ${r.kind} | ${r.n} | ${r.errors} | ${r.unsupported} | **${pct(r.pass, r.n)}** | ${r.arm === "edit" ? "-" : pct(r.shownPass, r.n)} | ${pct(r.exact, r.n)} | ${r.passNotExact} | ${r.wrong} | ${r.syntax} | ${r.timeout} | ${r.crash} | ${r.inserted} | ${r.ms} |`,
     )
     .join("\n");
   const errors = [...new Set(samples.flatMap((s) => (s.error === undefined ? [] : [`${s.target} ${s.arm}: ${s.error.message}`])))].slice(
@@ -524,6 +546,7 @@ export interface ExecCliOptions {
   only?: string | undefined;
   maxTokens: number;
   editTokens: number;
+  thinkBudget: number;
   timeoutSeconds: number;
   filters: boolean;
   out?: string | undefined;
@@ -538,6 +561,7 @@ export function parseExecArgs(argv: readonly string[]): ExecCliOptions {
     arms: [...DEFAULT_ARMS],
     maxTokens: 128,
     editTokens: 512,
+    thinkBudget: 512,
     timeoutSeconds: 180,
     filters: true,
     yes: false,
@@ -585,6 +609,9 @@ export function parseExecArgs(argv: readonly string[]): ExecCliOptions {
         break;
       case "--edit-tokens":
         o.editTokens = int();
+        break;
+      case "--think-budget":
+        o.thinkBudget = int();
         break;
       case "--timeout-seconds":
         o.timeoutSeconds = int();
@@ -676,10 +703,10 @@ async function main(): Promise<void> {
   const wantsFim =
     kinds.has("fim") ||
     (kinds.has("edit") && asCompletion) ||
-    (kinds.has("instruct") && o.arms.some((a) => isInstructArm(a) && !a.startsWith("instruct-edit")));
+    (kinds.has("instruct") && o.arms.some((a) => isInstructArm(a) && !isInstructEditArm(a)));
   const wantsEdit =
     (kinds.has("edit") && o.arms.some((a) => a === "edit" || a === "edit-no-history")) ||
-    (kinds.has("instruct") && o.arms.some((a) => a.startsWith("instruct-edit")));
+    (kinds.has("instruct") && o.arms.some((a) => isInstructEditArm(a)));
   const plan0 = { fim: wantsFim ? fim : [], edits: wantsEdit ? edits : [] };
   if (plan0.fim.length + plan0.edits.length === 0) throw new Error("no tasks match");
   let baseUrl = o.server;
@@ -703,6 +730,7 @@ async function main(): Promise<void> {
     ...plan0,
     maxTokens: o.maxTokens,
     editTokens: o.editTokens,
+    thinkBudget: o.thinkBudget,
     timeoutMs: o.timeoutSeconds * 1000,
     filters: o.filters,
   };

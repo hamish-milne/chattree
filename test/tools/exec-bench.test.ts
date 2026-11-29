@@ -168,9 +168,11 @@ describe("the suite", () => {
     assert.equal(instructRequestFor(n, "instruct+files"), undefined);
     const e = editTasksOf(suite.find((x) => x.id === "clamp") as Spec)[0] as ReturnType<typeof editTasksOf>[number];
     assert.equal(instructEditRequestFor(e, "instruct-edit").changes?.[0]?.source, "user");
-    assert.equal(instructEditRequestFor(e, "instruct-edit-no-history").changes, undefined);
+    assert.equal(instructEditRequestFor(e, "instruct-next-edit").changes?.[0]?.source, "user", "the history is always there");
     assert.equal(instructEditRequestFor(e, "instruct-edit").kind, "auto");
-    assert.equal(instructEditRequestFor(e, "instruct-edit-forced").kind, "next_edit");
+    assert.equal(instructEditRequestFor(e, "instruct-next-edit-think").kind, "next_edit");
+    assert.equal(instructRequestFor(t, "instruct-complete")?.kind, "complete");
+    assert.equal(instructRequestFor(t, "instruct-think")?.kind, "auto");
   });
 
   test("the near-note arm puts the note on the line above the one being written, at its indentation", () => {
@@ -295,6 +297,7 @@ describe("the run", () => {
   let server: Server;
   let base = "";
   const asked: string[] = [];
+  const chatBodies: Record<string, unknown>[] = [];
   let plan: ExecPlan;
 
   before(async () => {
@@ -315,22 +318,19 @@ describe("the run", () => {
         if (rq.url === "/v1/chat/completions") {
           const messages = body["messages"] as { role: string; content: string }[];
           const user = messages.find((m) => m.role === "user")?.content ?? "";
-          const prefill = messages.find((m) => m.role === "assistant")?.content ?? "";
+          chatBodies.push(body);
           let answer = "";
           const fill = fimTasks.find((t) =>
-            ["instruct", "instruct-forced"].some(
+            ["instruct", "instruct-complete"].some(
               (a) => renderInstruct(instructRequestFor(t, a as ExecArm) as InstructRequest).user === user,
             ),
           );
           const edit = edits.find((t) =>
-            ["instruct-edit", "instruct-edit-no-history", "instruct-edit-forced"].some(
-              (a) => renderInstruct(instructEditRequestFor(t, a as ExecArm)).user === user,
-            ),
+            ["instruct-edit", "instruct-next-edit"].some((a) => renderInstruct(instructEditRequestFor(t, a as ExecArm)).user === user),
           );
           if (body["model"] === "chat-wrong") answer = "nonsense";
           else if (fill !== undefined) answer = `<insert>${fill.expected}</insert>`;
           else if (edit !== undefined) answer = diffEdit(edit.stale, edit.after);
-          if (body["model"] !== "chat-wrong" && answer.startsWith(prefill)) answer = answer.slice(prefill.length);
           res.end(
             JSON.stringify({
               choices: [{ message: { content: answer }, finish_reason: "stop" }],
@@ -394,6 +394,7 @@ describe("the run", () => {
       edits,
       maxTokens: 64,
       editTokens: 256,
+      thinkBudget: 64,
       timeoutMs: 5000,
       filters: true,
     };
@@ -484,7 +485,7 @@ describe("the run", () => {
     const samples = await runExecSamples({
       ...plan,
       targets,
-      arms: ["instruct", "instruct-edit", "instruct-edit-no-history", "instruct-forced", "instruct-edit-forced"],
+      arms: ["instruct", "instruct-edit", "instruct-complete", "instruct-next-edit", "instruct-think", "instruct-next-edit-think"],
     });
     const of = (t: string, a: string) => samples.filter((x) => x.target === t && x.arm === a);
     assert.equal(of("chat", "instruct").length, plan.fim.length);
@@ -501,13 +502,32 @@ describe("the run", () => {
           .map((x) => [x.task, x.verdict, x.text]),
       ),
     );
-    assert.equal(of("chat", "instruct-edit-no-history").length, plan.edits.length);
-    for (const arm of ["instruct-forced", "instruct-edit-forced"]) {
+    for (const arm of ["instruct-complete", "instruct-think"]) {
       assert.ok(
         of("chat", arm).every((x) => x.verdict === "pass"),
-        `${arm}: the answer continues from the start written for it`,
+        `${arm}: the same answers work with the other framing`,
       );
     }
+    for (const arm of ["instruct-next-edit", "instruct-next-edit-think"]) {
+      assert.equal(of("chat", arm).length, plan.edits.length);
+      assert.ok(of("chat", arm).every((x) => x.verdict === "pass"));
+    }
+    assert.ok(
+      of("chat", "instruct-edit").every((x) => x.inserted === false),
+      "no insertion in an answer of edits only",
+    );
+    assert.ok(of("chat", "instruct").every((x) => x.inserted === true));
+    const plain = chatBodies.find((b) => b["model"] === "chat");
+    assert.deepEqual(plain?.["chat_template_kwargs"], { enable_thinking: false });
+    assert.equal(plain?.["reasoning_budget_tokens"], undefined);
+    const thought = chatBodies.filter((b) => b["reasoning_budget_tokens"] !== undefined);
+    assert.ok(thought.length > 0);
+    assert.ok(
+      thought.every(
+        (b) => b["reasoning_budget_tokens"] === 64 && (b["chat_template_kwargs"] as { enable_thinking: boolean }).enable_thinking,
+      ),
+    );
+    assert.equal(thought[0]?.["max_tokens"], plan.editTokens + 64, "the answer's tokens and the thinking's");
     assert.ok(of("chat-wrong", "instruct").every((x) => x.verdict !== undefined && x.verdict !== "pass"));
     assert.ok(
       of("chat-wrong", "instruct-edit").every((x) => x.verdict !== "pass"),

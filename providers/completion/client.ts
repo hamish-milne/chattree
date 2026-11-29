@@ -155,14 +155,22 @@ export interface ChatMessage {
  * (llama-server does this for a final assistant message), and a model that thinks is asked not to. What comes back is what the model wrote after
  * the start, and if the server sends the start again with it that is taken off.
  */
-export async function completeChat(given: readonly ChatMessage[], o: CompleteOptions): Promise<CompletionResult> {
+export interface ChatOptions extends CompleteOptions {
+  /** Tokens the model may think for before it answers (default 0: no thinking). Only a model whose template can think does; the others ignore it. */
+  thinkingBudget?: number | undefined;
+}
+
+export async function completeChat(given: readonly ChatMessage[], o: ChatOptions): Promise<CompletionResult> {
   // An empty assistant message is not "no start": the server closes that turn, and the model goes on in a new one, from nowhere.
   const messages = given.at(-1)?.role === "assistant" && given.at(-1)?.content === "" ? given.slice(0, -1) : given;
+  const think = Math.max(0, Math.floor(o.thinkingBudget ?? 0));
   const body: Record<string, unknown> = {
     ...sampler(o),
     messages,
-    max_tokens: o.maxTokens ?? 128,
-    chat_template_kwargs: { enable_thinking: false },
+    // The thinking is counted in the tokens written, so its budget is added to the answer's.
+    max_tokens: (o.maxTokens ?? 128) + think,
+    chat_template_kwargs: { enable_thinking: think > 0 },
+    ...(think > 0 ? { reasoning_budget_tokens: think } : {}),
   };
   delete body["n_predict"];
   const start = messages.at(-1)?.role === "assistant" ? (messages.at(-1)?.content ?? "") : "";
