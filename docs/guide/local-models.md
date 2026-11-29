@@ -30,9 +30,12 @@ local_models:
       hf: "Qwen/Qwen3-8B-GGUF:Q4_K_M"           # a Hugging Face repository and quantisation; or `url:` for a direct file
       ctx_size: 32768
       sampling: { temperature: 0.7, top_p: 0.8 }
+      sampling_thinking: { temperature: 1.0, presence_penalty: 1.5 }   # over `sampling`, for a request in thinking mode; `sampling_non_thinking` likewise
 ```
 
 A model gives exactly one of `hf` (with an optional `file` to name the exact file, and `revision`) or `url`. Optional keys include `sha256` (the file must match), `mmproj` (the projector for a vision model), `aliases`, `description`, `load_on_startup`, `chat_template` (a patched template file; a relative path is relative to the settings file), `tool_convention` (`full`, the default, or `flat` for a model that only copes with flat tool arguments), and the llama-server settings `ctx_size`, `n_gpu_layers`, `flash_attn`, `threads`, `parallel`, `jinja`, `cache_type_k`, `cache_type_v`, `sleep_idle_seconds` (unload after idling), `speculative` (speculative decoding; changes speed, not output), and `options` (any other llama-server option by its long name without dashes). `chattree models info <name>` shows what a model will run with.
+
+`sampling` is what the server uses by default. A model that thinks is usually run hotter than the same model answering at once, and the server cannot tell the modes apart, so `sampling_thinking` and `sampling_non_thinking` (the same keys, laid over `sampling`) are never written to the server's settings: a client that knows its request's mode sends them with it. So far that is the completion bench (`tools/exec-bench.ts`: its `-think` arms use `sampling_thinking`; the other arms use `sampling_non_thinking` if there is one and are otherwise greedy); agent threads still pin `sampling` only.
 
 ## Using a model
 

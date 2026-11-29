@@ -479,7 +479,12 @@ describe("the run", () => {
 
   test("the instruct format is given the fill-in tasks and the edit tasks through the chat endpoint, and what it answers is made and run", async () => {
     const targets = [
-      { label: "chat", format: "instruct", model: "chat" },
+      {
+        label: "chat",
+        format: "instruct",
+        model: "chat",
+        sampling: { thinking: { temperature: 0.6, top_p: 0.95 }, nonThinking: undefined },
+      },
       { label: "chat-wrong", format: "instruct", model: "chat-wrong" },
     ];
     const samples = await runExecSamples({
@@ -526,6 +531,15 @@ describe("the run", () => {
       thought.every(
         (b) => b["reasoning_budget_tokens"] === 64 && (b["chat_template_kwargs"] as { enable_thinking: boolean }).enable_thinking,
       ),
+    );
+    assert.ok(
+      thought.filter((b) => b["model"] === "chat").every((b) => b["temperature"] === 0.6 && b["top_p"] === 0.95),
+      "the thinking arms take the model's thinking sampling",
+    );
+    const calm = chatBodies.filter((b) => b["model"] === "chat" && b["reasoning_budget_tokens"] === undefined);
+    assert.ok(
+      calm.every((b) => b["temperature"] === 0 && b["top_p"] === undefined),
+      "the others are greedy",
     );
     assert.equal(thought[0]?.["max_tokens"], plan.editTokens + 64, "the answer's tokens and the thinking's");
     assert.ok(of("chat-wrong", "instruct").every((x) => x.verdict !== undefined && x.verdict !== "pass"));

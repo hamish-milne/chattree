@@ -27,6 +27,8 @@ import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { localRuntime } from "../app/providers.ts";
 import { loadSettings } from "../app/settings.ts";
+import { modeSampling, type Sampling } from "../localmodels/config.ts";
+import { resolveName } from "../localmodels/catalog.ts";
 import { nodeIo } from "../cli/io.ts";
 import { ensureLocalModels } from "../cli/models.ts";
 import {
@@ -249,6 +251,20 @@ export interface ExecTarget {
   label: string;
   format: string;
   model?: string | undefined;
+  /**
+   * What the model's settings say for each mode, over the model's `sampling` (`modeSampling`), when the model has settings. The `-think` arms
+   * use the thinking one; the others use the non-thinking one if there is one, and are otherwise greedy (temperature 0), so a run is repeatable.
+   */
+  sampling?: { thinking: Sampling; nonThinking: Sampling | undefined } | undefined;
+}
+
+/** The request fields that sampling is, for the server. */
+export function samplingOptions(s: Sampling | undefined): Pick<CompleteOptions, "temperature" | "extra"> {
+  if (s === undefined) return {};
+  const extra: Record<string, unknown> = {};
+  for (const k of ["top_p", "top_k", "min_p", "repeat_penalty", "presence_penalty", "frequency_penalty"] as const)
+    if (s[k] !== undefined) extra[k] = s[k];
+  return { temperature: s.temperature, extra };
 }
 
 export interface ExecSample {
@@ -424,7 +440,11 @@ export async function runExecSamples(
               { role: "system", content: rendered.system },
               { role: "user", content: rendered.user },
             ],
-            { ...base(target, plan.editTokens), thinkingBudget: thinks(arm) ? plan.thinkBudget : 0 },
+            {
+              ...base(target, plan.editTokens),
+              ...samplingOptions(thinks(arm) ? target.sampling?.thinking : target.sampling?.nonThinking),
+              thinkingBudget: thinks(arm) ? plan.thinkBudget : 0,
+            },
           );
           const answer = format.parse(r.text, rendered);
           sample.inserted = answer.insert !== "";
@@ -711,20 +731,35 @@ async function main(): Promise<void> {
   if (plan0.fim.length + plan0.edits.length === 0) throw new Error("no tasks match");
   let baseUrl = o.server;
   let nameOf = (n: string): string => n;
+  let settings: Awaited<ReturnType<typeof loadSettings>> | undefined;
+  // The settings are read, when there are any, for what they say about each mode's sampling, whichever server is used.
+  const samplingOf = (name: string): ExecTarget["sampling"] => {
+    const lm = settings?.local_models;
+    const m = lm?.models[resolveName(lm, name)];
+    return lm === undefined || m === undefined
+      ? undefined
+      : {
+          thinking: modeSampling(m, true),
+          nonThinking: m.sampling_non_thinking === undefined ? undefined : modeSampling(m, false),
+        };
+  };
   if (baseUrl === undefined) {
     const io = nodeIo();
     io.settings = await loadSettings(io);
+    settings = io.settings;
     await ensureLocalModels(io, { yes: o.yes });
     const rt = localRuntime(io);
     baseUrl = (await rt.connect()).baseUrl;
     nameOf = (n) => rt.resolve(n);
+  } else {
+    settings = await loadSettings(nodeIo()).catch(() => undefined);
   }
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, "plan.json"), JSON.stringify({ ...o, fim: plan0.fim.length, edits: plan0.edits.length }, null, 2));
   const done = new Set((await readSamples(file)).map(key));
   const plan: ExecPlan = {
     baseUrl,
-    targets: o.models.map((m) => ({ label: m.name, format: m.format, model: nameOf(m.name) })),
+    targets: o.models.map((m) => ({ label: m.name, format: m.format, model: nameOf(m.name), sampling: samplingOf(m.name) })),
     arms: o.arms,
     specs,
     ...plan0,

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { catalog, resolveName, samplingSettings } from "../../localmodels/catalog.ts";
-import { localModelsSchema } from "../../localmodels/config.ts";
+import { localModelsSchema, modeSampling } from "../../localmodels/config.ts";
 import { parse } from "../../src/validate.ts";
 
 const config = parse(localModelsSchema, {
@@ -14,6 +14,7 @@ const config = parse(localModelsSchema, {
       description: "General use",
       tool_convention: "flat",
       sampling: { temperature: 0.6, top_p: 0.95, top_k: 20, min_p: 0 },
+      sampling_thinking: { temperature: 1, presence_penalty: 1.5 },
     },
     small: { url: "https://x.test/small.gguf" },
   },
@@ -31,6 +32,13 @@ describe("the catalog", () => {
     assert.equal(resolveName(config, "default"), "qwen");
     assert.equal(resolveName(config, "small"), "small");
     assert.equal(resolveName(config, "nope"), "nope");
+  });
+
+  test("a mode's sampling is the model's, with what the mode's setting says over it", () => {
+    const m = config.models["qwen"]!;
+    assert.deepEqual(modeSampling(m, true), { temperature: 1, top_p: 0.95, top_k: 20, min_p: 0, presence_penalty: 1.5 });
+    assert.deepEqual(modeSampling(m, false), m.sampling, "no setting for the mode: the model's own");
+    assert.deepEqual(modeSampling(config.models["small"]!, true), {});
   });
 
   test("pins sampling as the adapter's model settings", () => {

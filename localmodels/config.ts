@@ -170,7 +170,15 @@ const modelBase = strictObject({
   /** Start it when the server starts, rather than at the first request. */
   load_on_startup: opt(Type.Boolean()),
   embeddings: opt(Type.Boolean()),
+  /** The server's default sampling for the model. */
   sampling: opt(sampling),
+  /**
+   * What a client that knows whether the model is thinking changes in `sampling` for that mode (a thinking model is usually run hotter
+   * than the same model answering at once). The server cannot tell the modes apart, so these are never in the server's settings: clients
+   * (the completion bench so far) send them with the request.
+   */
+  sampling_thinking: opt(sampling),
+  sampling_non_thinking: opt(sampling),
   /**
    * How tool definitions must be written for this model: `full` (the default) takes the whole schema, `flat` only tools with flat
    * arguments.
@@ -272,6 +280,12 @@ const lastSegment = (path: string): string =>
       .filter((s) => s !== "")
       .at(-1) ?? "",
   );
+
+/** The sampling a request in a mode runs with: the model's `sampling`, with what the mode's setting says over it. */
+export function modeSampling(m: Pick<ModelEntry, "sampling" | "sampling_thinking" | "sampling_non_thinking">, thinking: boolean): Sampling {
+  const over = thinking ? m.sampling_thinking : m.sampling_non_thinking;
+  return { ...m.sampling, ...over };
+}
 
 /** The file a model entry names, or what has to be asked of Hugging Face to find it. Undefined for a url that does not end in `.gguf`. */
 export function modelSource(m: ModelEntry): ModelSource | undefined {
