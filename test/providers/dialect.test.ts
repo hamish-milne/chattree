@@ -226,6 +226,33 @@ describe("a model with a dialect", () => {
     }
   });
 
+  test("the model's entry in the settings can name the dialect and its options; the thread need not", async () => {
+    const acts = [chunk({ content: "ok", stop: false }), last()];
+    const asked = async (thread: object, entry: { dialect: string; options?: Record<string, unknown> } | undefined) => {
+      const server = await FakeServer.start([{ status: 200, headers: { "content-type": "text/event-stream" }, acts }]);
+      try {
+        const def = new AdapterRegistry()
+          .register(localModelsDefinition({ ...rt(server), dialectOf: () => entry }, { dialects: [toy], today: () => "2026-11-11" }))
+          .get("local-models")!;
+        const adapter = def.create({ $tag: "local-models" }, { get: () => undefined });
+        await collectStream(adapter.stream({ context, setup: setup(thread), signal: new AbortController().signal }));
+        return server.seen[0]!;
+      } finally {
+        await server.close();
+      }
+    };
+    const fromEntry = await asked({}, { dialect: "toy", options: { tag: "E" } });
+    assert.equal(fromEntry.url, "/completion");
+    assert.equal((JSON.parse(fromEntry.body) as Record<string, unknown>)["prompt"], "2026-11-11|-|E|SYS|1|read");
+    const overridden = await asked({ dialect: "toy", dialect_options: { tag: "T" } }, { dialect: "toy", options: { tag: "E" } });
+    assert.match(
+      String((JSON.parse(overridden.body) as Record<string, unknown>)["prompt"]),
+      /\|T\|/,
+      "the thread's own setting comes first",
+    );
+    assert.equal((await asked({}, undefined)).url, "/v1/chat/completions", "no entry, no dialect");
+  });
+
   test("without a dialect the chat endpoint is used as before", async () => {
     const server = await FakeServer.start([
       {

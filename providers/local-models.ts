@@ -30,6 +30,8 @@ export interface LocalModelsRuntime {
   catalog(): Record<string, ModelInfo>;
   /** The model's own name for a name or alias (what the server is asked for). */
   resolve(id: string): string;
+  /** How the settings say to talk to the model (its dialect, and the dialect's options), if they do; a thread's own settings come first. */
+  dialectOf?(id: string): { dialect: string; options?: Record<string, unknown> } | undefined;
 }
 
 const opt = Type.Optional;
@@ -113,7 +115,13 @@ export function localModelsDefinition(runtime: LocalModelsRuntime, extras: Local
               kind: "invalid_request",
               message: `invalid model settings for this provider: ${settings.issues.map((i) => `${i.path.join(".") || "settings"}: ${i.message}`).join("; ")}`,
             });
-          const dialect = settings.value.dialect;
+          const given =
+            settings.value.dialect === undefined
+              ? req.setup.model === undefined
+                ? undefined
+                : runtime.dialectOf?.(modelNameOf(servedModelId(req.setup.model)))
+              : undefined;
+          const dialect = settings.value.dialect ?? given?.dialect;
           // A dialect renders the prompt itself and reads the output through `/completion`, so the server's chat template is bypassed.
           if (dialect !== undefined) {
             const mapper = completionMapper(
@@ -124,7 +132,13 @@ export function localModelsDefinition(runtime: LocalModelsRuntime, extras: Local
                 modelName: (id) => runtime.resolve(modelNameOf(id)),
                 observe: (requested) => conn.ids[requested],
               },
-              () => ({ ...settings.value, dialect }),
+              () => ({
+                ...settings.value,
+                dialect,
+                ...(settings.value.dialect === undefined && given?.options !== undefined && settings.value.dialect_options === undefined
+                  ? { dialect_options: given.options }
+                  : {}),
+              }),
             );
             return yield* httpStream(mapper, req, httpOptionsFor(c));
           }

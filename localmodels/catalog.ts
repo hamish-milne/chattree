@@ -15,6 +15,7 @@ export function catalog(config: LocalModels): Record<string, ModelInfo> {
       ...(ctx === undefined ? {} : { context_window: ctx }),
       ...(m.description === undefined ? {} : { description: m.description }),
       ...(m.tool_convention === undefined ? {} : { tool_convention: m.tool_convention }),
+      ...(m.thinking === undefined ? {} : { thinking: m.thinking }),
     };
     for (const id of [name, ...(m.aliases ?? [])]) out[id] = info;
   }

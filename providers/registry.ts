@@ -42,6 +42,11 @@ export interface ModelInfo {
   reasoning?: Record<string, Record<string, unknown>> | undefined;
   /** The level used when none is asked for and the model is not the one already in use. Must be a key of `reasoning`. */
   default_reasoning?: string | undefined;
+  /**
+   * Whether the model can be run without thinking: `optional` (either way), `always` (it thinks whatever it is asked) or `never` (it has no thinking
+   * mode). Unknown when absent. Reported to clients, which may skip or warn: a completion model must be able to answer without thinking.
+   */
+  thinking?: "optional" | "always" | "never" | undefined;
   /** Default `full`. Measured by the `tools-nesting` live check, or set in `harness.yml`. */
   tool_convention?: ToolConvention | undefined;
   /** What the endpoint takes of a tool's JSON Schema. Default: what the adapter says (`ProviderAdapter.toolSchema`), else `portable`. */

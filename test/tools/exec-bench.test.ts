@@ -8,6 +8,7 @@ import type { AddressInfo } from "node:net";
 import { after, before, describe, test } from "node:test";
 import { renderInstruct, sweepNextEdit, zeta21, type EditRequest, type InstructRequest } from "../../providers/completion/index.ts";
 import {
+  canRun,
   execRowFor,
   editRequestFor,
   instructEditRequestFor,
@@ -567,6 +568,16 @@ describe("the run", () => {
     const done = new Set(first.map((s) => `${s.target}|${s.arm}|${s.task}`));
     const second = await runExecSamples({ ...plan, targets: plan.targets.slice(0, 1) }, { done });
     assert.equal(second.length, 0);
+  });
+
+  test("a model that cannot be run without thinking has only the thinking arms, and one with no thinking mode has none of them", () => {
+    assert.equal(canRun({ thinking: "never" }, "instruct-think"), false);
+    assert.equal(canRun({ thinking: "never" }, "instruct-edit"), true);
+    assert.equal(canRun({ thinking: "always" }, "instruct-edit"), false);
+    assert.equal(canRun({ thinking: "always" }, "instruct-next-edit-think"), true);
+    assert.equal(canRun({ thinking: "optional" }, "instruct"), true);
+    assert.equal(canRun({ thinking: undefined }, "instruct-think"), true, "not said: nothing is skipped");
+    assert.equal(canRun({ thinking: "always" }, "completion"), true, "other formats do not think");
   });
 
   test("the summary counts how each failed, and how many worked that an exact match would have refused", async () => {

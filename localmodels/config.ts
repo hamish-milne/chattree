@@ -180,6 +180,18 @@ const modelBase = strictObject({
   sampling_thinking: opt(sampling),
   sampling_non_thinking: opt(sampling),
   /**
+   * How the provider talks to the model: the id of one of our dialects (providers/dialects), which renders the prompt and reads the answer
+   * itself, instead of the server's chat template. A detail of the provider that no client needs to know: it is not a setting of the thread.
+   */
+  dialect: opt(nonEmpty),
+  dialect_options: opt(record(Type.String(), Type.Unknown())),
+  /**
+   * Whether the model can be run without thinking: `optional` (it can be run either way), `always` (it thinks whether asked to or not) or
+   * `never` (it has no thinking mode). Clients are told, so that, for one, an autocomplete model that cannot run without thinking is
+   * reported, and a bench skips the arms the model cannot do. Not said: unknown, and nothing is skipped.
+   */
+  thinking: opt(Type.Enum(["optional", "always", "never"])),
+  /**
    * How tool definitions must be written for this model: `full` (the default) takes the whole schema, `flat` only tools with flat
    * arguments.
    */

@@ -256,6 +256,19 @@ export interface ExecTarget {
    * use the thinking one; the others use the non-thinking one if there is one, and are otherwise greedy (temperature 0), so a run is repeatable.
    */
   sampling?: { thinking: Sampling; nonThinking: Sampling | undefined } | undefined;
+  /** What the settings say about running the model without thinking (`thinking` of the model's entry); not said: both are run. */
+  thinking?: "optional" | "always" | "never" | undefined;
+}
+
+/**
+ * Whether an arm can be run on the model: a model with no thinking mode has no `-think` arms, and a model that always thinks has only those
+ * (a plain arm would ask it not to think, and it would think anyway, in the tokens meant for its answer).
+ */
+export function canRun(target: Pick<ExecTarget, "thinking">, arm: ExecArm): boolean {
+  if (!isInstructArm(arm)) return true;
+  if (target.thinking === "never") return !thinks(arm);
+  if (target.thinking === "always") return thinks(arm);
+  return true;
 }
 
 /** The request fields that sampling is, for the server. */
@@ -419,7 +432,7 @@ export async function runExecSamples(
   for (const target of plan.targets) {
     const format = completionFormat(target.format);
     if (format.kind !== "instruct") continue;
-    for (const arm of plan.arms.filter(isInstructArm)) {
+    for (const arm of plan.arms.filter((a) => isInstructArm(a) && canRun(target, a))) {
       const items: readonly (ExecEditTask | ExecFimTask)[] = isInstructEditArm(arm) ? plan.edits : plan.fim;
       for (const task of items) {
         const request = "recent" in task ? instructEditRequestFor(task, arm) : instructRequestFor(task, arm);
@@ -743,6 +756,10 @@ async function main(): Promise<void> {
           nonThinking: m.sampling_non_thinking === undefined ? undefined : modeSampling(m, false),
         };
   };
+  const thinkingOf = (name: string): ExecTarget["thinking"] => {
+    const lm = settings?.local_models;
+    return lm?.models[resolveName(lm, name)]?.thinking;
+  };
   if (baseUrl === undefined) {
     const io = nodeIo();
     io.settings = await loadSettings(io);
@@ -759,7 +776,13 @@ async function main(): Promise<void> {
   const done = new Set((await readSamples(file)).map(key));
   const plan: ExecPlan = {
     baseUrl,
-    targets: o.models.map((m) => ({ label: m.name, format: m.format, model: nameOf(m.name), sampling: samplingOf(m.name) })),
+    targets: o.models.map((m) => ({
+      label: m.name,
+      format: m.format,
+      model: nameOf(m.name),
+      sampling: samplingOf(m.name),
+      thinking: thinkingOf(m.name),
+    })),
     arms: o.arms,
     specs,
     ...plan0,
@@ -774,6 +797,9 @@ async function main(): Promise<void> {
   );
   // A model is loaded by the first request it gets, which can take a minute: ask once for nothing, so that time is not in a sample.
   for (const t of plan.targets) {
+    const skipped = plan.arms.filter((a) => !canRun(t, a));
+    if (skipped.length > 0)
+      console.error(`note: ${t.label}: thinking is ${t.thinking ?? ""} for it, so the arms ${skipped.join(", ")} are not run`);
     const loaded = await completeRaw({ prompt: "x", stop: [] }, { baseUrl, model: t.model, maxTokens: 1, timeoutMs: 600_000 }).then(
       () => undefined,
       (e: unknown) => (e instanceof Error ? e.message : String(e)),

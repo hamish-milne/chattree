@@ -15,6 +15,8 @@ const config = parse(localModelsSchema, {
       tool_convention: "flat",
       sampling: { temperature: 0.6, top_p: 0.95, top_k: 20, min_p: 0 },
       sampling_thinking: { temperature: 1, presence_penalty: 1.5 },
+      thinking: "optional",
+      dialect: "qwen-xml",
     },
     small: { url: "https://x.test/small.gguf" },
   },
@@ -24,7 +26,7 @@ describe("the catalog", () => {
   test("has each model under its name and aliases, with what the settings say", () => {
     const c = catalog(config);
     assert.deepEqual(Object.keys(c).sort(), ["default", "q", "qwen", "small"]);
-    assert.deepEqual(c["q"], { context_window: 32768, description: "General use", tool_convention: "flat" });
+    assert.deepEqual(c["q"], { context_window: 32768, description: "General use", tool_convention: "flat", thinking: "optional" });
     assert.deepEqual(c["small"], { context_window: 8192 }); // the default context size
   });
 

@@ -16,6 +16,12 @@ export function localRuntime(io: Pick<AppEnv, "host" | "env" | "settings">): Loc
   return {
     catalog: () => (config === undefined ? {} : catalog(config)),
     resolve: (id) => (config === undefined ? id : resolveName(config, id)),
+    dialectOf(id) {
+      const m = config?.models[config === undefined ? id : resolveName(config, id)];
+      return m?.dialect === undefined
+        ? undefined
+        : { dialect: m.dialect, ...(m.dialect_options === undefined ? {} : { options: m.dialect_options }) };
+    },
     async connect(signal) {
       if (config === undefined)
         throw new Error("the settings file has no local_models section, so there are no local models (`chattree settings edit`)");

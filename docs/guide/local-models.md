@@ -45,6 +45,8 @@ Sampling (temperature, top-p, and so on) comes from your settings, and where you
 
 ## Prompt formats
 
-Some models do better when chattree writes the prompt and reads the reply itself instead of using the server's chat template (reasoning between tool calls can decide whether a task succeeds). A thread can name a *dialect* for this in its model settings (`/set dialect gemma`; `harmony` and a Qwen format also exist, with `dialect_options` for tuning). `chattree init` pins `dialect: gemma` for Gemma models and replays reasoning for other local models. Changing the dialect changes the prompt the server sees, so it is a cache-breaking change and asks first. See [Dialects](../extending/dialects.md) if you want to write one.
+Some models do better when chattree writes the prompt and reads the reply itself instead of using the server's chat template (reasoning between tool calls can decide whether a task succeeds). How chattree talks to a model is the provider's business, so the model's entry in `local_models` names the *dialect* (`dialect: gemma`; `harmony` and a Qwen format also exist, with `dialect_options` for tuning), and sessions never see it. A thread's own `dialect` setting, if it has one, still comes first (`chattree init` pins `dialect: gemma` there for Gemma models). Changing the dialect changes the prompt the server sees, so it is a cache-breaking change. See [Dialects](../extending/dialects.md) if you want to write one.
+
+An entry can also say how the model thinks, `thinking: optional | always | never` (can be run either way; thinks whatever it is asked; has no thinking mode). It is reported to clients with the rest of the model's information, so that a client can warn (an autocomplete model has to answer without thinking) or skip: the completion bench does not run the thinking arms of a `never` model, nor the plain arms of an `always` one.
 
 Local models are free in the ledger (an explicit zero, not unknown).
