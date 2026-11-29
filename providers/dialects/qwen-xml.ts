@@ -38,6 +38,16 @@ Reminder:
 - If there is no function call available, answer the question like normal with your current knowledge and do not tell the user about function calls
 </IMPORTANT>`;
 
+/** The call format Qwen3-Coder introduced, shared with the families that build on it (LFM3's is a superset of it): a call is written as `<tool_call>`, `<function=NAME>`, a `<parameter=KEY>` per argument, and read back the same way, or as JSON. */
+export const QWEN_CALL = {
+  start: "<tool_call>",
+  end: "</tool_call>",
+  codec: anyOf(
+    tagParams({ head: "\n<function={name}>\n", param: "<parameter={key}>\n{value}\n</parameter>\n", tail: "</function>\n" }),
+    jsonCall(),
+  ),
+} as const;
+
 const SPEC: FamilySpec = {
   id: "qwen-xml",
   head: ({ system, tools, options }) => {
@@ -50,17 +60,7 @@ const SPEC: FamilySpec = {
   user: { open: "<|im_start|>user\n", close: "<|im_end|>\n" },
   assistant: { open: "<|im_start|>assistant\n", close: "<|im_end|>\n" },
   results: { open: "<|im_start|>user", close: "<|im_end|>\n", item: "\n<tool_response>\n{content}\n</tool_response>" },
-  call: {
-    start: "<tool_call>",
-    end: "</tool_call>",
-    gap: "\n\n",
-    gapEmpty: "",
-    between: "\n",
-    codec: anyOf(
-      tagParams({ head: "\n<function={name}>\n", param: "<parameter={key}>\n{value}\n</parameter>\n", tail: "</function>\n" }),
-      jsonCall(),
-    ),
-  },
+  call: { ...QWEN_CALL, gap: "\n\n", gapEmpty: "", between: "\n" },
   think: { open: "<think>\n", close: "\n</think>\n\n", start: "<think>\n", skip: "<think>\n\n</think>\n\n", emptyBlock: true },
 };
 

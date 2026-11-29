@@ -36,6 +36,7 @@ export function dialectForModel(name: string): string | undefined {
     [/^kimi-vl/, "kimi-vl"],
     [/^deepseek-r1/, "deepseek-r1"],
     [/^lfm-?2/, "lfm2"],
+    [/^lfm-?3/, "lfm3"],
   ];
   return by.find(([re]) => re.test(m))?.[1];
 }

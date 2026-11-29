@@ -1,6 +1,7 @@
 import type { ToolDefinition } from "../../harness/definitions.ts";
 import type { Dialect } from "../dialect.ts";
 import { defineFamily, fencedJson, jsonCall, nameThenJson, tagParams, type FamilySpec } from "./family.ts";
+import { QWEN_CALL } from "./qwen-xml.ts";
 import { pythonCall } from "./pythonic.ts";
 import { spacedJson } from "./scan.ts";
 
@@ -15,6 +16,7 @@ import { spacedJson } from "./scan.ts";
  *   glm       GLM-4.7 and later (Flash too): a tag for each argument with no newlines, and the prompt ends inside `<think>`;
  *   glm46     GLM-4.5 and 4.6: the same tags with newlines between them, `<think></think>` stands for reasoning that is not replayed;
  *   kimi-vl   Kimi-VL, Thinking and Instruct (one template for both): no tool calls, thinking between `◁think▷` and `◁/think▷`;
+ *   lfm3      Liquid LFM3: the Qwen3-Coder call format in LFM turns, a `tool` message per result, thinking switched by the empty block;
  *   lfm2      Liquid LFM2 and LFM2.5: tools as `List of tools: [...]` in the system turn, calls as Python expressions in one list, always thinking;
  *   deepseek-r1  the R1 distills (and R1): DeepSeek's original call format, which the models' template can only replay: it never writes the
  *   tool list.
@@ -183,6 +185,30 @@ const lfm2: FamilySpec = {
 };
 export const lfm2Dialect: Dialect = defineFamily(lfm2);
 
+// ---- Liquid LFM3 -------------------------------------------------------------------------------------------------------------
+
+/**
+ * LFM3: the Qwen3-Coder call format (shared with `qwen-xml`) in LFM's turns. Tools are one JSON object per line in a `<tools>` block after the
+ * system text, results are a `tool` message each, and thinking is `<think>` with no newlines; the prompt ends inside it, or with the empty block
+ * for `enable_thinking: false`. A call follows the text with nothing between, and calls are a blank line apart. The BOS is written here, as for lfm2.
+ */
+const lfm3: FamilySpec = {
+  id: "lfm3",
+  head: ({ system, tools }) => {
+    const list =
+      tools.length === 0
+        ? ""
+        : `${system === "" ? "" : "\n\n"}<tools>\n${tools.map((t) => spacedJson({ name: t.name, description: t.description, parameters: t.input_schema })).join("\n")}\n</tools>`;
+    return `<|startoftext|>${system === "" && tools.length === 0 ? "" : `<|im_start|>system\n${system}${list}${ENDS}`}`;
+  },
+  user: { open: "<|im_start|>user\n", close: ENDS },
+  assistant: { open: "<|im_start|>assistant\n", close: ENDS },
+  results: { item: `<|im_start|>tool\n<tool_response>\n{content}\n</tool_response>${ENDS}` },
+  call: { ...QWEN_CALL, gap: "", gapEmpty: "", between: "\n\n" },
+  think: { open: "<think>", close: "</think>", start: "<think>", skip: "<think></think>", absent: "<think></think>", emptyBlock: true },
+};
+export const lfm3Dialect: Dialect = defineFamily(lfm3);
+
 export const familyDialects = (): Dialect[] => [
   hermesDialect,
   mistralDialect,
@@ -191,6 +217,7 @@ export const familyDialects = (): Dialect[] => [
   kimiVlDialect,
   deepseekR1Dialect,
   lfm2Dialect,
+  lfm3Dialect,
 ];
 
 // Kimi K2, DeepSeek V3.1 and MiniMax-M2 have no declaration here: a declaration is checked against the model's template, and no hosted

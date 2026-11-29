@@ -9,6 +9,7 @@ import {
   hermesDialect,
   kimiVlDialect,
   lfm2Dialect,
+  lfm3Dialect,
   mistralDialect,
 } from "../../providers/dialects/families.ts";
 import { dialectForModel } from "../../providers/dialects/index.ts";
@@ -51,6 +52,7 @@ describe("each family renders what its model's own template does", () => {
     ["glm46", glm46Dialect],
     ["glm", glmDialect],
     ["lfm2", lfm2Dialect],
+    ["lfm3", lfm3Dialect],
   ];
   for (const [family, d] of plain) {
     describe(family, () => {
@@ -74,6 +76,8 @@ describe("the options of a family", () => {
     assert.ok(opening(glmDialect, "glm").endsWith("<|assistant|><think>"));
     assert.ok(opening(lfm2Dialect, "lfm2", { thinking: false }).endsWith("<|im_start|>assistant\n<think></think>"));
     assert.ok(opening(lfm2Dialect, "lfm2").endsWith("<|im_start|>assistant\n<think>"));
+    assert.ok(opening(lfm3Dialect, "lfm3", { thinking: false }).endsWith("<|im_start|>assistant\n<think></think>"));
+    assert.ok(opening(lfm3Dialect, "lfm3").endsWith("<|im_start|>assistant\n<think>"));
   });
   test("keep_reasoning off leaves the replayed thinking out", () => {
     for (const [family, d] of [
@@ -96,6 +100,7 @@ describe("the options of a family", () => {
     assert.equal(dialectForModel("deepseek-ai/DeepSeek-R1-0528"), "deepseek-r1");
     assert.equal(dialectForModel("LiquidAI/LFM2.5-24B-A2B-GGUF"), "lfm2");
     assert.equal(dialectForModel("lfm2-8b-a1b"), "lfm2");
+    assert.equal(dialectForModel("LiquidAI/LFM3-1.7B-GGUF"), "lfm3");
     for (const old of [
       "deepseek-moe-16b",
       "deepseek-v3.1",
@@ -332,6 +337,13 @@ const CASES: { family: string; d: Dialect; prompt: string; raw: string; want: Em
     d: lfm2Dialect,
     prompt: "…<|im_start|>assistant\n<think>",
     raw: "Plan.</think>Writing.<|tool_call_start|>[write(path='hello.py', n=3), read(path='a.txt')]<|tool_call_end|>",
+    want: [{ kind: "reasoning", text: "Plan." }, { kind: "text", text: "Writing." }, ...two],
+  },
+  {
+    family: "lfm3 (the Qwen3-Coder calls, straight after the text, a blank line apart)",
+    d: lfm3Dialect,
+    prompt: "…<|im_start|>assistant\n<think>",
+    raw: "Plan.</think>Writing.<tool_call>\n<function=write>\n<parameter=path>\nhello.py\n</parameter>\n<parameter=n>\n3\n</parameter>\n</function>\n</tool_call>\n\n<tool_call>\n<function=read>\n<parameter=path>\na.txt\n</parameter>\n</function>\n</tool_call>",
     want: [{ kind: "reasoning", text: "Plan." }, { kind: "text", text: "Writing." }, ...two],
   },
   {
