@@ -17,6 +17,7 @@ import {
   type CompletionFormat,
 } from "./format.ts";
 import { instruct } from "./instruct.ts";
+import { instructTools } from "./instruct-tools.ts";
 
 /** Qwen2.5-Coder: prefix, suffix, middle; other files as `<|file_sep|>` sections after an optional `<|repo_name|>`. Also the base of Sweep. */
 export const qwenCoder = defineFim({
@@ -300,6 +301,7 @@ const FORMATS: readonly CompletionFormat[] = [
   sweepNextEditSmall,
   zeta21,
   instruct,
+  instructTools,
 ];
 
 export function completionFormats(): readonly CompletionFormat[] {

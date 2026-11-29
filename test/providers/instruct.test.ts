@@ -7,6 +7,7 @@ import {
   completeChat,
   completionFormat,
   instruct,
+  instructTools,
   parseInstruct,
   renderInstruct,
   type InstructRequest,
@@ -334,5 +335,69 @@ describe("the chat request", () => {
 
   test("is a format of its own kind", () => {
     assert.equal(completionFormat("instruct").kind, "instruct");
+  });
+});
+
+describe("the instruct format asked for as tool calls", () => {
+  const req: InstructRequest = { path: "a.ts", text: FILE, cursor: at("parseISO("), kind: "auto" };
+
+  test("is the same request with a system prompt that asks for calls, and carries the three tools", () => {
+    const f = completionFormat("instruct-tools");
+    assert.equal(f.kind, "instruct");
+    const a = renderInstruct(req);
+    const b = f.render(req);
+    assert.equal(b.user, a.user);
+    assert.deepEqual(f.kind === "instruct" ? f.calls?.tools.map((t) => t.name) : [], ["insert", "replace_lines", "add_after"]);
+    assert.ok(b.system.startsWith(a.system.slice(0, a.system.indexOf("\n\n"))), "the layout is described as for the blocks");
+    assert.ok(!b.system.includes("<insert>") && !b.system.includes("<edit"), "no grammar of ours is taught");
+    assert.match(b.system, /Answer ONLY by calling the tools/);
+  });
+
+  test("the calls make the answer: an insertion first, replacements with the last line optional, additions, numbers read as numbers", () => {
+    const f = completionFormat("instruct-tools");
+    if (f.kind !== "instruct" || f.calls === undefined) throw new Error("no calls");
+    const rendered = f.render(req);
+    const answer = f.calls.answer(
+      [
+        { name: "insert", args: { text: "day);" } },
+        { name: "add_after", args: { line: 1, text: 'import { parseISO } from "date-fns";' } },
+        { name: "replace_lines", args: { first: "6", text: "  return { total, d };" } },
+        { name: "replace_lines", args: { first: 3, last: 3, text: "export function checkout(items, day) {" } },
+      ],
+      rendered,
+    );
+    assert.equal(answer.insert, "day);");
+    assert.deepEqual(answer.edits, [
+      { kind: "after", line: 1, text: 'import { parseISO } from "date-fns";' },
+      { kind: "replace", start: 6, end: 6, text: "  return { total, d };" },
+      { kind: "replace", start: 3, end: 3, text: "export function checkout(items, day) {" },
+    ]);
+    assert.deepEqual(answer.problems, []);
+  });
+
+  test("what cannot be used is left out and said: a second insert, a missing text, bad numbers, an unknown tool, lines outside the file", () => {
+    const f = completionFormat("instruct-tools");
+    if (f.kind !== "instruct" || f.calls === undefined) throw new Error("no calls");
+    const answer = f.calls.answer(
+      [
+        { name: "insert", args: { text: "a" } },
+        { name: "insert", args: { text: "b" } },
+        { name: "replace_lines", args: { first: 3 } },
+        { name: "replace_lines", args: { first: "x", text: "t" } },
+        { name: "replace_lines", args: { first: 5, last: 4, text: "t" } },
+        { name: "add_after", args: { line: -1, text: "t" } },
+        { name: "read", args: { path: "a" } },
+        { name: "replace_lines", args: { first: 90, text: "t" } },
+      ],
+      f.render(req),
+    );
+    assert.equal(answer.insert, "a");
+    assert.deepEqual(answer.edits, []);
+    assert.equal(answer.problems.length, 7);
+  });
+
+  test("the text the model writes in the blocks of the other format is still understood", () => {
+    const answer = instructTools.parse("<insert>day);</insert>", instructTools.render(req));
+    assert.equal(answer.insert, "day);");
   });
 });

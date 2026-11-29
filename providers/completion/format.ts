@@ -8,6 +8,7 @@
  * goes between. `edit`: the model is shown a window of the file and the person's recent edits and writes the window again.
  */
 
+import type { ToolDefinition } from "../../harness/definitions.ts";
 import type { InstructAnswer, InstructRequest, RenderedInstruct } from "./instruct.ts";
 
 /** A file given as context: where it is in the project, and its text. */
@@ -108,6 +109,14 @@ export interface InstructFormat {
   render(req: InstructRequest): RenderedInstruct;
   /** The answer, checked against the file: blocks that do not fit it are left out. */
   parse(output: string, rendered: RenderedInstruct): InstructAnswer;
+  /**
+   * The same job asked for as tool calls, in whatever syntax the model's dialect (or the server's template) uses for them: the request carries
+   * these tools, and the calls the model makes are the answer. The text it writes is not read.
+   */
+  calls?: {
+    tools: readonly ToolDefinition[];
+    answer(calls: readonly { name: string; args: Record<string, unknown> }[], rendered: RenderedInstruct): InstructAnswer;
+  };
 }
 
 export type CompletionFormat = FimFormat | EditFormat | InstructFormat;

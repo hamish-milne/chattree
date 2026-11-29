@@ -3,10 +3,19 @@ import { execFile } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import type { Block } from "../../harness/context-builder.ts";
+import type { ModelStream, ProviderAdapter } from "../../providers/types.ts";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, test } from "node:test";
-import { renderInstruct, sweepNextEdit, zeta21, type EditRequest, type InstructRequest } from "../../providers/completion/index.ts";
+import {
+  parseInstruct,
+  renderInstruct,
+  sweepNextEdit,
+  zeta21,
+  type EditRequest,
+  type InstructRequest,
+} from "../../providers/completion/index.ts";
 import {
   canRun,
   execRowFor,
@@ -549,6 +558,111 @@ describe("the run", () => {
       "nothing made is the file as the person left it, which does not work",
     );
     assert.equal(of("chat", "instruct")[0]?.timings?.cachedTokens, 5);
+  });
+
+  test("the instruct-tools format asks for tool calls through the provider, with the dialect and the thinking the arm says, and what it calls is made and run", async () => {
+    const seen: { tools: string[]; settings: Record<string, unknown>; system: string }[] = [];
+    const adapter: ProviderAdapter = {
+      $tag: "local-models",
+      stream(req) {
+        return (async function* (): ModelStream {
+          const user = req.context.turns[0]?.role === "user" ? (req.context.turns[0].parts[0] as { text: string }).text : "";
+          seen.push({ tools: req.context.tools.map((t) => t.name), settings: req.setup.model?.settings ?? {}, system: req.context.system });
+          const fill = plan.fim.find((t) =>
+            ["instruct", "instruct-complete"].some(
+              (a) => renderInstruct(instructRequestFor(t, a as ExecArm) as InstructRequest).user === user,
+            ),
+          );
+          const edit = plan.edits.find((t) =>
+            ["instruct-edit", "instruct-next-edit"].some((a) => renderInstruct(instructEditRequestFor(t, a as ExecArm)).user === user),
+          );
+          const blocks: Block[] = [];
+          const call = (name: string, args: Record<string, unknown>) =>
+            blocks.push({ type: "tool_call", call_id: `c${blocks.length}`, name, args });
+          if (req.setup.model?.id === "calls-wrong") blocks.push({ type: "text", text: "nonsense" });
+          else if (fill !== undefined) call("insert", { text: fill.expected });
+          else if (edit !== undefined)
+            for (const e of parseInstruct(diffEdit(edit.stale, edit.after)).edits)
+              if (e.kind === "replace") call("replace_lines", { first: e.start, last: String(e.end), text: e.text });
+              else call("add_after", { line: e.line, text: e.text });
+          yield { type: "started" };
+          return {
+            blocks,
+            stop_reason: blocks.some((b) => b.type === "tool_call") ? "tool_use" : "end_turn",
+            usage: { input_tokens: 15, output_tokens: 6, cache_read_tokens: 5 },
+            observed: {},
+          };
+        })();
+      },
+    };
+    const targets = [
+      {
+        label: "calls",
+        format: "instruct-tools",
+        model: "calls",
+        dialect: { dialect: "qwen-xml", options: { instructions: false } },
+        sampling: { thinking: { temperature: 0.6, top_k: 20 }, nonThinking: undefined },
+      },
+      { label: "calls-plain", format: "instruct-tools", model: "calls-plain" },
+      { label: "calls-wrong", format: "instruct-tools", model: "calls-wrong" },
+    ];
+    const samples = await runExecSamples({
+      ...plan,
+      targets,
+      adapter,
+      arms: ["instruct", "instruct-edit", "instruct-think", "instruct-next-edit-think"],
+    });
+    const of = (t: string, a: string) => samples.filter((x) => x.target === t && x.arm === a);
+    assert.ok(
+      of("calls", "instruct").length === plan.fim.length && of("calls", "instruct").every((x) => x.verdict === "pass" && x.exact === true),
+    );
+    assert.ok(of("calls", "instruct-edit").length === plan.edits.length && of("calls", "instruct-edit").every((x) => x.verdict === "pass"));
+    assert.ok(of("calls", "instruct").every((x) => x.inserted === true) && of("calls", "instruct-edit").every((x) => x.inserted === false));
+    assert.ok(of("calls-wrong", "instruct").every((x) => x.verdict !== undefined && x.verdict !== "pass"));
+    assert.equal(of("calls", "instruct")[0]?.timings?.cachedTokens, 5);
+    assert.equal(of("calls", "instruct")[0]?.timings?.promptTokens, 20);
+    // The calls are the tools of the format, with the system prompt that asks for calls and not for blocks.
+    assert.ok(seen.every((r) => r.tools.join() === "insert,replace_lines,add_after" && !r.system.includes("<insert>TEXT</insert>")));
+    const by = (id: string, think: boolean) =>
+      seen.filter(
+        (r) =>
+          (r.settings["dialect_options"] as { thinking?: boolean } | undefined)?.thinking === think &&
+          (r.settings["dialect"] !== undefined) === (id === "dialect"),
+      );
+    // A model with a dialect: the dialect, thinking as the arm says, the budget through the dialect's tags and the thinking sampling.
+    const dialectOn = by("dialect", true);
+    assert.ok(
+      dialectOn.length > 0 && dialectOn.every((r) => r.settings["dialect"] === "qwen-xml" && r.settings["max_output_tokens"] === 256 + 64),
+    );
+    assert.ok(
+      dialectOn.every((r) => {
+        const extra = r.settings["extra"] as Record<string, unknown>;
+        return (
+          extra["reasoning_budget_tokens"] === 64 &&
+          extra["reasoning_budget_start_tag"] === "<think>" &&
+          JSON.stringify(extra["reasoning_budget_end_tags"]) === '["</think>"]' &&
+          extra["top_k"] === 20 &&
+          r.settings["temperature"] === 0.6
+        );
+      }),
+    );
+    const dialectOff = by("dialect", false);
+    assert.ok(dialectOff.length > 0 && dialectOff.every((r) => r.settings["max_output_tokens"] === 256 && r.settings["temperature"] === 0));
+    assert.ok(dialectOff.every((r) => (r.settings["dialect_options"] as Record<string, unknown>)["instructions"] === false));
+    // A model with none is asked as the chat arms ask.
+    const plainOff = seen.filter(
+      (r) => r.settings["dialect"] === undefined && JSON.stringify(r.settings["extra"]).includes('"enable_thinking":false'),
+    );
+    assert.ok(
+      plainOff.length > 0 &&
+        plainOff.every((r) => (r.settings["extra"] as Record<string, unknown>)["reasoning_budget_tokens"] === undefined),
+    );
+    const plainOn = seen.filter(
+      (r) => r.settings["dialect"] === undefined && JSON.stringify(r.settings["extra"]).includes('"enable_thinking":true'),
+    );
+    assert.ok(
+      plainOn.length > 0 && plainOn.every((r) => (r.settings["extra"] as Record<string, unknown>)["reasoning_budget_tokens"] === 64),
+    );
   });
 
   test("each model is finished before the next is asked anything", async () => {

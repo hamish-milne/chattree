@@ -16,7 +16,10 @@
  * prompt), `completion+notes`, `completion+notes-file` and `completion+notes-near` (the note at the top of the file, as a pseudo-file, and as a
  * comment above the line being written), and for a next-edit format `edit-no-history` (the edit tasks without the recent change) and
  * `edit-as-completion`, `edit-as-completion+files`, `edit-as-completion+notes-near` (the fill-in tasks as a file with a gap and the cursor in it). A
- * model is only given the arms its format has. --limit N: only N tasks of each kind, spread evenly through the suite. --only TEXT: tasks whose id has TEXT in it.
+ * model is only given the arms its format has. A chat model has two instruct formats, `instruct` (it answers in blocks of ours, through the chat
+ * endpoint) and `instruct-tools` (it answers by calling tools, in its dialect's syntax through `/completion`, or its server's template if it has no
+ * dialect), and the same model can be given both (`--model lfm3=instruct --model lfm3=instruct-tools`; the rows say `lfm3/instruct` and
+ * `lfm3/instruct-tools`) to see which is better for it. --limit N: only N tasks of each kind, spread evenly through the suite. --only TEXT: tasks whose id has TEXT in it.
  * --max-tokens N (default 128; 512 for edits), --timeout-seconds N (default 180), --no-filters (do not score the answer as it would be shown),
  * --out DIR, --resume DIR. The code that models write is run in a child process with no access to files, processes or the network, which is
  * enough for a test of a local model and not a defence against code made to attack.
@@ -25,8 +28,12 @@
  */
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { localRuntime } from "../app/providers.ts";
+import { entryDialect, localRuntime } from "../app/providers.ts";
 import { loadSettings } from "../app/settings.ts";
+import { AdapterRegistry } from "../providers/index.ts";
+import { localModelsDefinition } from "../providers/local-models.ts";
+import { builtinDialects } from "../providers/dialects/index.ts";
+import type { ProviderAdapter } from "../providers/types.ts";
 import { modeSampling, type Sampling } from "../localmodels/config.ts";
 import { resolveName } from "../localmodels/catalog.ts";
 import { nodeIo } from "../cli/io.ts";
@@ -36,6 +43,7 @@ import {
   completeInfill,
   completeRaw,
   applyInstruct,
+  completeCalls,
   completeChat,
   completionFormat,
   shown,
@@ -258,6 +266,8 @@ export interface ExecTarget {
   sampling?: { thinking: Sampling; nonThinking: Sampling | undefined } | undefined;
   /** What the settings say about running the model without thinking (`thinking` of the model's entry); not said: both are run. */
   thinking?: "optional" | "always" | "never" | undefined;
+  /** How the settings say to talk to the model (its dialect and the dialect's options); none: the server's chat template. Used by the formats that ask for tool calls. */
+  dialect?: { dialect: string; options?: Record<string, unknown> | undefined } | undefined;
 }
 
 /**
@@ -318,6 +328,43 @@ export interface ExecPlan {
   timeoutMs: number;
   filters: boolean;
   fetch?: typeof fetch | undefined;
+  /** The local-models provider, for the formats that ask for tool calls (they go through it, as an agent's requests do). */
+  adapter?: ProviderAdapter | undefined;
+}
+
+/**
+ * The settings of a request that asks for tool calls, for the local-models provider: the model's dialect with thinking switched as the arm says
+ * (a model with a dialect is bounded by the budget through the tags the dialect knows), or for a model with none the server's template, asked
+ * as the chat arms ask.
+ */
+export function callSettings(
+  target: ExecTarget,
+  thinking: boolean,
+  plan: Pick<ExecPlan, "editTokens" | "thinkBudget">,
+): Record<string, unknown> {
+  const sampling = samplingOptions(thinking ? target.sampling?.thinking : target.sampling?.nonThinking);
+  const budget = thinking ? Math.max(0, Math.floor(plan.thinkBudget)) : 0;
+  const extra: Record<string, unknown> = { ...sampling.extra };
+  const settings: Record<string, unknown> = { max_output_tokens: plan.editTokens + budget };
+  if (sampling.temperature !== undefined) settings["temperature"] = sampling.temperature;
+  else settings["temperature"] = 0;
+  const d = target.dialect;
+  if (d !== undefined) {
+    settings["dialect"] = d.dialect;
+    settings["dialect_options"] = { ...d.options, thinking };
+    const tags = builtinDialects().find((x) => x.id === d.dialect)?.reasoning;
+    if (budget > 0 && tags !== undefined)
+      Object.assign(extra, {
+        reasoning_budget_tokens: budget,
+        reasoning_budget_start_tag: tags.open,
+        reasoning_budget_end_tags: [tags.close],
+      });
+  } else {
+    extra["chat_template_kwargs"] = { enable_thinking: thinking };
+    if (budget > 0) extra["reasoning_budget_tokens"] = budget;
+  }
+  if (Object.keys(extra).length > 0) settings["extra"] = extra;
+  return settings;
 }
 
 const key = (s: { target: string; arm: string; task: string }): string => `${s.target}|${s.arm}|${s.task}`;
@@ -448,6 +495,29 @@ export async function runExecSamples(
         };
         try {
           const rendered = format.render(request);
+          if (format.calls !== undefined) {
+            if (plan.adapter === undefined) throw new Error("this format asks for tool calls, which need the local-models provider");
+            const c = await completeCalls(rendered.system, rendered.user, format.calls.tools, {
+              adapter: plan.adapter,
+              model: target.model ?? target.label,
+              settings: callSettings(target, thinks(arm), plan),
+              timeoutMs: plan.timeoutMs,
+            });
+            const answer = format.calls.answer(c.calls, rendered);
+            sample.inserted = answer.insert !== "";
+            const s = spec(task.spec);
+            const result = applyInstruct(request.text, request.cursor, answer);
+            const wanted = "recent" in task ? task.after : withFill(s, task, task.expected);
+            const written = [
+              ...c.calls.map((x) => JSON.stringify(x)),
+              ...c.unreadable.map((u) => `unreadable: ${u}`),
+              ...(c.text === "" ? [] : [c.text]),
+            ];
+            Object.assign(sample, { text: written.join("\n"), stopType: c.stopType, timings: c.timings, exact: same(result, wanted) });
+            sample.verdict = await grade(s, result);
+            await emit(sample);
+            continue;
+          }
           const r = await completeChat(
             [
               { role: "system", content: rendered.system },
@@ -777,12 +847,24 @@ async function main(): Promise<void> {
   const plan: ExecPlan = {
     baseUrl,
     targets: o.models.map((m) => ({
-      label: m.name,
+      label: o.models.filter((x) => x.name === m.name).length > 1 ? `${m.name}/${m.format}` : m.name,
       format: m.format,
       model: nameOf(m.name),
       sampling: samplingOf(m.name),
       thinking: thinkingOf(m.name),
+      dialect: entryDialect(settings?.local_models, m.name),
     })),
+    // The formats that ask for tool calls go through the local-models provider, at the same server.
+    adapter: new AdapterRegistry()
+      .register(
+        localModelsDefinition({
+          connect: async () => ({ baseUrl, ids: {} }),
+          catalog: () => ({}),
+          resolve: (id) => id,
+        }),
+      )
+      .get("local-models")
+      ?.create({ $tag: "local-models" }, { get: () => undefined }),
     arms: o.arms,
     specs,
     ...plan0,

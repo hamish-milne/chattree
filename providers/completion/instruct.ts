@@ -328,15 +328,20 @@ export function applyInstruct(text: string, cursor: number, answer: InstructAnsw
   return out;
 }
 
+/**
+ * An answer, read from the text or from tool calls, checked against the file and cut as the other formats are cut: what repeats the text after
+ * the cursor (the `;` that is already there), an insert that is nothing.
+ */
+export function finishInstruct(given: InstructAnswer, rendered: RenderedInstruct): InstructAnswer {
+  const answer = checkInstruct(given, rendered);
+  if (answer.insert === "") return answer;
+  const f = shown(answer.insert, rendered.before, rendered.after);
+  return { ...answer, insert: "text" in f ? f.text : "" };
+}
+
 export const instruct: InstructFormat = {
   kind: "instruct",
   id: "instruct",
   render: renderInstruct,
-  parse: (output, rendered) => {
-    const answer = checkInstruct(parseInstruct(output), rendered);
-    if (answer.insert === "") return answer;
-    // The same cuts as for the other formats: what repeats the text after the cursor (the `;` that is already there), an insert that is nothing.
-    const f = shown(answer.insert, rendered.before, rendered.after);
-    return { ...answer, insert: "text" in f ? f.text : "" };
-  },
+  parse: (output, rendered) => finishInstruct(parseInstruct(output), rendered),
 };

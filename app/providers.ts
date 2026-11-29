@@ -33,20 +33,26 @@ export function effectiveDialect(name: string, m: ModelEntry): string | undefine
   return undefined;
 }
 
+/** How the settings say a model is talked to (its dialect and the dialect's options), by its name or alias; undefined for the server's own template. */
+export function entryDialect(
+  config: Parameters<typeof catalog>[0] | undefined,
+  id: string,
+): { dialect: string; options?: Record<string, unknown> } | undefined {
+  const name = config === undefined ? id : resolveName(config, id);
+  const m = config?.models[name];
+  const dialect = m === undefined ? undefined : effectiveDialect(name, m);
+  return m === undefined || dialect === undefined
+    ? undefined
+    : { dialect, ...(m.dialect_options === undefined ? {} : { options: m.dialect_options }) };
+}
+
 /** The local models as a provider sees them: the catalog from the settings, the address from the running host. */
 export function localRuntime(io: Pick<AppEnv, "host" | "env" | "settings">): LocalModelsRuntime {
   const config = io.settings?.local_models;
   return {
     catalog: () => (config === undefined ? {} : catalog(config)),
     resolve: (id) => (config === undefined ? id : resolveName(config, id)),
-    dialectOf(id) {
-      const name = config === undefined ? id : resolveName(config, id);
-      const m = config?.models[name];
-      const dialect = m === undefined ? undefined : effectiveDialect(name, m);
-      return m === undefined || dialect === undefined
-        ? undefined
-        : { dialect, ...(m.dialect_options === undefined ? {} : { options: m.dialect_options }) };
-    },
+    dialectOf: (id) => entryDialect(config, id),
     async connect(signal) {
       if (config === undefined)
         throw new Error("the settings file has no local_models section, so there are no local models (`chattree settings edit`)");

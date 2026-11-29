@@ -69,6 +69,8 @@ export interface Dialect {
    * `/tokenize` and puts the text back where a chunk carries that id and no text.
    */
   markers?: readonly string[];
+  /** The tags the model thinks between, for a dialect whose model does; a request may then bound the thinking (the server needs them for that). */
+  reasoning?: { open: string; close: string };
 }
 
 /** Dialects by id. A setup names its dialect by id, so an id must keep meaning the same dialect: a duplicate is refused. */
