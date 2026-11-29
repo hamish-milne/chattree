@@ -22,7 +22,7 @@ import type { DaemonStatus } from "../localmodels/control.ts";
 import { samplingYaml } from "../localmodels/sampling.ts";
 import { thisMachine } from "../localmodels/release.ts";
 import { CliError, type Io } from "./io.ts";
-import { lookupSampling } from "../app/providers.ts";
+import { effectiveDialect, lookupSampling } from "../app/providers.ts";
 import { loadSettings, settingsPath } from "../app/settings.ts";
 import { nth } from "../src/nth.ts";
 
@@ -357,6 +357,9 @@ export async function runModels(io: Io, args: readonly string[], o: ModelsOption
         );
         for (const [k, v] of settings.filter(([key]) => key !== "sampling"))
           lines.push(`  ${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`);
+        lines.push(
+          `  talks with: ${effectiveDialect(name, cfg) ?? "the server's chat template"}${cfg.dialect === undefined ? " (found from its name)" : ""}`,
+        );
         const found = await lookupSampling(io, name, {
           fetch: o.fetch,
           hfBase: o.hfBase,

@@ -6,7 +6,7 @@
 import { createServer } from "node:net";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import type { LocalModels } from "./config.ts";
+import { dialectChoice, type LocalModels } from "./config.ts";
 import { RouterEngine, type Engine, type EngineProcess, type ModelStatus } from "./engine.ts";
 import type { GpuFinding } from "./gpu.ts";
 import { ensureLlamaServer, type InstallDeps, type InstallEvent, type InstallPlan } from "./install.ts";
@@ -356,7 +356,9 @@ export class LocalModelHost {
       if (model === undefined) continue;
       const mm = fetched.find((f) => f.model === name && f.role === "mmproj");
       const dr = fetched.find((f) => f.model === name && f.role === "draft");
-      const template = config.models[name]?.chat_template;
+      const entry = config.models[name];
+      const choice = entry === undefined ? undefined : dialectChoice(entry);
+      const template = choice?.kind === "template" ? choice.path : undefined;
       files[name] = {
         file: model.dest,
         ...(mm === undefined ? {} : { mmproj: mm.dest }),

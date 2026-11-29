@@ -1,5 +1,7 @@
 import { defaultRegistry, localModelsDefinition, type AdapterRegistry, type LocalModelsRuntime } from "../providers/index.ts";
+import { builtinDialects, dialectForModel } from "../providers/dialects/index.ts";
 import { catalog, resolveName } from "../localmodels/catalog.ts";
+import { dialectChoice, modelSource, type ModelEntry } from "../localmodels/config.ts";
 import { ensureDaemon, launchDetached } from "../localmodels/client.ts";
 import { dataDir } from "../localmodels/plan.ts";
 import { resolveSampling, type ResolvedSampling } from "../localmodels/sampling.ts";
@@ -10,6 +12,27 @@ import type { AppEnv } from "./env.ts";
  * settings file and its address from the local model host, which this module starts on demand.
  */
 
+/**
+ * The dialect of ours a model is talked to with, or undefined for the server's own chat template. What the entry's `dialect` says; not said,
+ * it is found from the name: the entry's, then the Hugging Face repository's, then the file's.
+ */
+export function effectiveDialect(name: string, m: ModelEntry): string | undefined {
+  const choice = dialectChoice(m);
+  if (choice.kind === "dialect") return choice.id;
+  if (choice.kind !== "auto") return undefined;
+  const src = modelSource(m);
+  const from = [
+    name,
+    ...(src === undefined || src.kind === "url" ? [] : [src.repo]),
+    ...(src?.kind === "hf" || src?.kind === "url" ? [src.file] : []),
+  ];
+  for (const n of from) {
+    const found = dialectForModel(n);
+    if (found !== undefined && builtinDialects().some((d) => d.id === found)) return found;
+  }
+  return undefined;
+}
+
 /** The local models as a provider sees them: the catalog from the settings, the address from the running host. */
 export function localRuntime(io: Pick<AppEnv, "host" | "env" | "settings">): LocalModelsRuntime {
   const config = io.settings?.local_models;
@@ -17,10 +40,12 @@ export function localRuntime(io: Pick<AppEnv, "host" | "env" | "settings">): Loc
     catalog: () => (config === undefined ? {} : catalog(config)),
     resolve: (id) => (config === undefined ? id : resolveName(config, id)),
     dialectOf(id) {
-      const m = config?.models[config === undefined ? id : resolveName(config, id)];
-      return m?.dialect === undefined
+      const name = config === undefined ? id : resolveName(config, id);
+      const m = config?.models[name];
+      const dialect = m === undefined ? undefined : effectiveDialect(name, m);
+      return m === undefined || dialect === undefined
         ? undefined
-        : { dialect: m.dialect, ...(m.dialect_options === undefined ? {} : { options: m.dialect_options }) };
+        : { dialect, ...(m.dialect_options === undefined ? {} : { options: m.dialect_options }) };
     },
     async connect(signal) {
       if (config === undefined)

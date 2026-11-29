@@ -87,7 +87,7 @@ describe("the plan", () => {
         url: "https://x.test/a/alpha-q8.gguf",
         sha256: "A".repeat(64),
         ctx_size: 32768,
-        jinja: true,
+        dialect: { template: "chat.jinja" },
         load_on_startup: true,
         mmproj: { url: "https://x.test/a/mm.gguf" },
       },
@@ -193,6 +193,20 @@ describe("the plan", () => {
     assert.notEqual(dests[0], dests[2]);
   });
 
+  test("the dialect setting asks for the server's own engine only for `jinja` and for a template file", () => {
+    const mk = (dialect: unknown): string =>
+      presetIni(
+        parseValue(localModelsSchema, { models: { m: { url: "https://x.test/m.gguf", ...(dialect === undefined ? {} : { dialect }) } } }),
+        {
+          m: { file: "/m.gguf" },
+        },
+      );
+    assert.match(mk("jinja"), /^jinja = true$/m);
+    assert.doesNotMatch(mk(undefined), /jinja/);
+    assert.doesNotMatch(mk("gemma"), /jinja/, "a dialect of ours does not use the server's template");
+    assert.match(mk({ template: "t.jinja" }), /^jinja = true$/m);
+  });
+
   test("writes the same preset every time, in name order", () => {
     const files = {
       zeta: { file: "/data/models/zeta/z.gguf" },
@@ -214,8 +228,8 @@ rope-scale = 2
 model = /data/models/alpha/alpha-q8.gguf
 mmproj = /data/models/alpha/mm.gguf
 chat-template-file = /t/chat.jinja
-ctx-size = 32768
 jinja = true
+ctx-size = 32768
 load-on-startup = true
 
 [vision]

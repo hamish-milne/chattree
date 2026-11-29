@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import type { Host } from "../src/host.ts";
 import {
+  dialectChoice,
   hfUrl,
   isDraftType,
   modelSource,
@@ -212,7 +213,6 @@ const PARAM_KEYS = {
   flash_attn: "flash-attn",
   threads: "threads",
   parallel: "parallel",
-  jinja: "jinja",
   cache_type_k: "cache-type-k",
   cache_type_v: "cache-type-v",
   sleep_idle_seconds: "sleep-idle-seconds",
@@ -298,6 +298,9 @@ export function presetIni(config: LocalModels, files: Readonly<Record<string, Mo
     if (f.mmproj !== undefined) lines.push(`mmproj = ${ini(f.mmproj)}`);
     if (f.draft !== undefined) lines.push(`model-draft = ${ini(f.draft)}`);
     if (f.template !== undefined) lines.push(`chat-template-file = ${ini(f.template)}`);
+    // The server's own engine is asked for when the entry says so: with `jinja` or a template file. A dialect of ours does not use it.
+    const choice = dialectChoice(m);
+    if (choice.kind === "jinja" || choice.kind === "template") lines.push("jinja = true");
     for (const [k, v] of paramLines(m)) lines.push(`${k} = ${ini(v)}`);
     const s = m.sampling ?? {};
     for (const k of typedKeys(SAMPLING_KEYS)) if (s[k] !== undefined) lines.push(`${SAMPLING_KEYS[k]} = ${ini(s[k])}`);

@@ -2,9 +2,9 @@ import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { Conversation, ConversationError } from "../harness/conversation.ts";
 import { envSource } from "../harness/secrets.ts";
-import { dialectForModel } from "../providers/dialects/index.ts";
 import { catalog, samplingSettings } from "../localmodels/catalog.ts";
-import { providerRegistry, lookupSampling } from "./providers.ts";
+import { resolveName } from "../localmodels/catalog.ts";
+import { providerRegistry, lookupSampling, effectiveDialect } from "./providers.ts";
 import { initSettingsFile, loadSettings } from "./settings.ts";
 import { Git } from "../src/index.ts";
 import { AppError } from "./errors.ts";
@@ -222,11 +222,14 @@ export async function runInit(io: InitEnv, o: InitOptions): Promise<InitResult> 
   if (provider === "local-models") {
     const found = await lookupSampling(where, model);
     sampling = samplingSettings(found.values);
-    // Chosen from benchmark results: Gemma does better with its own dialect, the others with their reasoning sent back between tool calls.
-    if (dialectForModel(model) === "gemma") {
-      pinned_extra["dialect"] = "gemma";
-      notes.push("pinned dialect gemma: its chat template and parser lose to our own on the tool tasks");
-    } else {
+    // How the model is talked to is the settings' and the provider's business (the model's `dialect`); the thread says nothing of it. Where the
+    // server's chat template is used, the model sees its own reasoning between tool calls, which the benchmarks favoured.
+    const lm = where.settings?.local_models;
+    const own = lm === undefined ? model : resolveName(lm, model);
+    const entry = lm?.models[own];
+    const dialect = entry === undefined ? undefined : effectiveDialect(own, entry);
+    if (dialect !== undefined) notes.push(`the model is talked to with the ${dialect} dialect (\`dialect\` in its settings)`);
+    else {
       pinned_extra["replay_reasoning"] = "turn";
       notes.push("pinned replay_reasoning turn: the model sees its own reasoning between tool calls");
     }

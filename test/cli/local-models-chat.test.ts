@@ -162,8 +162,9 @@ test("init pins the sampling a model's own header carries, and says so; the sett
     const g = testIo(dir, { env });
     assert.equal(await main(["init", join(dir, "g"), "--provider", "local-models", "--model", "gemma-test"], g), 0, g.stderr);
     const gemma = await settingsOf(join(dir, "g"));
-    assert.match(gemma, /"dialect":"gemma"/);
+    assert.doesNotMatch(gemma, /"dialect"/, "how the model is talked to is the settings' business, not the thread's");
     assert.doesNotMatch(gemma, /replay_reasoning/);
+    assert.match(g.stderr, /talked to with the gemma dialect/);
 
     const b = testIo(dir, { env });
     assert.equal(await main(["init", join(dir, "b"), "--provider", "local-models", "--model", "set"], b), 0, b.stderr);

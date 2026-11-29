@@ -122,8 +122,6 @@ const params = {
   flash_attn: opt(Type.Enum(["on", "off", "auto"])),
   threads: opt(positive),
   parallel: opt(positive),
-  /** llama-server uses the model's own chat template through its Jinja engine by default; `false` turns that off. */
-  jinja: opt(Type.Boolean()),
   cache_type_k: opt(nonEmpty),
   cache_type_v: opt(nonEmpty),
   /** Seconds idle before the model is unloaded from memory (it is loaded again by the next request). */
@@ -180,10 +178,13 @@ const modelBase = strictObject({
   sampling_thinking: opt(sampling),
   sampling_non_thinking: opt(sampling),
   /**
-   * How the provider talks to the model: the id of one of our dialects (providers/dialects), which renders the prompt and reads the answer
-   * itself, instead of the server's chat template. A detail of the provider that no client needs to know: it is not a setting of the thread.
+   * How the provider talks to the model, and nothing a client needs to know (it is not a setting of the thread):
+   * not said: found from the model's name (one of our dialects, which render the prompt and read the answer themselves, else the server's
+   * template); `jinja`: the server's own chat template, through its Jinja engine; the id of one of our dialects (providers/dialects); or
+   * `{ template: path }`: the server's engine with this template file in place of the model's own (a relative path is relative to the settings
+   * file).
    */
-  dialect: opt(nonEmpty),
+  dialect: opt(Type.Union([nonEmpty, strictObject({ template: nonEmpty })])),
   dialect_options: opt(record(Type.String(), Type.Unknown())),
   /**
    * Whether the model can be run without thinking: `optional` (it can be run either way), `always` (it thinks whether asked to or not) or
@@ -196,8 +197,6 @@ const modelBase = strictObject({
    * arguments.
    */
   tool_convention: opt(Type.Enum(["full", "flat"])),
-  /** A chat template file to use instead of the model's own; a relative path is relative to the settings file. */
-  chat_template: opt(nonEmpty),
   ...params,
 });
 type ModelFields = Static<typeof modelBase>;
@@ -292,6 +291,16 @@ const lastSegment = (path: string): string =>
       .filter((s) => s !== "")
       .at(-1) ?? "",
   );
+
+/** What a model's `dialect` setting says. */
+export type DialectChoice = { kind: "auto" } | { kind: "jinja" } | { kind: "dialect"; id: string } | { kind: "template"; path: string };
+
+export function dialectChoice(m: Pick<ModelEntry, "dialect">): DialectChoice {
+  const d = m.dialect;
+  if (d === undefined) return { kind: "auto" };
+  if (typeof d === "object") return { kind: "template", path: d.template };
+  return d === "jinja" ? { kind: "jinja" } : { kind: "dialect", id: d };
+}
 
 /** The sampling a request in a mode runs with: the model's `sampling`, with what the mode's setting says over it. */
 export function modeSampling(m: Pick<ModelEntry, "sampling" | "sampling_thinking" | "sampling_non_thinking">, thinking: boolean): Sampling {
