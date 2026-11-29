@@ -17,7 +17,8 @@ import { spacedJson } from "./scan.ts";
  *   glm46     GLM-4.5 and 4.6: the same tags with newlines between them, `<think></think>` stands for reasoning that is not replayed;
  *   kimi-vl   Kimi-VL, Thinking and Instruct (one template for both): no tool calls, thinking between `◁think▷` and `◁/think▷`;
  *   lfm3      Liquid LFM3: the Qwen3-Coder call format in LFM turns, a `tool` message per result, thinking switched by the empty block;
- *   lfm2      Liquid LFM2 and LFM2.5: tools as `List of tools: [...]` in the system turn, calls as Python expressions in one list, always thinking;
+ *   lfm2      Liquid LFM2: as lfm25 with the tool list and the results wrapped in tokens, and no thinking at all;
+ *   lfm25      Liquid LFM2.5: tools as `List of tools: [...]` in the system turn, calls as Python expressions in one list, always thinking;
  *   deepseek-r1  the R1 distills (and R1): DeepSeek's original call format, which the models' template can only replay: it never writes the
  *   tool list.
  */
@@ -160,8 +161,8 @@ export const deepseekR1Dialect: Dialect = defineFamily(deepseekR1);
 
 // ---- Liquid LFM2 / LFM2.5 -------------------------------------------------------------------------------------------------
 
-const lfm2: FamilySpec = {
-  id: "lfm2",
+const lfm25: FamilySpec = {
+  id: "lfm25",
   // The BOS is written here: the server does not add one for these models, and the template spells it.
   head: ({ system, tools }) => {
     const list =
@@ -183,6 +184,22 @@ const lfm2: FamilySpec = {
   // for `enable_thinking: false`).
   think: { open: "<think>", close: "</think>", start: "<think>", skip: "<think></think>" },
 };
+export const lfm25Dialect: Dialect = defineFamily(lfm25);
+
+/** LFM2 (the first generation): the same turns and Python-style calls, but the tool list and each result are wrapped in tokens, and the model has no thinking at all. */
+const lfm2: FamilySpec = {
+  ...lfm25,
+  id: "lfm2",
+  head: ({ system, tools }) => {
+    const list =
+      tools.length === 0
+        ? ""
+        : `${system === "" ? "" : "\n"}List of tools: <|tool_list_start|>[${tools.map((t) => spacedJson(tool(t))).join(", ")}]<|tool_list_end|>`;
+    return `<|startoftext|>${system === "" && tools.length === 0 ? "" : `<|im_start|>system\n${system}${list}${ENDS}`}`;
+  },
+  results: { item: `<|im_start|>tool\n<|tool_response_start|>{content}<|tool_response_end|>${ENDS}` },
+};
+delete lfm2.think;
 export const lfm2Dialect: Dialect = defineFamily(lfm2);
 
 // ---- Liquid LFM3 -------------------------------------------------------------------------------------------------------------
@@ -217,6 +234,7 @@ export const familyDialects = (): Dialect[] => [
   kimiVlDialect,
   deepseekR1Dialect,
   lfm2Dialect,
+  lfm25Dialect,
   lfm3Dialect,
 ];
 

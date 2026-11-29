@@ -9,6 +9,7 @@ import {
   hermesDialect,
   kimiVlDialect,
   lfm2Dialect,
+  lfm25Dialect,
   lfm3Dialect,
   mistralDialect,
 } from "../../providers/dialects/families.ts";
@@ -52,6 +53,7 @@ describe("each family renders what its model's own template does", () => {
     ["glm46", glm46Dialect],
     ["glm", glmDialect],
     ["lfm2", lfm2Dialect],
+    ["lfm25", lfm25Dialect],
     ["lfm3", lfm3Dialect],
   ];
   for (const [family, d] of plain) {
@@ -74,8 +76,10 @@ describe("the options of a family", () => {
     assert.ok(opening(glm46Dialect, "glm46", { thinking: false }).endsWith("<|assistant|>\n<think></think>"));
     assert.ok(opening(glmDialect, "glm", { thinking: false }).endsWith("<|assistant|></think>"));
     assert.ok(opening(glmDialect, "glm").endsWith("<|assistant|><think>"));
-    assert.ok(opening(lfm2Dialect, "lfm2", { thinking: false }).endsWith("<|im_start|>assistant\n<think></think>"));
-    assert.ok(opening(lfm2Dialect, "lfm2").endsWith("<|im_start|>assistant\n<think>"));
+    assert.ok(opening(lfm25Dialect, "lfm25", { thinking: false }).endsWith("<|im_start|>assistant\n<think></think>"));
+    assert.ok(opening(lfm25Dialect, "lfm25").endsWith("<|im_start|>assistant\n<think>"));
+    // LFM2 has no thinking, so no think block is ever written, whatever the option says.
+    for (const thinking of [true, false]) assert.ok(opening(lfm2Dialect, "lfm2", { thinking }).endsWith("<|im_start|>assistant\n"));
     assert.ok(opening(lfm3Dialect, "lfm3", { thinking: false }).endsWith("<|im_start|>assistant\n<think></think>"));
     assert.ok(opening(lfm3Dialect, "lfm3").endsWith("<|im_start|>assistant\n<think>"));
   });
@@ -84,7 +88,7 @@ describe("the options of a family", () => {
       ["hermes", hermesDialect],
       ["glm", glmDialect],
       ["glm46", glm46Dialect],
-      ["lfm2", lfm2Dialect],
+      ["lfm25", lfm25Dialect],
     ] as const) {
       assert.ok(render(d, family, "reasoning-between-calls").includes("MARK-BETA"), family);
       assert.ok(!render(d, family, "reasoning-between-calls", { keep_reasoning: false }).includes("MARK-BETA"), family);
@@ -98,7 +102,8 @@ describe("the options of a family", () => {
     assert.equal(dialectForModel("unsloth/Kimi-VL-A3B-Thinking-2506-GGUF"), "kimi-vl");
     assert.equal(dialectForModel("DeepSeek-R1-Distill-Qwen-14B"), "deepseek-r1");
     assert.equal(dialectForModel("deepseek-ai/DeepSeek-R1-0528"), "deepseek-r1");
-    assert.equal(dialectForModel("LiquidAI/LFM2.5-24B-A2B-GGUF"), "lfm2");
+    assert.equal(dialectForModel("LiquidAI/LFM2.5-24B-A2B-GGUF"), "lfm25");
+    assert.equal(dialectForModel("lfm25-a2b"), "lfm25");
     assert.equal(dialectForModel("lfm2-8b-a1b"), "lfm2");
     assert.equal(dialectForModel("LiquidAI/LFM3-1.7B-GGUF"), "lfm3");
     for (const old of [
@@ -333,8 +338,8 @@ const CASES: { family: string; d: Dialect; prompt: string; raw: string; want: Em
     want: [{ kind: "reasoning", text: "Plan." }, { kind: "text", text: "Writing." }, ...two],
   },
   {
-    family: "lfm2 (the prompt ends inside the thinking; all the calls in one list)",
-    d: lfm2Dialect,
+    family: "lfm25 (the prompt ends inside the thinking; all the calls in one list)",
+    d: lfm25Dialect,
     prompt: "…<|im_start|>assistant\n<think>",
     raw: "Plan.</think>Writing.<|tool_call_start|>[write(path='hello.py', n=3), read(path='a.txt')]<|tool_call_end|>",
     want: [{ kind: "reasoning", text: "Plan." }, { kind: "text", text: "Writing." }, ...two],
@@ -371,8 +376,8 @@ describe("each family's output is read, whatever the pieces", () => {
       test(`${c.family}, in pieces of ${size}`, () => assert.deepEqual(read(c.d, c.prompt, c.raw, size), c.want));
 });
 
-describe("lfm2 writes and reads Python-style values", () => {
-  const body = (call: string): Emit[] => read(lfm2Dialect, "x", `<|tool_call_start|>[${call}]<|tool_call_end|>`, 5);
+describe("lfm25 writes and reads Python-style values", () => {
+  const body = (call: string): Emit[] => read(lfm25Dialect, "x", `<|tool_call_start|>[${call}]<|tool_call_end|>`, 5);
   test("strings in either quote with their escapes, booleans, nothing, numbers, lists and mappings", () => {
     assert.deepEqual(body(`write(path="a b", flag=False, n=-2.5)`), [
       { kind: "call.start", name: "write" },
@@ -393,7 +398,7 @@ describe("lfm2 writes and reads Python-style values", () => {
     assert.ok("raw" in (bad.at(-1) ?? {}));
   });
   test("what it writes it reads back: the escapes, the booleans and the JSON of a list", () => {
-    const written = lfm2Dialect.render({
+    const written = lfm25Dialect.render({
       context: chat(
         [
           said("go"),
@@ -414,7 +419,7 @@ describe("lfm2 writes and reads Python-style values", () => {
     }).prompt;
     assert.ok(written.includes("[write(path='a\\'b', n=2, flag=True, l=[\"x\\ny\"], none=None)]"), written);
     const call = /<\|tool_call_start\|>(.*)<\|tool_call_end\|>/.exec(written)?.[0] ?? "";
-    assert.deepEqual(read(lfm2Dialect, "x", call, 4).at(-1), {
+    assert.deepEqual(read(lfm25Dialect, "x", call, 4).at(-1), {
       kind: "call.end",
       args: { path: "a'b", n: 2, flag: true, l: ["x\ny"], none: null },
     });

@@ -35,6 +35,7 @@ export function dialectForModel(name: string): string | undefined {
     [/^devstral|^mistral-small-3/, "mistral"],
     [/^kimi-vl/, "kimi-vl"],
     [/^deepseek-r1/, "deepseek-r1"],
+    [/^lfm-?2\.?5/, "lfm25"],
     [/^lfm-?2/, "lfm2"],
     [/^lfm-?3/, "lfm3"],
   ];
