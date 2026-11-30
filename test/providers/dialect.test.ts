@@ -60,6 +60,36 @@ const toy: Dialect = {
   },
 };
 
+/** A thinking format: the prompt ends inside `<t>` (or, with `opens: false`, before it, as for a model that opens its thinking itself); `</t>` ends the thinking. */
+const thinker: Dialect = {
+  id: "thinker",
+  reasoning: { open: "<t>", close: "</t>", closing: "</t>\n" },
+  render: ({ options }) => ({ prompt: `P${options["opens"] === false ? "" : "<t>"}`, stop: [] }),
+  parser: (options) => {
+    let inside = options["opens"] !== false;
+    let buf = "";
+    return {
+      push(text): Emit[] {
+        buf += text;
+        const out: Emit[] = [];
+        for (;;) {
+          const tag = inside ? "</t>" : "<t>";
+          const i = buf.indexOf(tag);
+          if (i < 0) {
+            out.push({ kind: inside ? "reasoning" : "text", text: buf });
+            buf = "";
+            return out;
+          }
+          out.push({ kind: inside ? "reasoning" : "text", text: buf.slice(0, i) });
+          buf = buf.slice(i + tag.length).replace(/^\n/, "");
+          inside = !inside;
+        }
+      },
+      end: () => [],
+    };
+  },
+};
+
 const chunk = (o: object) => `data: ${JSON.stringify(o)}\n\n`;
 const last = (extra: object = {}) =>
   chunk({
@@ -90,11 +120,15 @@ const context = {
   cacheHints: [],
 };
 
-async function run(acts: string[], settings: object = { dialect: "toy" }, status = 200) {
-  const server = await FakeServer.start([{ status, headers: { "content-type": "text/event-stream" }, acts }]);
+async function run(acts: string[] | ((n: number) => string[]), settings: object = { dialect: "toy" }, status = 200) {
+  const server = await FakeServer.start(
+    typeof acts === "function"
+      ? (n) => ({ status, headers: { "content-type": "text/event-stream" }, acts: acts(n) })
+      : [{ status, headers: { "content-type": "text/event-stream" }, acts }],
+  );
   try {
     const def = new AdapterRegistry()
-      .register(localModelsDefinition(rt(server), { dialects: [toy], today: () => "2026-11-11" }))
+      .register(localModelsDefinition(rt(server), { dialects: [toy, thinker], today: () => "2026-11-11" }))
       .get("local-models")!;
     const adapter = def.create({ $tag: "local-models" }, { get: () => undefined });
     const result = await collectStream(adapter.stream({ context, setup: setup(settings), signal: new AbortController().signal }));
@@ -186,7 +220,7 @@ describe("a model with a dialect", () => {
 
   test("an unknown dialect names the ones there are", async () => {
     const { result } = await run([last()], { dialect: "nope" });
-    assert.match((result.error as ProviderError).message, /unknown dialect "nope"; known: toy/);
+    assert.match((result.error as ProviderError).message, /unknown dialect "nope"; known: thinker, toy/);
   });
 
   test("a dialect that does not write pictures is not given them to drop", async () => {
@@ -564,5 +598,106 @@ describe("a special token the server gives no text", () => {
     } finally {
       await server.close();
     }
+  });
+});
+
+describe("a thinking budget, for a dialect", () => {
+  const limit = (text: string, n: number) => [
+    chunk({ content: text, stop: false }),
+    last({ stop_type: "limit", tokens_predicted: n, timings: { cache_n: 3 } }),
+  ];
+  const bodyOf = (server: FakeServer, i: number) => JSON.parse(server.seen[i]!.body) as Record<string, unknown>;
+
+  test("a model still thinking at the budget has its thinking ended for it and goes on from there, as one answer", async () => {
+    const { result, server } = await run(
+      (n) => (n === 0 ? limit("hmm, let me", 4) : [chunk({ content: "the answer", stop: false }), last({ tokens_predicted: 3 })]),
+      {
+        dialect: "thinker",
+        reasoning_budget: 4,
+        max_output_tokens: 20,
+      },
+    );
+    assert.equal(result.error, undefined);
+    assert.equal(server.seen.length, 2);
+    const [a, b] = [bodyOf(server, 0), bodyOf(server, 1)];
+    assert.equal(a["n_predict"], 4);
+    assert.equal(a["reasoning_budget_tokens"], undefined, "the server cannot count what the prompt wrote");
+    assert.equal(a["prompt"], "P<t>");
+    assert.equal(b["prompt"], "P<t>hmm, let me</t>\n");
+    assert.equal(b["n_predict"], 16);
+    const c = result.completed!;
+    assert.deepEqual(
+      c.blocks.map((x) => [x.type, x.type === "text" ? x.text : x.type === "reasoning" ? x.visible : ""]),
+      [
+        ["reasoning", "hmm, let me"],
+        ["text", "the answer"],
+      ],
+    );
+    assert.equal(c.stop_reason, "end_turn");
+    // The prompt and what was reused of it are the first request's; the tokens are both requests'.
+    assert.equal(c.usage.input_tokens, 47);
+    assert.equal(c.usage.cache_read_tokens, 3);
+    assert.equal(c.usage.output_tokens, 7);
+    assert.equal(result.events.filter((e) => e.type === "started").length, 1);
+  });
+
+  test("a model that is done thinking in time is asked once", async () => {
+    const { result, server } = await run([chunk({ content: "short</t>\nok", stop: false }), last()], {
+      dialect: "thinker",
+      reasoning_budget: 4,
+      max_output_tokens: 20,
+    });
+    assert.equal(server.seen.length, 1);
+    assert.equal(bodyOf(server, 0)["n_predict"], 4, "the first request is cut at the budget, whatever comes");
+    assert.deepEqual(
+      result.completed!.blocks.map((b) => b.type),
+      ["reasoning", "text"],
+    );
+  });
+
+  test("a model that is answering when the budget runs out goes on with nothing written for it", async () => {
+    const { result, server } = await run(
+      (n) => (n === 0 ? limit("r</t>\nthe ans", 4) : [chunk({ content: "wer", stop: false }), last({ tokens_predicted: 1 })]),
+      {
+        dialect: "thinker",
+        reasoning_budget: 4,
+        max_output_tokens: 20,
+      },
+    );
+    assert.equal(bodyOf(server, 1)["prompt"], "P<t>r</t>\nthe ans");
+    const text = result.completed!.blocks.find((b) => b.type === "text");
+    assert.equal(text?.type === "text" ? text.text : "", "the answer");
+  });
+
+  test("a budget that is not smaller than the reply limit changes nothing", async () => {
+    const { server } = await run([chunk({ content: "x", stop: false }), last()], {
+      dialect: "thinker",
+      reasoning_budget: 20,
+      max_output_tokens: 20,
+    });
+    assert.equal(server.seen.length, 1);
+    assert.equal(bodyOf(server, 0)["n_predict"], 20);
+  });
+
+  test("a model that opens its thinking itself is counted by the server, through the dialect's tags", async () => {
+    const { server } = await run([chunk({ content: "x", stop: false }), last()], {
+      dialect: "thinker",
+      dialect_options: { opens: false },
+      reasoning_budget: 4,
+      max_output_tokens: 20,
+    });
+    const a = bodyOf(server, 0);
+    assert.equal(a["n_predict"], 20);
+    assert.equal(a["reasoning_budget_tokens"], 4);
+    assert.equal(a["reasoning_budget_start_tag"], "<t>");
+    assert.deepEqual(a["reasoning_budget_end_tags"], ["</t>"]);
+  });
+
+  test("a dialect with no thinking, or no budget, is sent as it was", async () => {
+    const a = await run([chunk({ content: "x", stop: false }), last()], { dialect: "toy", reasoning_budget: 4 });
+    assert.equal(bodyOf(a.server, 0)["n_predict"], 99);
+    const b = await run([chunk({ content: "x", stop: false }), last()], { dialect: "thinker" });
+    assert.equal(bodyOf(b.server, 0)["n_predict"], 99);
+    assert.equal(bodyOf(b.server, 0)["reasoning_budget_tokens"], undefined);
   });
 });

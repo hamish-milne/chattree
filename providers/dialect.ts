@@ -69,8 +69,11 @@ export interface Dialect {
    * `/tokenize` and puts the text back where a chunk carries that id and no text.
    */
   markers?: readonly string[];
-  /** The tags the model thinks between, for a dialect whose model does; a request may then bound the thinking (the server needs them for that). */
-  reasoning?: { open: string; close: string };
+  /**
+   * The tags the model thinks between, for a dialect whose model does, so that a request can bound the thinking (`reasoning_budget`). `closing` is
+   * what the template writes to end the thinking, the whitespace after the tag included.
+   */
+  reasoning?: { open: string; close: string; closing: string };
 }
 
 /** Dialects by id. A setup names its dialect by id, so an id must keep meaning the same dialect: a duplicate is refused. */
@@ -148,6 +151,11 @@ export class Assembler {
     return out;
   }
 
+  /** Whether the model is in the middle of its thinking. */
+  get inReasoning(): boolean {
+    return this.#open?.kind === "reasoning";
+  }
+
   /** The model has stopped: whatever is open is closed as it stands. */
   end(): StreamEvent[] {
     const out: StreamEvent[] = [];
@@ -220,6 +228,22 @@ interface State {
   stopType: string | undefined;
   done: boolean;
   usage: Usage;
+  /** Everything the model has written so far, as the server sent it, to continue from; the tokens of the requests before this one; the request to send next. */
+  raw: string;
+  spent: number;
+  followUp: HttpRequestSpec | undefined;
+  budget: BudgetPlan | undefined;
+}
+
+/** A request whose thinking is bounded here: the first request stops at the budget, and a second goes on from there (see `completionMapper`). */
+interface BudgetPlan {
+  tokens: number;
+  max: number;
+  closing: string;
+  spec: HttpRequestSpec & { body: Json };
+  /** The prompt as rendered, and the pictures that go with it. */
+  prompt: string;
+  media: string[] | undefined;
 }
 
 /** The setting names the dialect path reads; the rest of `settings` is the same as for the chat path. */
@@ -230,6 +254,8 @@ export interface DialectSettings {
   stop?: string[] | undefined;
   seed?: number | undefined;
   reasoning_effort?: string | undefined;
+  /** The most tokens the model may think for (see `completionMapper`). */
+  reasoning_budget?: number | undefined;
   extra?: Record<string, unknown> | undefined;
   dialect: string;
   dialect_options?: Record<string, unknown> | undefined;
@@ -326,6 +352,7 @@ const modelOf = (req: StreamRequest): NonNullable<StreamRequest["setup"]["model"
 export function completionMapper(opts: CompletionOptions, settings: (req: StreamRequest) => DialectSettings): HttpMapper<State> {
   const rendered = new WeakMap<StreamRequest, Rendered>();
   const markerIds = new WeakMap<StreamRequest, Map<number, string>>();
+  const budgets = new WeakMap<StreamRequest, BudgetPlan>();
   const renderFor = (req: StreamRequest, s: DialectSettings, marker?: string): Rendered => {
     const served = servedModelId(modelOf(req));
     return opts.dialects.get(s.dialect).render({
@@ -402,11 +429,33 @@ export function completionMapper(opts: CompletionOptions, settings: (req: Stream
       for (const k of ["temperature", "top_p", "seed"] as const) if (s[k] !== undefined) body[k] = s[k];
       // `extra` may switch the server's prompt cache off (`cache_prompt: false`) or add any sampler key; it cannot replace what the dialect owns.
       for (const [k, v] of Object.entries(s.extra ?? {})) if (!OWNED.has(k)) body[k] = v;
-      return {
+      const spec = {
         url: `${opts.baseUrl.replace(/\/$/, "")}/completion`,
         headers: { "content-type": "application/json", accept: "text/event-stream" },
         body,
       };
+      const tags = opts.dialects.get(s.dialect).reasoning;
+      if (s.reasoning_budget !== undefined && tags !== undefined) {
+        if (!r.prompt.trimEnd().endsWith(tags.open)) {
+          // A model that opens its thinking itself: the server sees the tag go by and counts from there.
+          body["reasoning_budget_tokens"] = s.reasoning_budget;
+          body["reasoning_budget_start_tag"] = tags.open;
+          body["reasoning_budget_end_tags"] = [tags.close];
+        } else if (s.reasoning_budget < s.max_output_tokens) {
+          // The prompt ends inside the thinking, which the server cannot be told (its budget starts when it sees the tag written, and here the
+          // prompt wrote it), so the first request is cut at the budget; if the model is still thinking then, a second ends the thinking and goes on.
+          body["n_predict"] = s.reasoning_budget;
+          budgets.set(req, {
+            tokens: s.reasoning_budget,
+            max: s.max_output_tokens,
+            closing: tags.closing,
+            spec,
+            prompt: r.prompt,
+            media: media.length === 0 ? undefined : media.map((m) => Buffer.from(m.bytes).toString("base64")),
+          });
+        }
+      }
+      return spec;
     },
     start(req) {
       const s = settings(req);
@@ -426,6 +475,10 @@ export function completionMapper(opts: CompletionOptions, settings: (req: Stream
         stopType: undefined,
         done: false,
         usage: { input_tokens: 0, output_tokens: 0 },
+        raw: "",
+        spent: 0,
+        followUp: undefined,
+        budget: budgets.get(req),
       };
     },
     event(sse: SseEvent, s: State): StreamEvent[] {
@@ -452,15 +505,44 @@ export function completionMapper(opts: CompletionOptions, settings: (req: Stream
       const ids = d["tokens"];
       if (content === "" && Array.isArray(ids) && ids.length === 1)
         content = (typeof ids[0] === "number" ? s.markers.get(ids[0]) : undefined) ?? "";
-      if (content !== "") events.push(...s.assembler.feed(s.parser.push(content)));
+      if (content !== "") {
+        s.raw += content;
+        events.push(...s.assembler.feed(s.parser.push(content)));
+      }
       if (d["stop"] === true) {
-        s.done = true;
         s.stopType = typeof d["stop_type"] === "string" ? d["stop_type"] : undefined;
-        s.prompt = num(d["tokens_evaluated"]) ?? 0;
-        // `tokens_cached` is the whole of the slot's cache (the generated tokens too), so it says nothing of the prompt; the part of the prompt that was reused is `timings.cache_n`.
         const timings = jsonOr(d["timings"]);
-        s.cached = num(timings["cache_n"]);
-        s.completion = num(d["tokens_predicted"]) ?? 0;
+        if (s.budget !== undefined) {
+          const b = s.budget;
+          s.budget = undefined;
+          if (s.stopType === "limit") {
+            // The first request ran to the budget: this is where the thinking is ended, if it is still going, and the answer goes on from here.
+            const closing = s.assembler.inReasoning ? b.closing : "";
+            if (closing !== "") events.push(...s.assembler.feed(s.parser.push(closing)));
+            s.raw += closing;
+            const sofar = b.prompt + s.raw;
+            s.prompt = num(d["tokens_evaluated"]) ?? 0;
+            s.cached = num(timings["cache_n"]);
+            s.spent = num(d["tokens_predicted"]) ?? 0;
+            s.followUp = {
+              ...b.spec,
+              body: {
+                ...b.spec.body,
+                n_predict: Math.max(1, b.max - s.spent),
+                prompt: b.media === undefined ? sofar : { prompt_string: sofar, multimodal_data: b.media },
+              },
+            };
+            return events;
+          }
+        }
+        s.done = true;
+        // After a second request the prompt and what was reused of it are the first request's: the second only goes on from what the first wrote.
+        // `tokens_cached` is the whole of the slot's cache (the generated tokens too), so it says nothing of the prompt; the part of the prompt that was reused is `timings.cache_n`.
+        if (s.spent === 0) {
+          s.prompt = num(d["tokens_evaluated"]) ?? 0;
+          s.cached = num(timings["cache_n"]);
+        }
+        s.completion = s.spent + (num(d["tokens_predicted"]) ?? 0);
         events.push(...s.assembler.feed(s.parser.end(s.stopType === "limit" ? "length" : "stop")), ...s.assembler.end());
         const cachedRead = Math.min(s.cached ?? 0, s.prompt);
         s.usage = {
@@ -473,7 +555,12 @@ export function completionMapper(opts: CompletionOptions, settings: (req: Stream
       }
       return events;
     },
-    done: (s) => s.done,
+    done: (s) => s.done || s.followUp !== undefined,
+    next(s) {
+      const more = s.followUp;
+      s.followUp = undefined;
+      return more;
+    },
     finish(s): Completed {
       const model = opts.observe(s.requested);
       return {

@@ -48,6 +48,12 @@ export const localModelsSettings = strictObject({
   /** Render the prompt and read the output ourselves, through `/completion`, instead of the server's chat template. Absent: the server's template. */
   dialect: opt(Type.String({ minLength: 1 })),
   dialect_options: opt(record(Type.String(), Type.Unknown())),
+  /**
+   * The most tokens the model may think for, when it thinks. With a dialect this is kept here (the server cannot be told that a prompt ends inside
+   * the thinking): the request is cut at the budget and, if the model is still thinking, goes on after the end of the thinking is written for it. On
+   * the server's chat template the server keeps it. The reply may still be as long as `max_output_tokens` less what was thought.
+   */
+  reasoning_budget: opt(Type.Integer({ minimum: 0 })),
 });
 
 /** What a setup change does: as for any server, and the dialect and its options change the prompt the server sees. */
@@ -142,6 +148,23 @@ export function localModelsDefinition(runtime: LocalModelsRuntime, extras: Local
             );
             return yield* httpStream(mapper, req, httpOptionsFor(c));
           }
+          const { reasoning_budget: budget, ...chatSettings } = settings.value;
+          const asked =
+            budget === undefined || req.setup.model === undefined
+              ? req
+              : {
+                  ...req,
+                  setup: {
+                    ...req.setup,
+                    model: {
+                      ...req.setup.model,
+                      settings: {
+                        ...chatSettings,
+                        extra: { ...settings.value.extra, reasoning_budget_tokens: budget },
+                      },
+                    },
+                  },
+                };
           const inner = openaiCompatibleAdapter({
             tag: "local-models",
             baseUrl: `${conn.baseUrl}/v1`,
@@ -150,7 +173,7 @@ export function localModelsDefinition(runtime: LocalModelsRuntime, extras: Local
             observe: (requested, reported) => conn.ids[requested] ?? reported,
             http: httpOptionsFor(c),
           });
-          return yield* inner.stream(req);
+          return yield* inner.stream(asked);
         })();
       },
     }),

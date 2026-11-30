@@ -486,6 +486,8 @@ export function defineFamily(spec: FamilySpec): Dialect {
     render: (input) => renderFamily(spec, input),
     parser: (_options, tools, prompt) => familyParser(spec, tools, prompt),
     markers: [...new Set(markers)],
-    ...(spec.think === undefined ? {} : { reasoning: { open: spec.think.open.trim(), close: spec.think.close.trim() } }),
+    ...(spec.think === undefined
+      ? {}
+      : { reasoning: { open: spec.think.open.trim(), close: spec.think.close.trim(), closing: spec.think.close } }),
   };
 }

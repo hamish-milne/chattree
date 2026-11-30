@@ -629,7 +629,7 @@ describe("the run", () => {
           (r.settings["dialect_options"] as { thinking?: boolean } | undefined)?.thinking === think &&
           (r.settings["dialect"] !== undefined) === (id === "dialect"),
       );
-    // A model with a dialect: the dialect, thinking as the arm says, the budget through the dialect's tags and the thinking sampling.
+    // A model with a dialect: the dialect, thinking as the arm says, the budget as a setting (the provider keeps it) and the thinking sampling.
     const dialectOn = by("dialect", true);
     assert.ok(
       dialectOn.length > 0 && dialectOn.every((r) => r.settings["dialect"] === "qwen-xml" && r.settings["max_output_tokens"] === 256 + 64),
@@ -638,31 +638,30 @@ describe("the run", () => {
       dialectOn.every((r) => {
         const extra = r.settings["extra"] as Record<string, unknown>;
         return (
-          extra["reasoning_budget_tokens"] === 64 &&
-          extra["reasoning_budget_start_tag"] === "<think>" &&
-          JSON.stringify(extra["reasoning_budget_end_tags"]) === '["</think>"]' &&
+          r.settings["reasoning_budget"] === 64 &&
+          extra["reasoning_budget_tokens"] === undefined &&
           extra["top_k"] === 20 &&
           r.settings["temperature"] === 0.6
         );
       }),
     );
     const dialectOff = by("dialect", false);
-    assert.ok(dialectOff.length > 0 && dialectOff.every((r) => r.settings["max_output_tokens"] === 256 && r.settings["temperature"] === 0));
+    assert.ok(
+      dialectOff.length > 0 &&
+        dialectOff.every(
+          (r) => r.settings["max_output_tokens"] === 256 && r.settings["temperature"] === 0 && r.settings["reasoning_budget"] === undefined,
+        ),
+    );
     assert.ok(dialectOff.every((r) => (r.settings["dialect_options"] as Record<string, unknown>)["instructions"] === false));
     // A model with none is asked as the chat arms ask.
     const plainOff = seen.filter(
       (r) => r.settings["dialect"] === undefined && JSON.stringify(r.settings["extra"]).includes('"enable_thinking":false'),
     );
-    assert.ok(
-      plainOff.length > 0 &&
-        plainOff.every((r) => (r.settings["extra"] as Record<string, unknown>)["reasoning_budget_tokens"] === undefined),
-    );
+    assert.ok(plainOff.length > 0 && plainOff.every((r) => r.settings["reasoning_budget"] === undefined));
     const plainOn = seen.filter(
       (r) => r.settings["dialect"] === undefined && JSON.stringify(r.settings["extra"]).includes('"enable_thinking":true'),
     );
-    assert.ok(
-      plainOn.length > 0 && plainOn.every((r) => (r.settings["extra"] as Record<string, unknown>)["reasoning_budget_tokens"] === 64),
-    );
+    assert.ok(plainOn.length > 0 && plainOn.every((r) => r.settings["reasoning_budget"] === 64));
   });
 
   test("each model is finished before the next is asked anything", async () => {

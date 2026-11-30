@@ -105,6 +105,37 @@ describe("the local-models adapter", () => {
     }
   });
 
+  test("a thinking budget on the server's chat template is the server's: it is sent as reasoning_budget_tokens", async () => {
+    const server = await FakeServer.start([{ headers: { "content-type": "text/event-stream" }, acts: REPLY }]);
+    try {
+      const { adapter } = adapterFor(runtime(server));
+      const setup = {
+        ...setupFor("q"),
+        model: { provider: "local-models", id: "q", settings: { max_output_tokens: 64, reasoning_budget: 32, extra: { top_k: 20 } } },
+      };
+      const run = await collectStream(
+        adapter.stream({
+          context: {
+            system: "S",
+            instructions: undefined,
+            turns: [{ role: "user", parts: [{ type: "text", text: "hi" }] }],
+            tools: [],
+            cacheHints: [],
+          },
+          setup,
+          signal: new AbortController().signal,
+        }),
+      );
+      assert.equal(run.error, undefined);
+      const body = JSON.parse(server.seen[0]!.body) as Record<string, unknown>;
+      assert.equal(body["reasoning_budget_tokens"], 32);
+      assert.equal(body["top_k"], 20);
+      assert.equal(body["reasoning_budget"], undefined);
+    } finally {
+      await server.close();
+    }
+  });
+
   test("a model recorded as served by name@hash is asked for by name", async () => {
     const server = await FakeServer.start([{ headers: { "content-type": "text/event-stream" }, acts: REPLY }]);
     try {

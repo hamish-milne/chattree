@@ -32,7 +32,6 @@ import { entryDialect, localRuntime } from "../app/providers.ts";
 import { loadSettings } from "../app/settings.ts";
 import { AdapterRegistry } from "../providers/index.ts";
 import { localModelsDefinition } from "../providers/local-models.ts";
-import { builtinDialects } from "../providers/dialects/index.ts";
 import type { ProviderAdapter } from "../providers/types.ts";
 import { modeSampling, type Sampling } from "../localmodels/config.ts";
 import { resolveName } from "../localmodels/catalog.ts";
@@ -333,9 +332,8 @@ export interface ExecPlan {
 }
 
 /**
- * The settings of a request that asks for tool calls, for the local-models provider: the model's dialect with thinking switched as the arm says
- * (a model with a dialect is bounded by the budget through the tags the dialect knows), or for a model with none the server's template, asked
- * as the chat arms ask.
+ * The settings of a request that asks for tool calls, for the local-models provider: the model's dialect with thinking switched as the arm says,
+ * or for a model with none the server's template, asked as the chat arms ask; the thinking is bounded by the provider in both.
  */
 export function callSettings(
   target: ExecTarget,
@@ -352,17 +350,8 @@ export function callSettings(
   if (d !== undefined) {
     settings["dialect"] = d.dialect;
     settings["dialect_options"] = { ...d.options, thinking };
-    const tags = builtinDialects().find((x) => x.id === d.dialect)?.reasoning;
-    if (budget > 0 && tags !== undefined)
-      Object.assign(extra, {
-        reasoning_budget_tokens: budget,
-        reasoning_budget_start_tag: tags.open,
-        reasoning_budget_end_tags: [tags.close],
-      });
-  } else {
-    extra["chat_template_kwargs"] = { enable_thinking: thinking };
-    if (budget > 0) extra["reasoning_budget_tokens"] = budget;
-  }
+  } else extra["chat_template_kwargs"] = { enable_thinking: thinking };
+  if (budget > 0) settings["reasoning_budget"] = budget;
   if (Object.keys(extra).length > 0) settings["extra"] = extra;
   return settings;
 }

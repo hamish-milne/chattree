@@ -49,4 +49,6 @@ Some models do better when chattree writes the prompt and reads the reply itself
 
 An entry can also say how the model thinks, `thinking: optional | always | never` (can be run either way; thinks whatever it is asked; has no thinking mode). It is reported to clients with the rest of the model's information, so that a client can warn (an autocomplete model has to answer without thinking) or skip: the completion bench does not run the thinking arms of a `never` model, nor the plain arms of an `always` one.
 
+**Bounding the thinking.** A request can carry the model setting `reasoning_budget` (tokens). On the server's chat template the server keeps it. With a `dialect`, chattree keeps it, because the server cannot count thinking that the prompt itself opened (the prompt ends in `<think>`): the first request is cut at the budget, and if the model is still thinking then, a second request writes the end of the thinking and goes on from there, as one answer (the server's prompt cache makes the second cheap). `max_output_tokens` stays the whole limit, thinking included, so set it to the budget plus the reply you want. It does nothing for a dialect whose model does not think.
+
 Local models are free in the ledger (an explicit zero, not unknown).

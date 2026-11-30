@@ -28,6 +28,11 @@ export interface HttpMapper<S> {
   event(sse: SseEvent, state: S): StreamEvent[];
   /** Whether the provider's terminal event has been seen. A stream that ends before this is a protocol error. */
   done(state: S): boolean;
+  /**
+   * Another request for the same answer, when the one just finished was only part of it (called when `done` says so; `state` is kept across the
+   * requests). Nothing is retried once content has been yielded, so a later request that fails ends the answer with what there is.
+   */
+  next?(state: S): HttpRequestSpec | undefined;
   /** Build the result. Called once, after `done`. */
   finish(state: S): Completed;
   /** Override how a non-2xx response is classified. Return nothing to use the default. */
@@ -282,56 +287,69 @@ export async function* httpStream<S>(mapper: HttpMapper<S>, req: StreamRequest, 
       try {
         release = await (opts.limiter?.acquire(controller.signal) ?? Promise.resolve(() => {}));
         if (signal.aborted) throw signalError(signal);
-        const spec = await mapper.request(req);
-        const authHeaders = (await opts.auth?.(spec)) ?? {};
-        for (const v of Object.values(authHeaders)) {
-          if (v.length === 0) continue;
-          secrets.add(v);
-          const bare = /^(?:Bearer|Basic|Token)\s+(.+)$/i.exec(v)?.[1]; // the key alone, as an error body might echo it
-          if (bare !== undefined) secrets.add(bare);
-        }
-        const headers = { ...requestHeaders(spec.headers, opts, req.session), ...authHeaders };
-        const body = spec.body === undefined ? undefined : typeof spec.body === "string" ? spec.body : JSON.stringify(spec.body);
-        const method = spec.method ?? "POST";
-        safely(() => hooks.onRequest?.({ url: spec.url, method, headers: viewHeaders(headers), body: scrub(body ?? ""), attempt }));
-
-        let res: Response;
-        try {
-          res = await doFetch(spec.url, { method, headers, ...(body === undefined ? {} : { body }), signal });
-        } catch (e) {
-          throw signal.aborted
-            ? signalError(signal)
-            : new ProviderError({ kind: "network", message: `request failed: ${errorText(e)}`, retryable: true, cause: e });
-        }
-        safely(() => hooks.onResponse?.({ status: res.status, headers: viewHeaders(Object.fromEntries(res.headers)), attempt }));
-        if (!res.ok) throw await failure(mapper, res, scrub);
-        if (res.body === null) throw new ProviderError({ kind: "protocol", message: "the response has no body", retryable: false });
-
-        const state = mapper.start(req);
-        for await (const sse of parseSse(idleGuarded(res.body, timeouts.idleMs, attemptController))) {
-          safely(() => hooks.onSse?.(sse));
-          for (const ev of mapper.event(sse, state)) {
-            if (ev.type === "block.done") blocks[ev.index] = ev.block;
-            if (!content && !isContent(ev)) {
-              held.push(ev);
-              continue;
-            }
-            if (!content) {
-              content = true;
-              for (const h of held) yield h;
-              held = [];
-            }
-            yield ev;
+        let spec: HttpRequestSpec | undefined = await mapper.request(req);
+        let state: S | undefined;
+        while (spec !== undefined) {
+          const authHeaders = (await opts.auth?.(spec)) ?? {};
+          for (const v of Object.values(authHeaders)) {
+            if (v.length === 0) continue;
+            secrets.add(v);
+            const bare = /^(?:Bearer|Basic|Token)\s+(.+)$/i.exec(v)?.[1]; // the key alone, as an error body might echo it
+            if (bare !== undefined) secrets.add(bare);
           }
-          if (mapper.done(state)) break;
+          const headers = { ...requestHeaders(spec.headers, opts, req.session), ...authHeaders };
+          const body = spec.body === undefined ? undefined : typeof spec.body === "string" ? spec.body : JSON.stringify(spec.body);
+          const method = spec.method ?? "POST";
+          safely(() =>
+            hooks.onRequest?.({ url: spec?.url ?? "", method, headers: viewHeaders(headers), body: scrub(body ?? ""), attempt }),
+          );
+
+          let res: Response;
+          try {
+            res = await doFetch(spec.url, { method, headers, ...(body === undefined ? {} : { body }), signal });
+          } catch (e) {
+            throw signal.aborted
+              ? signalError(signal)
+              : new ProviderError({ kind: "network", message: `request failed: ${errorText(e)}`, retryable: true, cause: e });
+          }
+          safely(() => hooks.onResponse?.({ status: res.status, headers: viewHeaders(Object.fromEntries(res.headers)), attempt }));
+          if (!res.ok) throw await failure(mapper, res, scrub);
+          if (res.body === null) throw new ProviderError({ kind: "protocol", message: "the response has no body", retryable: false });
+
+          state ??= mapper.start(req);
+          for await (const sse of parseSse(idleGuarded(res.body, timeouts.idleMs, attemptController))) {
+            safely(() => hooks.onSse?.(sse));
+            for (const ev of mapper.event(sse, state)) {
+              if (ev.type === "block.done") blocks[ev.index] = ev.block;
+              if (!content && !isContent(ev)) {
+                held.push(ev);
+                continue;
+              }
+              if (!content) {
+                content = true;
+                for (const h of held) yield h;
+                held = [];
+              }
+              yield ev;
+            }
+            if (mapper.done(state)) break;
+          }
+          if (signal.aborted) throw signalError(signal);
+          if (!mapper.done(state))
+            throw new ProviderError({
+              kind: "protocol",
+              message: "the stream ended before the provider's final event",
+              retryable: !content,
+            });
+          spec = mapper.next?.(state);
+          if (spec === undefined) {
+            for (const h of held) yield h;
+            release();
+            release = undefined;
+            return mapper.finish(state);
+          }
         }
-        if (signal.aborted) throw signalError(signal);
-        if (!mapper.done(state))
-          throw new ProviderError({ kind: "protocol", message: "the stream ended before the provider's final event", retryable: !content });
-        for (const h of held) yield h;
-        release();
-        release = undefined;
-        return mapper.finish(state);
+        throw new ProviderError({ kind: "protocol", message: "the provider made no request", retryable: false });
       } catch (e) {
         release?.();
         release = undefined;
