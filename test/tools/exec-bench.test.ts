@@ -581,10 +581,20 @@ describe("the run", () => {
             blocks.push({ type: "tool_call", call_id: `c${blocks.length}`, name, args });
           if (req.setup.model?.id === "calls-wrong") blocks.push({ type: "text", text: "nonsense" });
           else if (fill !== undefined) call("insert", { text: fill.expected });
-          else if (edit !== undefined)
-            for (const e of parseInstruct(diffEdit(edit.stale, edit.after)).edits)
-              if (e.kind === "replace") call("replace_lines", { first: e.start, last: String(e.end), text: e.text });
-              else call("add_after", { line: e.line, text: e.text });
+          else if (edit !== undefined) {
+            const edits = parseInstruct(diffEdit(edit.stale, edit.after)).edits;
+            if (req.context.tools.some((t) => t.name === "edit"))
+              call("edit", {
+                replace: edits.flatMap((e) =>
+                  e.kind === "replace" ? [{ lines: e.start === e.end ? String(e.start) : `${e.start}-${e.end}`, text: e.text }] : [],
+                ),
+                add: edits.flatMap((e) => (e.kind === "after" ? [{ after: e.line, text: e.text }] : [])),
+              });
+            else
+              for (const e of edits)
+                if (e.kind === "replace") call("replace_lines", { first: e.start, last: String(e.end), text: e.text });
+                else call("add_after", { line: e.line, text: e.text });
+          }
           yield { type: "started" };
           return {
             blocks,
@@ -604,6 +614,7 @@ describe("the run", () => {
         sampling: { thinking: { temperature: 0.6, top_k: 20 }, nonThinking: undefined },
       },
       { label: "calls-plain", format: "instruct-tools", model: "calls-plain" },
+      { label: "calls-terse", format: "instruct-tools-terse", model: "calls-terse" },
       { label: "calls-wrong", format: "instruct-tools", model: "calls-wrong" },
     ];
     const samples = await runExecSamples({
@@ -618,11 +629,20 @@ describe("the run", () => {
     );
     assert.ok(of("calls", "instruct-edit").length === plan.edits.length && of("calls", "instruct-edit").every((x) => x.verdict === "pass"));
     assert.ok(of("calls", "instruct").every((x) => x.inserted === true) && of("calls", "instruct-edit").every((x) => x.inserted === false));
+    assert.ok(
+      of("calls-terse", "instruct-edit").length === plan.edits.length &&
+        of("calls-terse", "instruct-edit").every((x) => x.verdict === "pass"),
+    );
+    assert.ok(of("calls-terse", "instruct").every((x) => x.verdict === "pass"));
     assert.ok(of("calls-wrong", "instruct").every((x) => x.verdict !== undefined && x.verdict !== "pass"));
     assert.equal(of("calls", "instruct")[0]?.timings?.cachedTokens, 5);
     assert.equal(of("calls", "instruct")[0]?.timings?.promptTokens, 20);
     // The calls are the tools of the format, with the system prompt that asks for calls and not for blocks.
-    assert.ok(seen.every((r) => r.tools.join() === "insert,replace_lines,add_after" && !r.system.includes("<insert>TEXT</insert>")));
+    assert.ok(
+      seen.every(
+        (r) => ["insert,replace_lines,add_after", "insert,edit"].includes(r.tools.join()) && !r.system.includes("<insert>TEXT</insert>"),
+      ),
+    );
     const by = (id: string, think: boolean) =>
       seen.filter(
         (r) =>

@@ -392,4 +392,10 @@ export function gemmaParser(options: Record<string, unknown>, tools: Parameters<
   };
 }
 
-export const gemma: Dialect = { id: "gemma", render: renderGemma, parser: (o, tools, prompt) => gemmaParser(o, tools, prompt) };
+export const gemma: Dialect = {
+  id: "gemma",
+  render: renderGemma,
+  parser: (o, tools, prompt) => gemmaParser(o, tools, prompt),
+  // The model opens its thought channel itself on a fresh turn (the server counts a budget from there), and after a tool result the prompt ends in it.
+  reasoning: { open: "<|channel>thought", close: "<channel|>", closing: "\n<channel|>" },
+};

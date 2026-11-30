@@ -701,3 +701,33 @@ describe("a thinking budget, for a dialect", () => {
     assert.equal(bodyOf(b.server, 0)["reasoning_budget_tokens"], undefined);
   });
 });
+
+describe("the gemma dialect's thinking tags", () => {
+  test("are the ones its prompts and parser use, so that a budget can be kept", async () => {
+    const { gemma } = await import("../../providers/dialects/gemma.ts");
+    const tags = gemma.reasoning;
+    assert.ok(tags !== undefined);
+    const ask = (tail: object[]) =>
+      gemma.render({
+        context: { ...context, tools: [], turns: [{ role: "user", parts: [{ type: "text", text: "hi" }] }, ...(tail as never[])] },
+        options: {},
+        effort: undefined,
+        date: "2026-11-11",
+        provider: "local-models",
+        model: "gemma",
+      }).prompt;
+    // On a fresh turn the model opens the channel itself.
+    assert.ok(!ask([]).trimEnd().endsWith(tags.open));
+    // What the template writes to end a thought, and what the parser reads as its end.
+    assert.ok(tags.closing.endsWith(tags.close));
+    const p = gemma.parser({}, [], "<|channel>thought\n");
+    const out = [...p.push(`pondering${tags.closing}answer`), ...p.end("stop")];
+    assert.deepEqual(
+      out.map((e) => [e.kind, "text" in e ? e.text : ""]).filter(([, t]) => t !== ""),
+      [
+        ["reasoning", "pondering"],
+        ["text", "answer"],
+      ],
+    );
+  });
+});

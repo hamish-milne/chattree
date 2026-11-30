@@ -8,6 +8,7 @@ import {
   completionFormat,
   instruct,
   instructTools,
+  instructToolsTerse,
   parseInstruct,
   renderInstruct,
   type InstructRequest,
@@ -399,5 +400,65 @@ describe("the instruct format asked for as tool calls", () => {
   test("the text the model writes in the blocks of the other format is still understood", () => {
     const answer = instructTools.parse("<insert>day);</insert>", instructTools.render(req));
     assert.equal(answer.insert, "day);");
+  });
+});
+
+describe("the terse form: one edit call for all the changes", () => {
+  const req: InstructRequest = { path: "a.ts", text: FILE, cursor: at("parseISO("), kind: "auto" };
+  const answer = (calls: { name: string; args: Record<string, unknown> }[]) => {
+    if (instructToolsTerse.calls === undefined) throw new Error("no calls");
+    return instructToolsTerse.calls.answer(calls, instructToolsTerse.render(req));
+  };
+
+  test("asks for an insert and one edit, with the same request as the others", () => {
+    const b = instructToolsTerse.render(req);
+    assert.equal(b.user, renderInstruct(req).user);
+    assert.deepEqual(
+      instructToolsTerse.calls?.tools.map((t) => t.name),
+      ["insert", "edit"],
+    );
+    assert.match(b.system, /one edit call that holds all the other changes/);
+    assert.ok(!b.system.includes("<insert>") && !b.system.includes("<edit"));
+    assert.equal(completionFormat("instruct-tools-terse").id, "instruct-tools-terse");
+  });
+
+  test("replacements and additions are read, a run as 5-6 or as a number, and a list the dialect left as JSON text", () => {
+    const a = answer([
+      { name: "insert", args: { text: "day);" } },
+      {
+        name: "edit",
+        args: {
+          replace: [
+            { lines: "6", text: "  return { total, d };" },
+            { lines: "3-4", text: "x" },
+            { lines: 7, text: "y" },
+          ],
+          add: '[{"after": 1, "text": "import z;"}]',
+        },
+      },
+    ]);
+    assert.equal(a.insert, "day);");
+    assert.deepEqual(a.edits, [
+      { kind: "replace", start: 6, end: 6, text: "  return { total, d };" },
+      { kind: "replace", start: 3, end: 4, text: "x" },
+      { kind: "replace", start: 7, end: 7, text: "y" },
+      { kind: "after", line: 1, text: "import z;" },
+    ]);
+    assert.deepEqual(a.problems, []);
+  });
+
+  test("what cannot be used is left out and said; the rest of the call still counts", () => {
+    const a = answer([
+      {
+        name: "edit",
+        args: {
+          replace: [{ lines: "6", text: "ok" }, { lines: "x", text: "t" }, { lines: "5-3", text: "t" }, { lines: "7" }, "nonsense"],
+          add: [{ after: "no", text: "t" }, { after: 2 }],
+        },
+      },
+      { name: "edit", args: { replace: "not a list" } },
+    ]);
+    assert.deepEqual(a.edits, [{ kind: "replace", start: 6, end: 6, text: "ok" }]);
+    assert.equal(a.problems.length, 7);
   });
 });
