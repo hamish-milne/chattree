@@ -280,6 +280,18 @@ describe("running the code", () => {
     assert.equal(await grade(spec, "function f(x) { throw new Error('x'); }"), "wrong");
   });
 
+  test("an import of a context file is dropped, since its code is already in the script; other imports are not", async () => {
+    const spec = parseSpec("with-context", "//! context lib\n//! entry f\n//! tests [[1]]\nfunction f(x) { return twice(x); }", {
+      lib: "function twice(x) { return x * 2; }",
+    });
+    const body = "function f(x) { return twice(x); }";
+    assert.equal(await grade(spec, body), "pass");
+    for (const line of ['import { twice } from "./lib.js";', "import { twice } from './lib';", 'const { twice } = require("./lib");']) {
+      assert.equal(await grade(spec, `${line}\n${body}`), "pass", line);
+    }
+    assert.equal(await grade(spec, `import { other } from "./other.js";\n${body}`), "syntax");
+  });
+
   test("the code has the language's own objects and nothing of the machine", async () => {
     const o = await runTests(
       "function f() { return [typeof process, typeof require, typeof fetch, typeof globalThis.constructor, typeof Math, typeof Map]; }",

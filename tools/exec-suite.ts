@@ -171,9 +171,30 @@ export async function loadSuite(dir = SUITE_DIR): Promise<Spec[]> {
   return Promise.all(names.map(async (n) => parseSpec(n.slice(0, -3), await readFile(join(dir, n), "utf8"), contexts)));
 }
 
-/** What is run: the files the module uses, then the module. */
-export const fullSource = (spec: Spec, module: string): string =>
-  [...(spec.prelude === undefined ? [] : [spec.prelude]), ...spec.context.map((c) => c.text), module].join("\n");
+/**
+ * What is run: the files the module uses, then the module. They are one script, so a line of the module that imports one of those files
+ * (`import { x } from "./repo.js"`, `const { x } = require("./repo")`) is dropped: the names are already in scope, and the import is what
+ * a person would write in a project with modules, so it must not count against a model that adds it.
+ */
+export const fullSource = (spec: Spec, module: string): string => {
+  const names = spec.context.map((c) => c.path.replace(/\.js$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const body =
+    names.length === 0
+      ? module
+      : module
+          .split("\n")
+          .filter((l) => !isImportOf(l, names))
+          .join("\n");
+  return [...(spec.prelude === undefined ? [] : [spec.prelude]), ...spec.context.map((c) => c.text), body].join("\n");
+};
+
+/** A one-line import or require of `./name` or `./name.js` for one of the (escaped) names. */
+function isImportOf(line: string, names: string[]): boolean {
+  const target = `["']\\./(?:${names.join("|")})(?:\\.js)?["']`;
+  return new RegExp(
+    `^\\s*(?:import\\b.*\\bfrom\\s*${target}|import\\s*${target}|(?:const|let|var)\\b.*=\\s*require\\(\\s*${target}\\s*\\))\\s*;?\\s*$`,
+  ).test(line);
+}
 
 // ---- fill-in-the-middle tasks -------------------------------------------------------------------------------------
 
