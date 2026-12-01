@@ -39,7 +39,9 @@
     "test:e2e": "pnpm build && wdio run e2e/wdio.conf.mts",
     "probe:inline": "node --no-warnings tools/build-probe.mts && wdio run e2e/probe.conf.mts"
   },
-  "activationEvents": [],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "categories": [
     "Other"
   ],
@@ -60,6 +62,11 @@
           "type": "boolean",
           "default": true,
           "description": "Save all open files when a chat message is sent, so the model sees your latest edits."
+        },
+        "chattree.completions.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Offer code completions and next edits from the local model named in the `completions:` section of chattree's settings file (`chattree settings edit`). Nothing is offered when the file has no such section."
         }
       }
     },
@@ -111,6 +118,49 @@
       {
         "command": "chattree.showLog",
         "title": "chattree: Show log"
+      },
+      {
+        "command": "chattree.complete",
+        "title": "chattree: Complete here"
+      },
+      {
+        "command": "chattree.nextEdit",
+        "title": "chattree: Suggest the next edit"
+      },
+      {
+        "command": "chattree.rewrite",
+        "title": "chattree: Rewrite the selection or the lines at the cursor"
+      },
+      {
+        "command": "chattree.acceptEdit",
+        "title": "chattree: Accept the edit on show"
+      },
+      {
+        "command": "chattree.dismissEdit",
+        "title": "chattree: Dismiss the edit on show"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "chattree.acceptEdit",
+        "key": "tab",
+        "when": "editorTextFocus && chattree.pendingEdit"
+      },
+      {
+        "command": "chattree.dismissEdit",
+        "key": "escape",
+        "when": "editorTextFocus && chattree.pendingEdit"
+      },
+      {
+        "command": "chattree.nextEdit",
+        "key": "alt+\\",
+        "when": "editorTextFocus && !chattree.pendingEdit"
+      },
+      {
+        "command": "chattree.rewrite",
+        "key": "ctrl+alt+k",
+        "mac": "cmd+alt+k",
+        "when": "editorTextFocus"
       }
     ]
   }

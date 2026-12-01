@@ -1,0 +1,112 @@
+/**
+ * What an editor needs between its events and `CompletionService`: the person's edits as they happen go into a history, a suggestion that is
+ * shown is kept so that typing it out leaves the rest on screen without another request, and a suggestion that was taken is added to the
+ * history as the suggestion's own change (a next edit should not be made from a change the model itself made as if the person had asked
+ * for it). Nothing here knows the editor: the VS Code extension (`extensions/vscode/src/completions.ts`) feeds it and shows what it returns.
+ */
+import {
+  EditHistory,
+  advanceSuggestion,
+  applyEdits,
+  type ContextFile,
+  type InstructChange,
+  type SuggestMode,
+  type Suggestion,
+} from "../providers/completion/index.ts";
+import type { CompletionService } from "./completions.ts";
+
+/** A file as the editor has it. */
+export interface DocState {
+  path: string;
+  text: string;
+  /** The cursor, as an offset into `text`. */
+  cursor: number;
+}
+
+export interface InlineSessionOptions {
+  now?: (() => number) | undefined;
+  history?: EditHistory | undefined;
+  repo?: string | undefined;
+  /** Other files and notes that go with a request for this file; none by default. */
+  files?: ((path: string) => readonly ContextFile[] | undefined) | undefined;
+  notes?: ((path: string) => string | undefined) | undefined;
+}
+
+export interface AskOptions {
+  signal?: AbortSignal | undefined;
+  /** For `rewrite`: what was asked for, and the part of the text it is about. */
+  instruction?: string | undefined;
+  selection?: { start: number; end: number } | undefined;
+}
+
+export class InlineSession {
+  readonly #service: Pick<CompletionService, "suggest">;
+  readonly #history: EditHistory;
+  readonly #o: InlineSessionOptions;
+  /** The last suggestion made for a pause, and the document it was made for. */
+  #shown: { suggestion: Suggestion; doc: DocState } | undefined;
+
+  constructor(service: Pick<CompletionService, "suggest">, o: InlineSessionOptions = {}) {
+    this.#service = service;
+    this.#o = o;
+    this.#history = o.history ?? new EditHistory();
+  }
+
+  get history(): EditHistory {
+    return this.#history;
+  }
+
+  readonly #now = (): number => (this.#o.now ?? Date.now)();
+
+  /**
+   * A file changed: `before` and `after` are its whole text. A change that is the suggestion on show being taken is recorded as the suggestion's.
+   * Whatever else it is, what was on show is not any longer.
+   */
+  edited(path: string, before: string, after: string): void {
+    const shown = this.#shown;
+    this.#shown = undefined;
+    const taken =
+      shown !== undefined &&
+      shown.doc.path === path &&
+      shown.doc.text === before &&
+      shown.suggestion.edits.length > 0 &&
+      applyEdits(before, shown.suggestion.edits) === after;
+    this.#history.record(path, before, after, this.#now(), taken ? "suggestion" : "user");
+  }
+
+  /** A suggestion that was shown was dismissed: the next one is not to be made from a state that includes it. */
+  dismissed(): void {
+    this.#shown = undefined;
+  }
+
+  /**
+   * The suggestion for a request; undefined when a newer request replaced it. A pause that continues what the last suggestion showed is
+   * answered from it, without the model.
+   */
+  async suggest(doc: DocState, mode: SuggestMode, o: AskOptions = {}): Promise<Suggestion | undefined> {
+    if (mode === "auto" && this.#shown !== undefined && this.#shown.doc.path === doc.path) {
+      const kept = advanceSuggestion(this.#shown.suggestion, this.#shown.doc, doc);
+      if (kept !== undefined) {
+        this.#shown = { suggestion: kept, doc };
+        return kept;
+      }
+    }
+    const changes: InstructChange[] = this.#history.changes(this.#now());
+    const made = await this.#service.suggest({
+      mode,
+      path: doc.path,
+      text: doc.text,
+      cursor: doc.cursor,
+      repo: this.#o.repo,
+      instruction: o.instruction,
+      selection: o.selection,
+      changes,
+      before: this.#history.before(doc.path),
+      files: this.#o.files?.(doc.path),
+      notes: this.#o.notes?.(doc.path),
+      signal: o.signal,
+    });
+    if (made !== undefined) this.#shown = { suggestion: made, doc };
+    return made;
+  }
+}

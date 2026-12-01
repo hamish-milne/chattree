@@ -17,7 +17,9 @@ import { execFile } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import type { RecentChange } from "../providers/completion/index.ts";
+import { recentChangeOf, type RecentChange } from "../providers/completion/index.ts";
+
+export { recentChangeOf };
 
 const run = promisify(execFile);
 const RUNNER = new URL("./exec-runner.mjs", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
@@ -263,23 +265,6 @@ function reach(stale: string, after: string, cursor: number): number {
 }
 
 const isComment = (line: string): boolean => line.trimStart().startsWith("//");
-
-/** The change between two texts as the next-edit models are shown it: the lines that differ, numbered in the new text. */
-export function recentChangeOf(path: string, before: string, after: string): RecentChange {
-  const a = before.split("\n");
-  const b = after.split("\n");
-  let head = 0;
-  while (head < a.length && head < b.length && a[head] === b[head]) head++;
-  let tail = 0;
-  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
-  return {
-    path,
-    start: head + 1,
-    end: Math.max(head + 1, b.length - tail),
-    original: a.slice(head, a.length - tail).join("\n"),
-    updated: b.slice(head, b.length - tail).join("\n"),
-  };
-}
 
 function renameTask(spec: Spec, from: string, to: string): ExecEditTask {
   const re = new RegExp(`\\b${from}\\b`, "g");

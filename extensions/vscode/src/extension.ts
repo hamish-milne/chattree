@@ -10,6 +10,7 @@ import { nodeHost } from "chattree/hosts/node";
 import { Controller } from "chattree/ui/controller/controller";
 import type { UiEvent } from "chattree/ui/model/protocol";
 import { Bridge } from "chattree/ui/host/bridge";
+import { registerCompletions } from "./completions.ts";
 import { webviewHtml } from "./html.ts";
 import { SNAPSHOT_SCHEME, SnapshotProvider, vscodePlatform } from "./platform.ts";
 
@@ -62,6 +63,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("chattree.showLog", () => log.show(true)),
   );
   log.info(`chattree starting (pid ${process.pid})`);
+  registerCompletions(context, log);
   const snapshots = new SnapshotProvider();
   context.subscriptions.push(vscode.workspace.registerTextDocumentContentProvider(SNAPSHOT_SCHEME, snapshots));
 

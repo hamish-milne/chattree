@@ -16,6 +16,8 @@
     "./ui/fixtures/*": "./ui/fixtures/*.ts",
     "./ui/controller/*": "./ui/controller/*.ts",
     "./hosts/*": "./hosts/*.ts",
+    "./app/*": "./app/*.ts",
+    "./providers/completion": "./providers/completion/index.ts",
     "./ui/host/*": "./ui/host/*.ts"
   },
   "scripts": {
