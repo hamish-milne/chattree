@@ -26,6 +26,9 @@
  * --out DIR, --resume DIR. The code that models write is run in a child process with no access to files, processes or the network, which is
  * enough for a test of a local model and not a defence against code made to attack.
  *
+ * Every request goes through `suggest()` (providers/completion/suggest.ts), the code the editor uses, so what is measured is what ships. The arms that
+ * put a note in the file itself (`completion+notes`, `edit-as-completion+notes-near`) are experiments that `suggest` does not do.
+ *
  * Output, in the run's directory: samples.jsonl (one line a sample, written as it finishes), summary.md and summary.json.
  */
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
@@ -40,15 +43,15 @@ import { nodeIo } from "../cli/io.ts";
 import { ensureLocalModels } from "../cli/models.ts";
 import {
   CompletionError,
-  completeInfill,
   completeRaw,
-  applyInstruct,
-  completeCalls,
-  completeChat,
   chooseFormat,
   completionFormat,
+  suggest,
+  applyEdits,
+  type SuggestInput,
+  type SuggestTarget,
   noteNear,
-  shown,
+  type ChatOptions,
   type CompleteOptions,
   type EditRequest,
   type InstructRequest,
@@ -56,7 +59,6 @@ import {
   type Timings,
 } from "../providers/completion/index.ts";
 import {
-  applyLines,
   editTasksOf,
   fimTasksOf,
   grade,
@@ -370,6 +372,30 @@ export async function runExecSamples(
     s.error = { message: e instanceof Error ? e.message : String(e), status: e instanceof CompletionError ? e.status : undefined };
   };
 
+  /** The target of a request, as the service makes it: the format, the server, the sampling and, for a format that asks for tool calls, the provider. */
+  const targetOf = (t: ExecTarget, formatId: string, arm: ExecArm, maxTokens: number): SuggestTarget => {
+    const format = completionFormat(formatId);
+    const instruct = isInstructArm(arm);
+    const think = instruct && thinks(arm);
+    let call: ChatOptions = base(t, maxTokens);
+    if (instruct) {
+      const o = samplingOptions(think ? t.sampling?.thinking : t.sampling?.nonThinking);
+      call = { ...call, ...(seed === undefined ? o : { ...o, extra: { ...o.extra, seed } }), thinkingBudget: think ? plan.thinkBudget : 0 };
+    }
+    const calls = format.kind === "instruct" && format.calls !== undefined;
+    if (calls && plan.adapter === undefined) throw new Error("this format asks for tool calls, which need the local-models provider");
+    return {
+      format,
+      call,
+      infill: isInfill(arm),
+      asCalls: calls,
+      provider:
+        calls && plan.adapter !== undefined
+          ? { adapter: plan.adapter, model: t.model ?? t.label, settings: callSettings(t, think, plan, seed) }
+          : undefined,
+    };
+  };
+
   for (const pass of plan.seeds ?? [undefined]) {
     seed = pass;
     // One model at a time, all its tasks: switching the model on the server is slow, and would show in the timings of whatever came next.
@@ -389,17 +415,24 @@ export async function runExecSamples(
             continue;
           }
           try {
-            const o = base(target, plan.maxTokens);
-            const rendered = format.render(req);
-            const r = isInfill(arm) ? await completeInfill(req, o, rendered.stop) : await completeRaw(rendered, o);
-            const text = isInfill(arm) ? r.text : format.parse(r.text);
+            const near = arm === "completion+notes-near";
+            const input: SuggestInput = {
+              mode: "auto",
+              path: task.path,
+              text: near ? task.prefix + task.suffix : req.prefix + req.suffix,
+              cursor: near ? task.prefix.length : req.prefix.length,
+              files: req.files,
+              notes: near ? task.notes : undefined,
+            };
+            const r = await suggest(input, targetOf(target, target.format, arm, plan.maxTokens));
+            const text = r.raw ?? "";
             const s = spec(task.spec);
             Object.assign(sample, { text, stopType: r.stopType, timings: r.timings, exact: same(text, task.expected) });
             sample.verdict = await grade(s, withFill(s, task, text));
             if (plan.filters) {
-              const f = shown(text, task.prefix, task.suffix);
+              const [edit] = r.edits;
               sample.shownVerdict =
-                "text" in f ? (f.text === text ? sample.verdict : await grade(s, withFill(s, task, f.text))) : "suppressed";
+                edit === undefined ? "suppressed" : edit.text === text ? sample.verdict : await grade(s, withFill(s, task, edit.text));
             }
           } catch (e) {
             if (e instanceof CompletionError && e.status === 501 && isInfill(arm)) {
@@ -418,18 +451,28 @@ export async function runExecSamples(
       for (const arm of plan.arms.filter(isEditArm)) {
         const items: readonly (ExecEditTask | ExecFimTask)[] = arm === "edit" || arm === "edit-no-history" ? plan.edits : plan.fim;
         for (const task of items) {
-          const request: EditRequest | undefined =
-            "recent" in task
-              ? {
-                  path: task.path,
-                  text: task.stale,
-                  before: spec(task.spec).reference,
-                  cursor: task.cursor,
-                  recentChanges: arm === "edit" ? [task.recent] : [],
-                  linesAfter: task.linesAfter,
-                }
-              : editRequestFor(task, arm);
-          if (request === undefined) continue;
+          let input: SuggestInput;
+          if ("recent" in task) {
+            input = {
+              mode: arm === "edit" ? "next_edit" : "auto",
+              path: task.path,
+              text: task.stale,
+              before: spec(task.spec).reference,
+              cursor: task.cursor,
+              changes: arm === "edit" ? [{ ...task.recent, source: "user" as const }] : [],
+            };
+          } else {
+            const request = editRequestFor(task, arm);
+            if (request === undefined) continue;
+            input = {
+              mode: "auto",
+              path: request.path,
+              text: request.text,
+              before: request.before,
+              cursor: request.cursor,
+              files: request.files,
+            };
+          }
           if (hooks.done?.has(key({ target: target.label, arm, task: task.id, seed })) === true) continue;
           const sample: ExecSample = {
             target: target.label,
@@ -440,13 +483,11 @@ export async function runExecSamples(
             set: "recent" in task ? undefined : task.set,
           };
           try {
-            const rendered = format.render(request);
-            const r = await completeRaw(rendered, base(target, plan.editTokens));
-            const suggestion = format.parse(r.text, rendered);
+            const r = await suggest(input, targetOf(target, target.format, arm, plan.editTokens));
             const s = spec(task.spec);
-            const result = applyLines(request.text, suggestion.startLine, suggestion.endLine, suggestion.text);
+            const result = applyEdits(input.text, r.edits);
             const wanted = "recent" in task ? task.after : withFill(s, task, task.expected);
-            Object.assign(sample, { text: suggestion.text, stopType: r.stopType, timings: r.timings, exact: same(result, wanted) });
+            Object.assign(sample, { text: r.raw, stopType: r.stopType, timings: r.timings, exact: same(result, wanted) });
             sample.verdict = await grade(s, result);
           } catch (e) {
             fail(sample, e);
@@ -475,50 +516,22 @@ export async function runExecSamples(
             set: "recent" in task ? undefined : task.set,
           };
           try {
-            const rendered = format.render(request);
-            if (format.calls !== undefined) {
-              if (plan.adapter === undefined) throw new Error("this format asks for tool calls, which need the local-models provider");
-              const c = await completeCalls(rendered.system, rendered.user, format.calls.tools, {
-                adapter: plan.adapter,
-                model: target.model ?? target.label,
-                settings: callSettings(target, thinks(arm), plan, seed),
-                timeoutMs: plan.timeoutMs,
-              });
-              const answer = format.calls.answer(c.calls, rendered);
-              sample.inserted = answer.insert !== "";
-              const s = spec(task.spec);
-              const result = applyInstruct(request.text, request.cursor, answer);
-              const wanted = "recent" in task ? task.after : withFill(s, task, task.expected);
-              const written = [
-                ...c.calls.map((x) => JSON.stringify(x)),
-                ...c.unreadable.map((u) => `unreadable: ${u}`),
-                ...(c.text === "" ? [] : [c.text]),
-              ];
-              Object.assign(sample, { text: written.join("\n"), stopType: c.stopType, timings: c.timings, exact: same(result, wanted) });
-              sample.verdict = await grade(s, result);
-              await emit(sample);
-              continue;
-            }
-            const r = await completeChat(
-              [
-                { role: "system", content: rendered.system },
-                { role: "user", content: rendered.user },
-              ],
-              {
-                ...base(target, plan.editTokens),
-                ...(() => {
-                  const o = samplingOptions(thinks(arm) ? target.sampling?.thinking : target.sampling?.nonThinking);
-                  return seed === undefined ? o : { ...o, extra: { ...o.extra, seed } };
-                })(),
-                thinkingBudget: thinks(arm) ? plan.thinkBudget : 0,
-              },
-            );
-            const answer = format.parse(r.text, rendered);
-            sample.inserted = answer.insert !== "";
+            const input: SuggestInput = {
+              mode: request.kind,
+              path: request.path,
+              text: request.text,
+              cursor: request.cursor,
+              files: request.files,
+              notes: request.notes,
+              remindNotes: request.remindNotes,
+              changes: request.changes,
+            };
+            const r = await suggest(input, targetOf(target, formatId, arm, plan.editTokens));
+            sample.inserted = r.inserted;
             const s = spec(task.spec);
-            const result = applyInstruct(request.text, request.cursor, answer);
+            const result = applyEdits(input.text, r.edits);
             const wanted = "recent" in task ? task.after : withFill(s, task, task.expected);
-            Object.assign(sample, { text: r.text, stopType: r.stopType, timings: r.timings, exact: same(result, wanted) });
+            Object.assign(sample, { text: r.raw, stopType: r.stopType, timings: r.timings, exact: same(result, wanted) });
             sample.verdict = await grade(s, result);
           } catch (e) {
             fail(sample, e);

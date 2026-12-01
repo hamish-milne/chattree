@@ -7,7 +7,7 @@
  */
 import type { ProviderAdapter } from "../types.ts";
 import { completeCalls } from "./calls.ts";
-import { completeChat, completeInfill, completeRaw, type CompleteOptions, type CompletionResult, type Timings } from "./client.ts";
+import { completeChat, completeInfill, completeRaw, type ChatOptions, type CompletionResult, type Timings } from "./client.ts";
 import { shown } from "./filters.ts";
 import type { CompletionFormat, ContextFile, InstructFormat, RecentChange, TextEdit } from "./format.ts";
 import { instructEdits, type InstructChange, type InstructKind } from "./instruct.ts";
@@ -36,6 +36,8 @@ export interface SuggestInput {
   files?: readonly ContextFile[] | undefined;
   /** Conventions of the project, for the format that has a place for them. */
   notes?: string | undefined;
+  /** For the instruct format: the notes are said again just above the task. */
+  remindNotes?: boolean | undefined;
   signal?: AbortSignal | undefined;
 }
 
@@ -43,7 +45,7 @@ export interface SuggestInput {
 export interface SuggestTarget {
   format: CompletionFormat;
   /** The server's address and the sampler fields (`maxTokens`, `temperature`, `extra`, `timeoutMs`); the request's `signal` is added to it. */
-  call: CompleteOptions;
+  call: ChatOptions;
   /** Whether a fill-in model is asked through `/infill` (the server writes its sentinels) rather than `/completion` (default). */
   infill?: boolean | undefined;
   /** What an instruct format asked for as tool calls goes through: the provider, the model's name and its settings. */
@@ -62,6 +64,10 @@ export interface Suggestion {
   format: string;
   stopType?: string | undefined;
   timings?: Timings | undefined;
+  /** What the model wrote, as the format read it (a fill-in's text, an edit's lines, an instruct answer's text, a call's JSON), before the edits were made from it; for logs and the bench. */
+  raw?: string | undefined;
+  /** For the instruct format: whether the answer had an insertion at the cursor. */
+  inserted?: boolean | undefined;
 }
 
 /** The text at the start of `text` that `edit` would leave as it is, and the same at the end: the change as small as it can be made. */
@@ -101,16 +107,17 @@ const lineOffsets = (text: string): number[] => {
   return starts;
 };
 
-const done = (format: string, edits: TextEdit[], problems: string[], r?: CompletionResult): Suggestion => ({
+const done = (format: string, edits: TextEdit[], problems: string[], r?: CompletionResult, more: Partial<Suggestion> = {}): Suggestion => ({
   edits,
   problems,
   format,
   ...(r === undefined ? {} : { stopType: r.stopType, timings: r.timings }),
+  ...more,
 });
 
 /** The suggestion for a request: one request to the model, its answer read and checked, and the result as edits of the text. */
 export async function suggest(input: SuggestInput, target: SuggestTarget): Promise<Suggestion> {
-  const call: CompleteOptions = { ...target.call, ...(input.signal === undefined ? {} : { signal: input.signal }) };
+  const call: ChatOptions = { ...target.call, ...(input.signal === undefined ? {} : { signal: input.signal }) };
   const f = target.format;
   switch (f.kind) {
     case "fim": {
@@ -121,9 +128,10 @@ export async function suggest(input: SuggestInput, target: SuggestTarget): Promi
       const req = { path: input.path, repo: input.repo, prefix, suffix: w.suffix, files: input.files };
       const rendered = f.render(req);
       const r = target.infill === true ? await completeInfill(req, call, rendered.stop) : await completeRaw(rendered, call);
-      const s = shown(f.parse(r.text), prefix, w.suffix);
-      if ("problem" in s) return done(f.id, [], [`nothing to show: ${s.problem}`], r);
-      return done(f.id, [{ start: input.cursor, end: input.cursor, text: s.text }], [], r);
+      const raw = target.infill === true ? r.text : f.parse(r.text);
+      const s = shown(raw, prefix, w.suffix);
+      if ("problem" in s) return done(f.id, [], [`nothing to show: ${s.problem}`], r, { raw });
+      return done(f.id, [{ start: input.cursor, end: input.cursor, text: s.text }], [], r, { raw });
     }
     case "edit": {
       if (input.mode === "rewrite") return done(f.id, [], [`${f.id} cannot rewrite lines: it rewrites the lines round the cursor`]);
@@ -144,7 +152,9 @@ export async function suggest(input: SuggestInput, target: SuggestTarget): Promi
       const end = s.endLine >= starts.length ? input.text.length : (starts[s.endLine] ?? input.text.length);
       const body = s.text === "" || s.text.endsWith("\n") || end >= input.text.length ? s.text : `${s.text}\n`;
       const edit = minimalEdit(input.text, start, end, body);
-      return edit === undefined ? done(f.id, [], ["nothing to show: no change"], r) : done(f.id, [edit], [], r);
+      return edit === undefined
+        ? done(f.id, [], ["nothing to show: no change"], r, { raw: s.text })
+        : done(f.id, [edit], [], r, { raw: s.text });
     }
     case "instruct":
       return suggestInstruct(f, input, target, call);
@@ -153,7 +163,7 @@ export async function suggest(input: SuggestInput, target: SuggestTarget): Promi
   }
 }
 
-async function suggestInstruct(f: InstructFormat, input: SuggestInput, target: SuggestTarget, call: CompleteOptions): Promise<Suggestion> {
+async function suggestInstruct(f: InstructFormat, input: SuggestInput, target: SuggestTarget, call: ChatOptions): Promise<Suggestion> {
   const rendered = f.render({
     path: input.path,
     text: input.text,
@@ -162,11 +172,13 @@ async function suggestInstruct(f: InstructFormat, input: SuggestInput, target: S
     instruction: input.instruction,
     selection: input.selection,
     notes: input.notes,
+    remindNotes: input.remindNotes,
     files: input.files,
     changes: input.changes,
   });
   let r: CompletionResult;
   let answer;
+  let raw: string;
   if (target.asCalls === true) {
     if (f.calls === undefined || target.provider === undefined) {
       throw new Error(`${f.id} cannot be asked for as tool calls${f.calls === undefined ? "" : ": no provider was given"}`);
@@ -178,6 +190,11 @@ async function suggestInstruct(f: InstructFormat, input: SuggestInput, target: S
     });
     r = c;
     answer = f.calls.answer(c.calls, rendered);
+    raw = [
+      ...c.calls.map((x) => JSON.stringify(x)),
+      ...c.unreadable.map((u) => `unreadable: ${u}`),
+      ...(c.text === "" ? [] : [c.text]),
+    ].join("\n");
   } else {
     r = await completeChat(
       [
@@ -187,9 +204,10 @@ async function suggestInstruct(f: InstructFormat, input: SuggestInput, target: S
       call,
     );
     answer = f.parse(r.text, rendered);
+    raw = r.text;
   }
   const edits = instructEdits(input.text, input.cursor, answer);
-  return done(f.id, edits, answer.problems, r);
+  return done(f.id, edits, answer.problems, r, { raw, inserted: answer.insert !== "" });
 }
 
 /**
