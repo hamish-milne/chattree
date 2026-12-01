@@ -5,3 +5,5 @@ export * from "./instruct.ts";
 export * from "./client.ts";
 export * from "./calls.ts";
 export * from "./instruct-tools.ts";
+export * from "./notes.ts";
+export * from "./suggest.ts";

@@ -17,6 +17,28 @@ export interface ContextFile {
   text: string;
 }
 
+/** A change to the text of a file, as offsets into the text it is made to; `start` equal to `end` is an insertion. */
+export interface TextEdit {
+  start: number;
+  end: number;
+  text: string;
+}
+
+/**
+ * The text with the edits made. They are in order of position and do not overlap; edits at one position are in the order their texts come in
+ * the result.
+ */
+export function applyEdits(text: string, edits: readonly TextEdit[]): string {
+  let out = "";
+  let at = 0;
+  for (const e of edits) {
+    const start = Math.max(e.start, at);
+    out += text.slice(at, start) + e.text;
+    at = Math.max(at, e.end);
+  }
+  return out + text.slice(at);
+}
+
 export interface FimRequest {
   /** The file being completed, as a path from the project's root. */
   path: string;

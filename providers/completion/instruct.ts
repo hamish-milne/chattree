@@ -16,7 +16,7 @@
  * answer never depends on the model having applied a diff in its head.
  */
 import { shown } from "./filters.ts";
-import type { ContextFile, InstructFormat, RecentChange } from "./format.ts";
+import { applyEdits, type ContextFile, type InstructFormat, type RecentChange, type TextEdit } from "./format.ts";
 
 /**
  * What the model is asked for. `auto` (the default, the person has paused): whatever it thinks fit. `complete` (a command): what goes at the cursor.
@@ -329,30 +329,35 @@ export function checkInstruct(
   return { insert, edits: kept, problems };
 }
 
-/** The text with the answer made: the insertion at the cursor and each edit, all in the numbering of `text` as it was. */
-export function applyInstruct(text: string, cursor: number, answer: InstructAnswer): string {
+/**
+ * The answer as edits of `text`, in order of position, in the numbering of `text` as it was: the insertion at the cursor and each edit. Where an
+ * edit and the insertion meet at one position the edit comes first.
+ */
+export function instructEdits(text: string, cursor: number, answer: InstructAnswer): TextEdit[] {
   const starts = lineStarts(text);
   const count = starts.length;
   const lineStart = (n: number): number => (n > count ? text.length : (starts[n - 1] ?? text.length));
-  const ops: { from: number; to: number; text: string; order: number }[] = [];
-  if (answer.insert !== "") ops.push({ from: cursor, to: cursor, text: answer.insert, order: 1 });
+  const ops: (TextEdit & { order: number })[] = [];
+  if (answer.insert !== "") ops.push({ start: cursor, end: cursor, text: answer.insert, order: 1 });
   for (const e of answer.edits) {
     if (e.kind === "replace") {
-      const from = lineStart(e.start);
+      const start = lineStart(e.start);
       const endsWithNewline = e.end < count;
-      const to = endsWithNewline ? lineStart(e.end + 1) : text.length;
-      ops.push({ from, to, text: endsWithNewline ? `${e.text}\n` : e.text, order: 0 });
+      const end = endsWithNewline ? lineStart(e.end + 1) : text.length;
+      ops.push({ start, end, text: endsWithNewline ? `${e.text}\n` : e.text, order: 0 });
     } else if (e.line >= count) {
       // After the last line, which may or may not end in a newline (an empty last line is the end of the newline before it).
       const lastEmpty = text.endsWith("\n");
-      ops.push({ from: text.length, to: text.length, text: lastEmpty ? `${e.text}\n` : `\n${e.text}`, order: 0 });
-    } else ops.push({ from: lineStart(e.line + 1), to: lineStart(e.line + 1), text: `${e.text}\n`, order: 0 });
+      ops.push({ start: text.length, end: text.length, text: lastEmpty ? `${e.text}\n` : `\n${e.text}`, order: 0 });
+    } else ops.push({ start: lineStart(e.line + 1), end: lineStart(e.line + 1), text: `${e.text}\n`, order: 0 });
   }
-  ops.sort((a, b) => b.from - a.from || b.order - a.order);
-  let out = text;
-  for (const op of ops) out = out.slice(0, op.from) + op.text + out.slice(op.to);
-  return out;
+  ops.sort((a, b) => a.start - b.start || a.order - b.order);
+  return ops.map(({ start, end, text: t }) => ({ start, end, text: t }));
 }
+
+/** The text with the answer made. */
+export const applyInstruct = (text: string, cursor: number, answer: InstructAnswer): string =>
+  applyEdits(text, instructEdits(text, cursor, answer));
 
 /**
  * An answer, read from the text or from tool calls, checked against the file and cut as the other formats are cut: what repeats the text after
