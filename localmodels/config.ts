@@ -193,6 +193,19 @@ const modelBase = strictObject({
    */
   thinking: opt(Type.Enum(["optional", "always", "never"])),
   /**
+   * How a client that completes code (the editor's autocomplete and next edit) uses the model; nothing the server needs. `format` is one of
+   * the completion formats (providers/completion/formats.ts), by id: one for every request, or `{ auto, explicit }` to use one when the person
+   * has only paused (`auto`) and another when they asked for something (`explicit`: a completion, a next edit, a rewrite); a side not said uses
+   * the other, and nothing said leaves the choice to the client. `thinking` says whether a completion request lets the model think (not said:
+   * no; a model that thinks does not complete code better for it, and the wait is several times as long).
+   */
+  completion: opt(
+    strictObject({
+      format: opt(Type.Union([nonEmpty, strictObject({ auto: opt(nonEmpty), explicit: opt(nonEmpty) })])),
+      thinking: opt(Type.Boolean()),
+    }),
+  ),
+  /**
    * How tool definitions must be written for this model: `full` (the default) takes the whole schema, `flat` only tools with flat
    * arguments.
    */

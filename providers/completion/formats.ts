@@ -17,7 +17,8 @@ import {
   type CompletionFormat,
 } from "./format.ts";
 import { instruct } from "./instruct.ts";
-import { instructTools, instructToolsTerse } from "./instruct-tools.ts";
+import type { InstructKind } from "./instruct.ts";
+import { instructTools } from "./instruct-tools.ts";
 
 /** Qwen2.5-Coder: prefix, suffix, middle; other files as `<|file_sep|>` sections after an optional `<|repo_name|>`. Also the base of Sweep. */
 export const qwenCoder = defineFim({
@@ -302,7 +303,6 @@ const FORMATS: readonly CompletionFormat[] = [
   zeta21,
   instruct,
   instructTools,
-  instructToolsTerse,
 ];
 
 export function completionFormats(): readonly CompletionFormat[] {
@@ -320,4 +320,16 @@ export function fimFormat(id: string): FimFormat {
   if (f.kind !== "fim")
     throw new Error(`${id} is ${f.kind === "edit" ? "a next-edit" : "an instruct"} format, not a fill-in-the-middle one`);
   return f;
+}
+
+/** What a model's settings say about the format: one for every request, or one for each of the two ways a request comes (`completion.format`). */
+export type FormatChoice = string | { auto?: string | undefined; explicit?: string | undefined };
+
+/**
+ * The id of the format to use for an instruct request of this kind. `auto` is the person having only paused; any other kind (a completion,
+ * a next edit, a rewrite) is something they asked for. A side that is not said takes the other's; nothing said is undefined.
+ */
+export function chooseFormat(choice: FormatChoice | undefined, kind: InstructKind): string | undefined {
+  if (choice === undefined || typeof choice === "string") return choice;
+  return kind === "auto" ? (choice.auto ?? choice.explicit) : (choice.explicit ?? choice.auto);
 }

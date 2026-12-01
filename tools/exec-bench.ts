@@ -19,7 +19,9 @@
  * model is only given the arms its format has. A chat model has two instruct formats, `instruct` (it answers in blocks of ours, through the chat
  * endpoint) and `instruct-tools` (it answers by calling tools, in its dialect's syntax through `/completion`, or its server's template if it has no
  * dialect), and the same model can be given both (`--model lfm3=instruct --model lfm3=instruct-tools`; the rows say `lfm3/instruct` and
- * `lfm3/instruct-tools`) to see which is better for it. --limit N: only N tasks of each kind, spread evenly through the suite. --only TEXT: tasks whose id has TEXT in it.
+ * `lfm3/instruct-tools`) to see which is better for it. `--model NAME` with no format uses the model's `completion.format` in the settings (one format, or
+ * one for the pause and one for what the person asked for), and runs no thinking arms unless `completion.thinking` is on. `--seeds N`: every sample N times, with seeds 1 to N
+ * (llama-server's `seed`; it only differs where the sampling is not greedy). --limit N: only N tasks of each kind, spread evenly through the suite. --only TEXT: tasks whose id has TEXT in it.
  * --max-tokens N (default 128; 512 for edits), --timeout-seconds N (default 180), --no-filters (do not score the answer as it would be shown),
  * --out DIR, --resume DIR. The code that models write is run in a child process with no access to files, processes or the network, which is
  * enough for a test of a local model and not a defence against code made to attack.
@@ -44,6 +46,7 @@ import {
   applyInstruct,
   completeCalls,
   completeChat,
+  chooseFormat,
   completionFormat,
   shown,
   type CompleteOptions,
@@ -254,9 +257,18 @@ export function requestFor(task: ExecFimTask, arm: ExecArm): FimRequest | undefi
 }
 const isInfill = (arm: ExecArm): boolean => arm.startsWith("infill");
 
+/** The format a request of this kind is given for the target: the explicit one for the kinds the person asked for. */
+export const formatOfTarget = (target: Pick<ExecTarget, "format" | "explicitFormat">, kind: InstructRequest["kind"]): string =>
+  chooseFormat({ auto: target.format, explicit: target.explicitFormat }, kind) ?? target.format;
+
 export interface ExecTarget {
   label: string;
+  /** The format of the model's requests (for an instruct model, of the `auto` ones). */
   format: string;
+  /** For an instruct model, the format of the requests the person asked for (a completion, a next edit), when it is another one. */
+  explicitFormat?: string | undefined;
+  /** Whether the settings let a completion request think (`completion.thinking`); not said in them: not known, and both are run. */
+  completionThinking?: boolean | undefined;
   model?: string | undefined;
   /**
    * What the model's settings say for each mode, over the model's `sampling` (`modeSampling`), when the model has settings. The `-think` arms
@@ -273,8 +285,9 @@ export interface ExecTarget {
  * Whether an arm can be run on the model: a model with no thinking mode has no `-think` arms, and a model that always thinks has only those
  * (a plain arm would ask it not to think, and it would think anyway, in the tokens meant for its answer).
  */
-export function canRun(target: Pick<ExecTarget, "thinking">, arm: ExecArm): boolean {
+export function canRun(target: Pick<ExecTarget, "thinking" | "completionThinking">, arm: ExecArm): boolean {
   if (!isInstructArm(arm)) return true;
+  if (target.completionThinking === false && thinks(arm)) return false;
   if (target.thinking === "never") return !thinks(arm);
   if (target.thinking === "always") return thinks(arm);
   return true;
@@ -297,6 +310,8 @@ export interface ExecSample {
   kind: ExecTaskKind;
   /** The part of the suite the task is in (from the module's name). */
   set?: string | undefined;
+  /** The seed the request was made with, when the run has seeds. */
+  seed?: number | undefined;
   /** What the model wrote (for an edit, the lines it wrote). */
   text?: string | undefined;
   /** Whether the module worked with it in, and how it failed if not. */
@@ -327,6 +342,8 @@ export interface ExecPlan {
   timeoutMs: number;
   filters: boolean;
   fetch?: typeof fetch | undefined;
+  /** The seeds to run every sample with, one pass each (llama-server's `seed`); none: one pass, with the server's own. */
+  seeds?: readonly number[] | undefined;
   /** The local-models provider, for the formats that ask for tool calls (they go through it, as an agent's requests do). */
   adapter?: ProviderAdapter | undefined;
 }
@@ -339,10 +356,11 @@ export function callSettings(
   target: ExecTarget,
   thinking: boolean,
   plan: Pick<ExecPlan, "editTokens" | "thinkBudget">,
+  seed?: number,
 ): Record<string, unknown> {
   const sampling = samplingOptions(thinking ? target.sampling?.thinking : target.sampling?.nonThinking);
   const budget = thinking ? Math.max(0, Math.floor(plan.thinkBudget)) : 0;
-  const extra: Record<string, unknown> = { ...sampling.extra };
+  const extra: Record<string, unknown> = { ...sampling.extra, ...(seed === undefined ? {} : { seed }) };
   const settings: Record<string, unknown> = { max_output_tokens: plan.editTokens + budget };
   if (sampling.temperature !== undefined) settings["temperature"] = sampling.temperature;
   else settings["temperature"] = 0;
@@ -356,7 +374,8 @@ export function callSettings(
   return settings;
 }
 
-const key = (s: { target: string; arm: string; task: string }): string => `${s.target}|${s.arm}|${s.task}`;
+const key = (s: { target: string; arm: string; task: string; seed?: number | undefined }): string =>
+  `${s.target}|${s.arm}|${s.task}${s.seed === undefined ? "" : `|${s.seed}`}`;
 const same = (a: string, b: string): boolean => a.trim() === b.trim();
 
 /** Put every task to every target it fits, task by task so that a slow patch of the machine falls on all alike. */
@@ -367,7 +386,9 @@ export async function runExecSamples(
   const out: ExecSample[] = [];
   const noInfill = new Set<string>();
   const spec = (id: string): Spec => plan.specs.find((s) => s.id === id) as Spec;
+  let seed: number | undefined;
   const emit = async (s: ExecSample): Promise<void> => {
+    if (seed !== undefined) s.seed = seed;
     out.push(s);
     await hooks.onSample?.(s);
   };
@@ -377,158 +398,167 @@ export async function runExecSamples(
     maxTokens,
     timeoutMs: plan.timeoutMs,
     fetch: plan.fetch,
+    ...(seed === undefined ? {} : { extra: { seed } }),
   });
   const fail = (s: ExecSample, e: unknown): void => {
     s.error = { message: e instanceof Error ? e.message : String(e), status: e instanceof CompletionError ? e.status : undefined };
   };
 
-  // One model at a time, all its tasks: switching the model on the server is slow, and would show in the timings of whatever came next.
-  for (const target of plan.targets) {
-    for (const task of plan.fim) {
-      const format = completionFormat(target.format);
-      if (format.kind !== "fim") continue;
-      for (const arm of plan.arms) {
-        const req = requestFor(task, arm);
-        if (req === undefined) continue;
-        if (!format.files && req.files !== undefined) continue;
-        if (hooks.done?.has(key({ target: target.label, arm, task: task.id })) === true) continue;
-        const sample: ExecSample = { target: target.label, format: target.format, arm, task: task.id, kind: task.kind, set: task.set };
-        if (isInfill(arm) && noInfill.has(target.label)) {
-          sample.unsupported = true;
-          await emit(sample);
-          continue;
-        }
-        try {
-          const o = base(target, plan.maxTokens);
-          const rendered = format.render(req);
-          const r = isInfill(arm) ? await completeInfill(req, o, rendered.stop) : await completeRaw(rendered, o);
-          const text = isInfill(arm) ? r.text : format.parse(r.text);
-          const s = spec(task.spec);
-          Object.assign(sample, { text, stopType: r.stopType, timings: r.timings, exact: same(text, task.expected) });
-          sample.verdict = await grade(s, withFill(s, task, text));
-          if (plan.filters) {
-            const f = shown(text, task.prefix, task.suffix);
-            sample.shownVerdict =
-              "text" in f ? (f.text === text ? sample.verdict : await grade(s, withFill(s, task, f.text))) : "suppressed";
-          }
-        } catch (e) {
-          if (e instanceof CompletionError && e.status === 501 && isInfill(arm)) {
+  for (const pass of plan.seeds ?? [undefined]) {
+    seed = pass;
+    // One model at a time, all its tasks: switching the model on the server is slow, and would show in the timings of whatever came next.
+    for (const target of plan.targets) {
+      for (const task of plan.fim) {
+        const format = completionFormat(target.format);
+        if (format.kind !== "fim") continue;
+        for (const arm of plan.arms) {
+          const req = requestFor(task, arm);
+          if (req === undefined) continue;
+          if (!format.files && req.files !== undefined) continue;
+          if (hooks.done?.has(key({ target: target.label, arm, task: task.id, seed })) === true) continue;
+          const sample: ExecSample = { target: target.label, format: target.format, arm, task: task.id, kind: task.kind, set: task.set };
+          if (isInfill(arm) && noInfill.has(target.label)) {
             sample.unsupported = true;
-            noInfill.add(target.label);
-          } else fail(sample, e);
+            await emit(sample);
+            continue;
+          }
+          try {
+            const o = base(target, plan.maxTokens);
+            const rendered = format.render(req);
+            const r = isInfill(arm) ? await completeInfill(req, o, rendered.stop) : await completeRaw(rendered, o);
+            const text = isInfill(arm) ? r.text : format.parse(r.text);
+            const s = spec(task.spec);
+            Object.assign(sample, { text, stopType: r.stopType, timings: r.timings, exact: same(text, task.expected) });
+            sample.verdict = await grade(s, withFill(s, task, text));
+            if (plan.filters) {
+              const f = shown(text, task.prefix, task.suffix);
+              sample.shownVerdict =
+                "text" in f ? (f.text === text ? sample.verdict : await grade(s, withFill(s, task, f.text))) : "suppressed";
+            }
+          } catch (e) {
+            if (e instanceof CompletionError && e.status === 501 && isInfill(arm)) {
+              sample.unsupported = true;
+              noInfill.add(target.label);
+            } else fail(sample, e);
+          }
+          await emit(sample);
         }
-        await emit(sample);
       }
     }
-  }
 
-  for (const target of plan.targets) {
-    const format = completionFormat(target.format);
-    if (format.kind !== "edit") continue;
-    for (const arm of plan.arms.filter(isEditArm)) {
-      const items: readonly (ExecEditTask | ExecFimTask)[] = arm === "edit" || arm === "edit-no-history" ? plan.edits : plan.fim;
-      for (const task of items) {
-        const request: EditRequest | undefined =
-          "recent" in task
-            ? {
-                path: task.path,
-                text: task.stale,
-                before: spec(task.spec).reference,
-                cursor: task.cursor,
-                recentChanges: arm === "edit" ? [task.recent] : [],
-                linesAfter: task.linesAfter,
-              }
-            : editRequestFor(task, arm);
-        if (request === undefined) continue;
-        if (hooks.done?.has(key({ target: target.label, arm, task: task.id })) === true) continue;
-        const sample: ExecSample = {
-          target: target.label,
-          format: target.format,
-          arm,
-          task: task.id,
-          kind: task.kind,
-          set: "recent" in task ? undefined : task.set,
-        };
-        try {
-          const rendered = format.render(request);
-          const r = await completeRaw(rendered, base(target, plan.editTokens));
-          const suggestion = format.parse(r.text, rendered);
-          const s = spec(task.spec);
-          const result = applyLines(request.text, suggestion.startLine, suggestion.endLine, suggestion.text);
-          const wanted = "recent" in task ? task.after : withFill(s, task, task.expected);
-          Object.assign(sample, { text: suggestion.text, stopType: r.stopType, timings: r.timings, exact: same(result, wanted) });
-          sample.verdict = await grade(s, result);
-        } catch (e) {
-          fail(sample, e);
+    for (const target of plan.targets) {
+      const format = completionFormat(target.format);
+      if (format.kind !== "edit") continue;
+      for (const arm of plan.arms.filter(isEditArm)) {
+        const items: readonly (ExecEditTask | ExecFimTask)[] = arm === "edit" || arm === "edit-no-history" ? plan.edits : plan.fim;
+        for (const task of items) {
+          const request: EditRequest | undefined =
+            "recent" in task
+              ? {
+                  path: task.path,
+                  text: task.stale,
+                  before: spec(task.spec).reference,
+                  cursor: task.cursor,
+                  recentChanges: arm === "edit" ? [task.recent] : [],
+                  linesAfter: task.linesAfter,
+                }
+              : editRequestFor(task, arm);
+          if (request === undefined) continue;
+          if (hooks.done?.has(key({ target: target.label, arm, task: task.id, seed })) === true) continue;
+          const sample: ExecSample = {
+            target: target.label,
+            format: target.format,
+            arm,
+            task: task.id,
+            kind: task.kind,
+            set: "recent" in task ? undefined : task.set,
+          };
+          try {
+            const rendered = format.render(request);
+            const r = await completeRaw(rendered, base(target, plan.editTokens));
+            const suggestion = format.parse(r.text, rendered);
+            const s = spec(task.spec);
+            const result = applyLines(request.text, suggestion.startLine, suggestion.endLine, suggestion.text);
+            const wanted = "recent" in task ? task.after : withFill(s, task, task.expected);
+            Object.assign(sample, { text: suggestion.text, stopType: r.stopType, timings: r.timings, exact: same(result, wanted) });
+            sample.verdict = await grade(s, result);
+          } catch (e) {
+            fail(sample, e);
+          }
+          await emit(sample);
         }
-        await emit(sample);
       }
     }
-  }
-  for (const target of plan.targets) {
-    const format = completionFormat(target.format);
-    if (format.kind !== "instruct") continue;
-    for (const arm of plan.arms.filter((a) => isInstructArm(a) && canRun(target, a))) {
-      const items: readonly (ExecEditTask | ExecFimTask)[] = isInstructEditArm(arm) ? plan.edits : plan.fim;
-      for (const task of items) {
-        const request = "recent" in task ? instructEditRequestFor(task, arm) : instructRequestFor(task, arm);
-        if (request === undefined) continue;
-        if (hooks.done?.has(key({ target: target.label, arm, task: task.id })) === true) continue;
-        const sample: ExecSample = {
-          target: target.label,
-          format: target.format,
-          arm,
-          task: task.id,
-          kind: task.kind,
-          set: "recent" in task ? undefined : task.set,
-        };
-        try {
-          const rendered = format.render(request);
-          if (format.calls !== undefined) {
-            if (plan.adapter === undefined) throw new Error("this format asks for tool calls, which need the local-models provider");
-            const c = await completeCalls(rendered.system, rendered.user, format.calls.tools, {
-              adapter: plan.adapter,
-              model: target.model ?? target.label,
-              settings: callSettings(target, thinks(arm), plan),
-              timeoutMs: plan.timeoutMs,
-            });
-            const answer = format.calls.answer(c.calls, rendered);
+    for (const target of plan.targets) {
+      if (completionFormat(target.format).kind !== "instruct") continue;
+      for (const arm of plan.arms.filter((a) => isInstructArm(a) && canRun(target, a))) {
+        const items: readonly (ExecEditTask | ExecFimTask)[] = isInstructEditArm(arm) ? plan.edits : plan.fim;
+        for (const task of items) {
+          const request = "recent" in task ? instructEditRequestFor(task, arm) : instructRequestFor(task, arm);
+          if (request === undefined) continue;
+          if (hooks.done?.has(key({ target: target.label, arm, task: task.id, seed })) === true) continue;
+          const formatId = formatOfTarget(target, request.kind);
+          const format = completionFormat(formatId);
+          if (format.kind !== "instruct") continue;
+          const sample: ExecSample = {
+            target: target.label,
+            format: formatId,
+            arm,
+            task: task.id,
+            kind: task.kind,
+            set: "recent" in task ? undefined : task.set,
+          };
+          try {
+            const rendered = format.render(request);
+            if (format.calls !== undefined) {
+              if (plan.adapter === undefined) throw new Error("this format asks for tool calls, which need the local-models provider");
+              const c = await completeCalls(rendered.system, rendered.user, format.calls.tools, {
+                adapter: plan.adapter,
+                model: target.model ?? target.label,
+                settings: callSettings(target, thinks(arm), plan, seed),
+                timeoutMs: plan.timeoutMs,
+              });
+              const answer = format.calls.answer(c.calls, rendered);
+              sample.inserted = answer.insert !== "";
+              const s = spec(task.spec);
+              const result = applyInstruct(request.text, request.cursor, answer);
+              const wanted = "recent" in task ? task.after : withFill(s, task, task.expected);
+              const written = [
+                ...c.calls.map((x) => JSON.stringify(x)),
+                ...c.unreadable.map((u) => `unreadable: ${u}`),
+                ...(c.text === "" ? [] : [c.text]),
+              ];
+              Object.assign(sample, { text: written.join("\n"), stopType: c.stopType, timings: c.timings, exact: same(result, wanted) });
+              sample.verdict = await grade(s, result);
+              await emit(sample);
+              continue;
+            }
+            const r = await completeChat(
+              [
+                { role: "system", content: rendered.system },
+                { role: "user", content: rendered.user },
+              ],
+              {
+                ...base(target, plan.editTokens),
+                ...(() => {
+                  const o = samplingOptions(thinks(arm) ? target.sampling?.thinking : target.sampling?.nonThinking);
+                  return seed === undefined ? o : { ...o, extra: { ...o.extra, seed } };
+                })(),
+                thinkingBudget: thinks(arm) ? plan.thinkBudget : 0,
+              },
+            );
+            const answer = format.parse(r.text, rendered);
             sample.inserted = answer.insert !== "";
             const s = spec(task.spec);
             const result = applyInstruct(request.text, request.cursor, answer);
             const wanted = "recent" in task ? task.after : withFill(s, task, task.expected);
-            const written = [
-              ...c.calls.map((x) => JSON.stringify(x)),
-              ...c.unreadable.map((u) => `unreadable: ${u}`),
-              ...(c.text === "" ? [] : [c.text]),
-            ];
-            Object.assign(sample, { text: written.join("\n"), stopType: c.stopType, timings: c.timings, exact: same(result, wanted) });
+            Object.assign(sample, { text: r.text, stopType: r.stopType, timings: r.timings, exact: same(result, wanted) });
             sample.verdict = await grade(s, result);
-            await emit(sample);
-            continue;
+          } catch (e) {
+            fail(sample, e);
           }
-          const r = await completeChat(
-            [
-              { role: "system", content: rendered.system },
-              { role: "user", content: rendered.user },
-            ],
-            {
-              ...base(target, plan.editTokens),
-              ...samplingOptions(thinks(arm) ? target.sampling?.thinking : target.sampling?.nonThinking),
-              thinkingBudget: thinks(arm) ? plan.thinkBudget : 0,
-            },
-          );
-          const answer = format.parse(r.text, rendered);
-          sample.inserted = answer.insert !== "";
-          const s = spec(task.spec);
-          const result = applyInstruct(request.text, request.cursor, answer);
-          const wanted = "recent" in task ? task.after : withFill(s, task, task.expected);
-          Object.assign(sample, { text: r.text, stopType: r.stopType, timings: r.timings, exact: same(result, wanted) });
-          sample.verdict = await grade(s, result);
-        } catch (e) {
-          fail(sample, e);
+          await emit(sample);
         }
-        await emit(sample);
       }
     }
   }
@@ -632,7 +662,10 @@ export function summarizeExec(samples: readonly ExecSample[]): { rows: ExecRow[]
 
 export interface ExecCliOptions {
   server?: string | undefined;
-  models: { name: string; format: string }[];
+  /** `format` not said: the one in the model's settings (`completion.format`). */
+  models: { name: string; format?: string | undefined }[];
+  /** `--seeds N`: every sample is made N times, with the seeds 1 to N. */
+  seeds?: number | undefined;
   arms: ExecArm[];
   limit?: number | undefined;
   only?: string | undefined;
@@ -677,9 +710,12 @@ export function parseExecArgs(argv: readonly string[]): ExecCliOptions {
       case "--model": {
         const v = value();
         const eq = v.lastIndexOf("=");
-        if (eq <= 0) throw new Error(`--model needs NAME=FORMAT, got ${v}`);
-        completionFormat(v.slice(eq + 1));
-        o.models.push({ name: v.slice(0, eq), format: v.slice(eq + 1) });
+        if (eq === 0) throw new Error(`--model needs NAME or NAME=FORMAT, got ${v}`);
+        if (eq < 0) o.models.push({ name: v });
+        else {
+          completionFormat(v.slice(eq + 1));
+          o.models.push({ name: v.slice(0, eq), format: v.slice(eq + 1) });
+        }
         break;
       }
       case "--arms":
@@ -692,6 +728,9 @@ export function parseExecArgs(argv: readonly string[]): ExecCliOptions {
         break;
       case "--limit":
         o.limit = int();
+        break;
+      case "--seeds":
+        o.seeds = int();
         break;
       case "--only":
         o.only = value();
@@ -787,10 +826,24 @@ async function main(): Promise<void> {
     console.log(s.markdown);
     return;
   }
-  if (o.models.length === 0) throw new Error("give at least one --model NAME=FORMAT");
+  if (o.models.length === 0) throw new Error("give at least one --model NAME or NAME=FORMAT");
   const specs = await loadSuite();
   const { fim, edits } = planTasks(specs, o);
-  const kinds = new Set(o.models.map((m) => completionFormat(m.format).kind));
+  // A model with no format on the command line uses its settings' (`completion.format`): one format, or one for each way a request comes.
+  const early = (await loadSettings(nodeIo()).catch(() => undefined))?.local_models;
+  const resolved = o.models.map((m) => {
+    if (m.format !== undefined) return { name: m.name, format: m.format, explicitFormat: undefined as string | undefined };
+    const choice = early?.models[resolveName(early, m.name)]?.completion?.format;
+    const auto = chooseFormat(choice, "auto");
+    if (auto === undefined)
+      throw new Error(`${m.name}: no format on the command line (--model ${m.name}=FORMAT) and none in its settings (completion.format)`);
+    const explicit = chooseFormat(choice, "complete");
+    for (const f of [auto, explicit]) if (f !== undefined) completionFormat(f);
+    return { name: m.name, format: auto, explicitFormat: explicit === auto ? undefined : explicit };
+  });
+  const kinds = new Set(
+    resolved.flatMap((m) => [m.format, m.explicitFormat]).flatMap((f) => (f === undefined ? [] : [completionFormat(f).kind])),
+  );
   const asCompletion = o.arms.some((a) => isEditArm(a) && a.startsWith("edit-as-completion"));
   const wantsFim =
     kinds.has("fim") ||
@@ -819,6 +872,10 @@ async function main(): Promise<void> {
     const lm = settings?.local_models;
     return lm?.models[resolveName(lm, name)]?.thinking;
   };
+  const completionThinkingOf = (name: string): boolean | undefined => {
+    const c = settings?.local_models?.models[resolveName(settings.local_models, name)]?.completion;
+    return c === undefined ? undefined : c.thinking === true;
+  };
   if (baseUrl === undefined) {
     const io = nodeIo();
     io.settings = await loadSettings(io);
@@ -835,9 +892,11 @@ async function main(): Promise<void> {
   const done = new Set((await readSamples(file)).map(key));
   const plan: ExecPlan = {
     baseUrl,
-    targets: o.models.map((m) => ({
-      label: o.models.filter((x) => x.name === m.name).length > 1 ? `${m.name}/${m.format}` : m.name,
+    targets: resolved.map((m) => ({
+      label: resolved.filter((x) => x.name === m.name).length > 1 ? `${m.name}/${m.format}` : m.name,
       format: m.format,
+      explicitFormat: m.explicitFormat,
+      completionThinking: completionThinkingOf(m.name),
       model: nameOf(m.name),
       sampling: samplingOf(m.name),
       thinking: thinkingOf(m.name),
@@ -862,6 +921,7 @@ async function main(): Promise<void> {
     thinkBudget: o.thinkBudget,
     timeoutMs: o.timeoutSeconds * 1000,
     filters: o.filters,
+    ...(o.seeds === undefined || o.seeds === 0 ? {} : { seeds: Array.from({ length: o.seeds }, (_, i) => i + 1) }),
   };
   console.error(
     `${dir}: ${plan.fim.length} fill-in tasks, ${plan.edits.length} edit tasks, ${plan.targets.length} models; ${done.size} samples already done`,

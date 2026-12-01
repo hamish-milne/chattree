@@ -30,6 +30,18 @@ describe("the catalog", () => {
     assert.deepEqual(c["small"], { context_window: 8192 }); // the default context size
   });
 
+  test("the completion settings are one format or one for each way a request comes, and whether a completion may think", () => {
+    const entry = (completion: unknown) =>
+      parse(localModelsSchema, { models: { m: { url: "https://x.test/m.gguf", completion } } }).models["m"]!;
+    assert.deepEqual(entry({ format: "instruct", thinking: false }).completion, { format: "instruct", thinking: false });
+    assert.deepEqual(entry({ format: { auto: "instruct", explicit: "instruct-tools" } }).completion?.format, {
+      auto: "instruct",
+      explicit: "instruct-tools",
+    });
+    assert.throws(() => entry({ format: { auto: "instruct", other: "x" } }));
+    assert.throws(() => entry({ thinking: "never" }));
+  });
+
   test("resolves an alias to the name, and leaves what it does not know", () => {
     assert.equal(resolveName(config, "default"), "qwen");
     assert.equal(resolveName(config, "small"), "small");

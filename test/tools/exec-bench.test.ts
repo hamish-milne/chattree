@@ -17,7 +17,9 @@ import {
   type InstructRequest,
 } from "../../providers/completion/index.ts";
 import {
+  callSettings,
   canRun,
+  formatOfTarget,
   execRowFor,
   editRequestFor,
   instructEditRequestFor,
@@ -595,17 +597,9 @@ describe("the run", () => {
           else if (fill !== undefined) call("insert", { text: fill.expected });
           else if (edit !== undefined) {
             const edits = parseInstruct(diffEdit(edit.stale, edit.after)).edits;
-            if (req.context.tools.some((t) => t.name === "edit"))
-              call("edit", {
-                replace: edits.flatMap((e) =>
-                  e.kind === "replace" ? [{ lines: e.start === e.end ? String(e.start) : `${e.start}-${e.end}`, text: e.text }] : [],
-                ),
-                add: edits.flatMap((e) => (e.kind === "after" ? [{ after: e.line, text: e.text }] : [])),
-              });
-            else
-              for (const e of edits)
-                if (e.kind === "replace") call("replace_lines", { first: e.start, last: String(e.end), text: e.text });
-                else call("add_after", { line: e.line, text: e.text });
+            for (const e of edits)
+              if (e.kind === "replace") call("replace_lines", { first: e.start, last: String(e.end), text: e.text });
+              else call("add_after", { line: e.line, text: e.text });
           }
           yield { type: "started" };
           return {
@@ -626,7 +620,6 @@ describe("the run", () => {
         sampling: { thinking: { temperature: 0.6, top_k: 20 }, nonThinking: undefined },
       },
       { label: "calls-plain", format: "instruct-tools", model: "calls-plain" },
-      { label: "calls-terse", format: "instruct-tools-terse", model: "calls-terse" },
       { label: "calls-wrong", format: "instruct-tools", model: "calls-wrong" },
     ];
     const samples = await runExecSamples({
@@ -641,11 +634,6 @@ describe("the run", () => {
     );
     assert.ok(of("calls", "instruct-edit").length === plan.edits.length && of("calls", "instruct-edit").every((x) => x.verdict === "pass"));
     assert.ok(of("calls", "instruct").every((x) => x.inserted === true) && of("calls", "instruct-edit").every((x) => x.inserted === false));
-    assert.ok(
-      of("calls-terse", "instruct-edit").length === plan.edits.length &&
-        of("calls-terse", "instruct-edit").every((x) => x.verdict === "pass"),
-    );
-    assert.ok(of("calls-terse", "instruct").every((x) => x.verdict === "pass"));
     assert.ok(of("calls-wrong", "instruct").every((x) => x.verdict !== undefined && x.verdict !== "pass"));
     assert.equal(of("calls", "instruct")[0]?.timings?.cachedTokens, 5);
     assert.equal(of("calls", "instruct")[0]?.timings?.promptTokens, 20);
@@ -725,6 +713,29 @@ describe("the run", () => {
     assert.equal(canRun({ thinking: "always" }, "completion"), true, "other formats do not think");
   });
 
+  test("a model whose settings do not let a completion think has no thinking arms, whatever else its entry says", () => {
+    assert.equal(canRun({ thinking: "optional", completionThinking: false }, "instruct-think"), false);
+    assert.equal(canRun({ thinking: "optional", completionThinking: false }, "instruct-next-edit-think"), false);
+    assert.equal(canRun({ thinking: "optional", completionThinking: false }, "instruct"), true);
+    assert.equal(canRun({ thinking: "optional", completionThinking: true }, "instruct-think"), true);
+  });
+
+  test("an instruct model with one format for what the person asked for and one for the pause is given each its own", () => {
+    const t = { format: "instruct", explicitFormat: "instruct-tools" };
+    assert.equal(formatOfTarget(t, "auto"), "instruct");
+    for (const k of ["complete", "next_edit", "rewrite"] as const) assert.equal(formatOfTarget(t, k), "instruct-tools");
+    assert.equal(formatOfTarget({ format: "instruct" }, "next_edit"), "instruct");
+  });
+
+  test("a seed goes with the request, in the settings of a call", () => {
+    const small = { editTokens: 64, thinkBudget: 0 };
+    assert.equal((callSettings({ label: "a", format: "instruct-tools" }, false, small, 7)["extra"] as { seed: number }).seed, 7);
+    assert.equal(
+      callSettings({ label: "a", format: "instruct-tools", dialect: { dialect: "qwen-xml" } }, false, small)["extra"],
+      undefined,
+    );
+  });
+
   test("the summary counts how each failed, and how many worked that an exact match would have refused", async () => {
     const samples = await runExecSamples({ ...plan, targets: plan.targets.slice(0, 1) });
     const row = execRowFor("oracle", "completion", "all", samples);
@@ -788,7 +799,9 @@ describe("the command", () => {
     assert.equal(o.only, "gcd");
     assert.deepEqual(o.arms, ["infill"]);
     assert.equal(o.filters, false);
-    assert.throws(() => parseExecArgs(["--model", "nope"]), /NAME=FORMAT/);
+    assert.deepEqual(parseExecArgs(["--model", "plain", "--seeds", "3"]).models, [{ name: "plain" }]);
+    assert.equal(parseExecArgs(["--seeds", "3"]).seeds, 3);
+    assert.throws(() => parseExecArgs(["--model", "=x"]), /NAME or NAME=FORMAT/);
     assert.throws(() => parseExecArgs(["--model", "a=nonsense"]), /unknown/i);
     assert.throws(() => parseExecArgs(["--arms", "nonsense"]), /unknown arm/);
     assert.throws(() => parseExecArgs(["--wat"]), /unknown option/);
