@@ -163,5 +163,8 @@
         "when": "editorTextFocus"
       }
     ]
-  }
+  },
+  "enabledApiProposals": [
+    "inlineCompletionsAdditions"
+  ]
 }

@@ -381,7 +381,8 @@ Built: the renderer, parser, check and `applyInstruct` (the insert and every edi
 - How the automatic list of other files is made and ranked, and whether a semantic index earns its cost over imports and recent edits.
 - The capability-flag names and where the warnings show.
 - Whether `localmodels` can serve a base model with no chat template and a FIM request (`/completion` is what the dialects use).
-- Whether the proposed edit API is usable in a published extension.
+- Whether the proposed edit API is usable in a published extension. The extension builds on it by default (`enabledApiProposals` in the manifest, `isInlineEdit` items for every edit away from the cursor, so a next edit or rewrite is drawn by the editor, multi-line and in place); `CHATTREE_PROPOSED_API=0` builds the stable fallback (ghost text at the cursor, and our own one-line decoration with Tab/Esc for the rest), and a release built that way must also drop `enabledApiProposals` from the manifest, which nothing automates yet.
+- **Resetting the edit history** (asked for 2026-12-01, first checkpoint: the model does respond to it, and old, irrelevant changes can mislead it). A command (*chattree: Forget recent edits*) that calls `EditHistory.clear()`, and a status-bar item that shows how many changes are being sent (click to forget them) so it is visible what the model is being shown. To decide: whether it should also forget by itself (a new thread, a commit, a branch switch, a long pause: `maxAgeMs` is ten minutes today), whether it can forget one file's changes, and whether a change that was a rejected suggestion should be kept as a "this was not wanted" signal.
 - Whether the brief is a new entry kind, a file in the workspace, or the latest compaction summary.
 - Where the completion model is set: the project's settings, not a thread's, since a completion is not part of any one thread.
 

@@ -20,6 +20,12 @@ interface Pending {
   edits: TextEdit[];
 }
 
+/** Our own preview is one line of decoration: the first line, and how many more there are. */
+const preview = (text: string): string => {
+  const [first = "", ...more] = text.split("\n");
+  return more.length === 0 ? first : `${first} ⏎ (+${more.length} line${more.length === 1 ? "" : "s"})`;
+};
+
 const watched = (d: vscode.TextDocument): boolean => d.uri.scheme === "file" || d.uri.scheme === "untitled";
 
 export function registerCompletions(context: vscode.ExtensionContext, log: vscode.LogOutputChannel): void {
@@ -101,7 +107,7 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
           range: new vscode.Range(d.positionAt(e.end), d.positionAt(e.end)),
           renderOptions: {
             after: {
-              contentText: e.text.replace(/\n/g, "⏎"),
+              contentText: preview(e.text),
               color: new vscode.ThemeColor("editorGhostText.foreground"),
               backgroundColor: new vscode.ThemeColor("diffEditor.insertedTextBackground"),
             },
@@ -123,6 +129,34 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
   };
 
   // ---- the inline provider: a pause, or "complete here" ---------------------------------------------------------------------------
+
+  /** What a command asked the next provider call for. */
+  let asking: { mode: SuggestMode; more: { instruction?: string; selection?: { start: number; end: number } }; at: number } | undefined;
+  const trigger = (mode: SuggestMode, more: NonNullable<typeof asking>["more"] = {}): Thenable<unknown> => {
+    asking = { mode, more, at: Date.now() };
+    return vscode.commands.executeCommand("editor.action.inlineSuggest.trigger");
+  };
+
+  /**
+   * A suggestion as the editor shows it: an insertion at the cursor is ghost text; any other edit is an inline edit (the editor draws the lines
+   * it changes, and Tab takes it) where the editor's proposed API is built in, and otherwise a preview of ours, taken with Tab and dropped with Esc.
+   */
+  const present = (doc: vscode.TextDocument, position: vscode.Position, made: Suggestion): vscode.InlineCompletionItem[] | undefined => {
+    const cursor = doc.offsetAt(position);
+    const items: vscode.InlineCompletionItem[] = [];
+    const elsewhere: TextEdit[] = [];
+    for (const e of made.edits) {
+      const item = new vscode.InlineCompletionItem(e.text, new vscode.Range(doc.positionAt(e.start), doc.positionAt(e.end)));
+      if (e.start === cursor && e.end === cursor) items.push(item);
+      else if (__PROPOSED__) {
+        item.isInlineEdit = true;
+        items.push(item);
+      } else elsewhere.push(e);
+    }
+    const editor = vscode.window.activeTextEditor;
+    if (elsewhere.length > 0 && editor?.document === doc) showPending(editor, elsewhere);
+    return items.length > 0 ? items : undefined;
+  };
 
   const ask = async (
     doc: vscode.TextDocument,
@@ -154,16 +188,14 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
       {
         async provideInlineCompletionItems(doc, position, ctx, token) {
           if (!watched(doc)) return undefined;
-          const mode: SuggestMode = ctx.triggerKind === vscode.InlineCompletionTriggerKind.Invoke ? "complete" : "auto";
-          const made = await ask(doc, position, mode, token);
+          // A command (next edit, rewrite) asks for its own kind of suggestion through the same trigger, for the editor to show.
+          const asked = asking !== undefined && Date.now() - asking.at < 3000 ? asking : undefined;
+          asking = undefined;
+          const mode: SuggestMode = asked?.mode ?? (ctx.triggerKind === vscode.InlineCompletionTriggerKind.Invoke ? "complete" : "auto");
+          const made = await ask(doc, position, mode, token, asked?.more);
           if (made === undefined || token.isCancellationRequested) return undefined;
-          const cursor = doc.offsetAt(position);
-          // Ghost text can only insert at the cursor. An edit that is anywhere else is a preview, shown with the key to take it.
-          const here = made.edits.find((e) => e.start === cursor && e.end === cursor);
-          if (here !== undefined) return [new vscode.InlineCompletionItem(here.text, new vscode.Range(position, position))];
-          const editor = vscode.window.activeTextEditor;
-          if (made.edits.length > 0 && editor?.document === doc) showPending(editor, made.edits);
-          return undefined;
+          log.debug(`completion ${mode}: ${JSON.stringify(made.edits)}`);
+          return present(doc, position, made);
         },
       },
     ),
@@ -171,6 +203,10 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
     vscode.commands.registerCommand("chattree.nextEdit", async () => {
       const editor = vscode.window.activeTextEditor;
       if (editor === undefined || !watched(editor.document)) return;
+      if (__PROPOSED__) {
+        await trigger("next_edit");
+        return;
+      }
       await vscode.window.withProgress(
         { location: vscode.ProgressLocation.Window, title: "chattree: next edit", cancellable: true },
         async (_p, token) => {
@@ -192,10 +228,15 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
       const d = editor.document;
       const sel = editor.selection;
       const selection = sel.isEmpty ? undefined : { start: d.offsetAt(sel.start), end: d.offsetAt(sel.end) };
+      const more = { instruction, ...(selection === undefined ? {} : { selection }) };
+      if (__PROPOSED__) {
+        await trigger("rewrite", more);
+        return;
+      }
       await vscode.window.withProgress(
         { location: vscode.ProgressLocation.Window, title: "chattree: rewrite", cancellable: true },
         async (_p, token) => {
-          const made = await ask(d, sel.active, "rewrite", token, { instruction, ...(selection === undefined ? {} : { selection }) });
+          const made = await ask(d, sel.active, "rewrite", token, more);
           if (made === undefined || token.isCancellationRequested) return;
           if (made.edits.length === 0)
             void vscode.window.showInformationMessage(

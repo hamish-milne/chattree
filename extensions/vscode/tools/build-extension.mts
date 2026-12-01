@@ -22,7 +22,8 @@ await build({
   target: "node22",
   external: ["vscode"],
   // The harness finds its vendored files from its own URL; in the one-file bundle that is the bundle's.
-  define: { "import.meta.url": "__chattreeUrl" },
+  // `CHATTREE_PROPOSED_API=0` builds without the editor's proposed inline-edit API (see src/vscode-proposed.d.ts); the manifest must then drop `enabledApiProposals`.
+  define: { "import.meta.url": "__chattreeUrl", __PROPOSED__: process.env["CHATTREE_PROPOSED_API"] === "0" ? "false" : "true" },
   banner: { js: 'const __chattreeUrl = require("node:url").pathToFileURL(__filename).href;' },
   sourcemap: true,
   logLevel: "warning",
