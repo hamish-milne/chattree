@@ -250,6 +250,35 @@ describe("the answer", () => {
   });
 });
 
+describe("code that contains the format's own tags", () => {
+  test("markup is just text: HTML, JSX and a component named like a tag, in an insertion and in an edit", () => {
+    const a = parseInstruct(
+      '<insert><EditForm onSave={save} />\n<edit-form name="a"></edit-form>\n<p>x</p></insert>\n<edit line="4"><div className="a">{x}</div></edit>',
+    );
+    assert.equal(a.insert, '<EditForm onSave={save} />\n<edit-form name="a"></edit-form>\n<p>x</p>');
+    assert.deepEqual(a.edits, [{ kind: "replace", start: 4, end: 4, text: '<div className="a">{x}</div>' }]);
+    assert.deepEqual(a.problems, []);
+  });
+
+  test("a closing tag inside the text does not end the block; only one followed by the next block or by the end does", () => {
+    const a = parseInstruct(
+      '<insert>const s = "</insert>";</insert>\n<edit line="3">const t = "</edit>";\nfoo();</edit>\n<edit after="9">x</edit>',
+    );
+    assert.equal(a.insert, 'const s = "</insert>";');
+    assert.deepEqual(a.edits, [
+      { kind: "replace", start: 3, end: 3, text: 'const t = "</edit>";\nfoo();' },
+      { kind: "after", line: 9, text: "x" },
+    ]);
+  });
+
+  test("with something else after the last block, the first closing tag ends it; no closing tag is a cut-short answer", () => {
+    const a = parseInstruct('<edit line="3">x</edit>\n<edit-form></edit-form>');
+    assert.deepEqual(a.edits, [{ kind: "replace", start: 3, end: 3, text: "x" }]);
+    assert.deepEqual(parseInstruct('<edit line="3">x').edits, []);
+    assert.equal(parseInstruct('<edit line="3">x').problems.length, 1);
+  });
+});
+
 describe("making the answer", () => {
   const text = "a\nb\nc\nd\n";
   const make = (insert: string, edits: Parameters<typeof applyInstruct>[2]["edits"], cursor = 1): string =>

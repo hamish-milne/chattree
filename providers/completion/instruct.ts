@@ -226,6 +226,25 @@ export function renderInstruct(req: InstructRequest): RenderedInstruct {
 
 const oneNewlineOff = (s: string): string => s.replace(/^\n/, "").replace(/\n$/, "");
 
+/** The start of an edit block: only this exact shape counts, so `<edit-form>` or `<edit>` in the code the model writes is just code. */
+const EDIT_OPEN = /<edit\s+(line|after)="(\d+)(?:-(\d+))?"\s*>/g;
+const EDIT_START = /<edit\s+(?:line|after)="/;
+
+/**
+ * Where the block that starts at `from` ends: the first `</tag>` that is followed by nothing, or by the start of the next edit block. A `</edit>`
+ * or `</insert>` inside the text (code about this format, a string, a comment) is followed by more of the text, so it does not end the block.
+ * If no closing tag is like that, the first one (the output has something else after the last block), and -1 where there is none.
+ */
+function blockEnd(text: string, from: number, tag: "insert" | "edit"): number {
+  const close = `</${tag}>`;
+  for (let at = text.indexOf(close, from); at >= 0; at = text.indexOf(close, at + 1)) {
+    const after = text.slice(at + close.length);
+    if (/^\s*$/.test(after) || /^\s*<edit\s+(?:line|after)="/.test(after)) return at;
+  }
+  // None ends the output or meets another block: the model wrote something else after the block, so the first closing tag is the best guess.
+  return text.indexOf(close, from);
+}
+
 /** What the model wrote as an insertion and edits; nothing here is checked against the file yet. */
 export function parseInstruct(output: string): InstructAnswer {
   const problems: string[] = [];
@@ -235,27 +254,35 @@ export function parseInstruct(output: string): InstructAnswer {
   let rest = text;
   if (text.startsWith(OPEN)) {
     const open = OPEN.length;
-    const close = text.indexOf("</insert>", open);
-    const firstEdit = text.indexOf("<edit", open);
-    if (close >= 0 && (firstEdit < 0 || close < firstEdit)) {
+    const close = blockEnd(text, open, "insert");
+    const firstEdit = text.slice(open).search(EDIT_START);
+    if (close >= 0) {
       insert = text.slice(open, close);
       rest = text.slice(close + "</insert>".length);
     } else if (firstEdit >= 0) {
-      insert = text.slice(open, firstEdit).replace(/\n$/, "");
+      insert = text.slice(open, open + firstEdit).replace(/\n$/, "");
       problems.push("the insertion was not closed");
-      rest = text.slice(firstEdit);
+      rest = text.slice(open + firstEdit);
     } else {
       problems.push("the insertion was not closed and nothing followed it: left out as probably cut short");
       rest = "";
     }
   }
   const edits: InstructEdit[] = [];
-  const re = /<edit\s+(line|after)="(\d+)(?:-(\d+))?"\s*>([\s\S]*?)<\/edit>/g;
-  let last = 0;
-  for (let m = re.exec(rest); m !== null; m = re.exec(rest)) {
-    last = re.lastIndex;
+  let at = 0;
+  for (;;) {
+    EDIT_OPEN.lastIndex = at;
+    const m = EDIT_OPEN.exec(rest);
+    if (m === null) break;
+    const bodyAt = m.index + m[0].length;
+    const end = blockEnd(rest, bodyAt, "edit");
+    if (end < 0) {
+      problems.push("the last edit was not closed: left out as probably cut short");
+      break;
+    }
+    at = end + "</edit>".length;
     const a = Number(m[2]);
-    const content = oneNewlineOff(m[4] ?? "");
+    const content = oneNewlineOff(rest.slice(bodyAt, end));
     if (m[1] === "after") edits.push({ kind: "after", line: a, text: content });
     else {
       const b = m[3] === undefined ? a : Number(m[3]);
@@ -263,7 +290,6 @@ export function parseInstruct(output: string): InstructAnswer {
       else edits.push({ kind: "replace", start: a, end: b, text: content });
     }
   }
-  if (/<edit\b/.test(rest.slice(last))) problems.push("the last edit was not closed: left out as probably cut short");
   return { insert, edits, problems };
 }
 
