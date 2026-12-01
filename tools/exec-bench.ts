@@ -30,10 +30,9 @@
  */
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { adapterAt, callSettings as appCallSettings, samplingOptions } from "../app/completions.ts";
 import { entryDialect, localRuntime } from "../app/providers.ts";
 import { loadSettings } from "../app/settings.ts";
-import { AdapterRegistry } from "../providers/index.ts";
-import { localModelsDefinition } from "../providers/local-models.ts";
 import type { ProviderAdapter } from "../providers/types.ts";
 import { modeSampling, type Sampling } from "../localmodels/config.ts";
 import { resolveName } from "../localmodels/catalog.ts";
@@ -285,14 +284,7 @@ export function canRun(target: Pick<ExecTarget, "thinking" | "completionThinking
   return true;
 }
 
-/** The request fields that sampling is, for the server. */
-export function samplingOptions(s: Sampling | undefined): Pick<CompleteOptions, "temperature" | "extra"> {
-  if (s === undefined) return {};
-  const extra: Record<string, unknown> = {};
-  for (const k of ["top_p", "top_k", "min_p", "repeat_penalty", "presence_penalty", "frequency_penalty"] as const)
-    if (s[k] !== undefined) extra[k] = s[k];
-  return { temperature: s.temperature, extra };
-}
+export { samplingOptions };
 
 export interface ExecSample {
   target: string;
@@ -340,31 +332,13 @@ export interface ExecPlan {
   adapter?: ProviderAdapter | undefined;
 }
 
-/**
- * The settings of a request that asks for tool calls, for the local-models provider: the model's dialect with thinking switched as the arm says,
- * or for a model with none the server's template, asked as the chat arms ask; the thinking is bounded by the provider in both.
- */
-export function callSettings(
+/** The settings of a request to the provider for a format that asks for tool calls (`app/completions.ts`). */
+export const callSettings = (
   target: ExecTarget,
   thinking: boolean,
   plan: Pick<ExecPlan, "editTokens" | "thinkBudget">,
   seed?: number,
-): Record<string, unknown> {
-  const sampling = samplingOptions(thinking ? target.sampling?.thinking : target.sampling?.nonThinking);
-  const budget = thinking ? Math.max(0, Math.floor(plan.thinkBudget)) : 0;
-  const extra: Record<string, unknown> = { ...sampling.extra, ...(seed === undefined ? {} : { seed }) };
-  const settings: Record<string, unknown> = { max_output_tokens: plan.editTokens + budget };
-  if (sampling.temperature !== undefined) settings["temperature"] = sampling.temperature;
-  else settings["temperature"] = 0;
-  const d = target.dialect;
-  if (d !== undefined) {
-    settings["dialect"] = d.dialect;
-    settings["dialect_options"] = { ...d.options, thinking };
-  } else extra["chat_template_kwargs"] = { enable_thinking: thinking };
-  if (budget > 0) settings["reasoning_budget"] = budget;
-  if (Object.keys(extra).length > 0) settings["extra"] = extra;
-  return settings;
-}
+): Record<string, unknown> => appCallSettings(target, thinking, plan, seed);
 
 const key = (s: { target: string; arm: string; task: string; seed?: number | undefined }): string =>
   `${s.target}|${s.arm}|${s.task}${s.seed === undefined ? "" : `|${s.seed}`}`;
@@ -895,16 +869,7 @@ async function main(): Promise<void> {
       dialect: entryDialect(settings?.local_models, m.name),
     })),
     // The formats that ask for tool calls go through the local-models provider, at the same server.
-    adapter: new AdapterRegistry()
-      .register(
-        localModelsDefinition({
-          connect: async () => ({ baseUrl, ids: {} }),
-          catalog: () => ({}),
-          resolve: (id) => id,
-        }),
-      )
-      .get("local-models")
-      ?.create({ $tag: "local-models" }, { get: () => undefined }),
+    adapter: adapterAt(baseUrl),
     arms: o.arms,
     specs,
     ...plan0,

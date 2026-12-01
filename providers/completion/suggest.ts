@@ -191,3 +191,26 @@ async function suggestInstruct(f: InstructFormat, input: SuggestInput, target: S
   const edits = instructEdits(input.text, input.cursor, answer);
   return done(f.id, edits, answer.problems, r);
 }
+
+/**
+ * A shown insertion after the person has typed on: what is left of it if what they typed is its start, so the ghost text stays and shrinks; undefined
+ * when they typed something else, moved away, or the suggestion is not one insertion at the cursor.
+ */
+export function advanceSuggestion(
+  s: Suggestion,
+  was: { text: string; cursor: number },
+  now: { text: string; cursor: number },
+): Suggestion | undefined {
+  const [only] = s.edits;
+  if (s.edits.length !== 1 || only === undefined || only.start !== was.cursor || only.end !== was.cursor) return undefined;
+  const typed = now.text.slice(was.cursor, now.cursor);
+  // The text round the typing is as it was: nothing else changed.
+  if (
+    now.cursor < was.cursor ||
+    now.text.slice(0, was.cursor) !== was.text.slice(0, was.cursor) ||
+    now.text.slice(now.cursor) !== was.text.slice(was.cursor)
+  )
+    return undefined;
+  if (!only.text.startsWith(typed) || typed.length >= only.text.length) return undefined;
+  return { ...s, edits: [{ start: now.cursor, end: now.cursor, text: only.text.slice(typed.length) }] };
+}

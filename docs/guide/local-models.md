@@ -61,7 +61,7 @@ qwen3-coder-30b:
   completion: { format: { auto: instruct, explicit: instruct-tools } }
 ```
 
-`chattree` itself does not read it yet; the completion bench does (`--model NAME` with no format uses it, and the thinking arms of a model with `completion.thinking` off are not run).
+The completion service and the bench read it (`--model NAME` with no format uses it, and the thinking arms of a model with `completion.thinking` off are not run); a completion that thinks is not supported by the service yet.
 
 **Bounding the thinking.** A request can carry the model setting `reasoning_budget` (tokens). On the server's chat template the server keeps it. With a `dialect`, chattree keeps it, because the server cannot count thinking that the prompt itself opened (the prompt ends in `<think>`): the first request is cut at the budget, and if the model is still thinking then, a second request writes the end of the thinking and goes on from there, as one answer (the server's prompt cache makes the second cheap). `max_output_tokens` stays the whole limit, thinking included, so set it to the budget plus the reply you want. It does nothing for a dialect whose model does not think.
 
@@ -88,6 +88,7 @@ local_models:
     sweep:
       hf: "<Sweep next-edit 1.5B GGUF repository>:Q8_0"
       completion: { format: sweep-next-edit-1.5b }
+completions: { auto: sweep }
 ```
 
 **Sweep 7B alone**
@@ -98,6 +99,7 @@ local_models:
     sweep:
       hf: "<Sweep next-edit 7B GGUF repository>:Q8_0"
       completion: { format: sweep-next-edit }
+completions: { auto: sweep }
 ```
 
 **Qwen2.5-Coder 1.5B for typing, Sweep 7B for next edit**
@@ -112,6 +114,7 @@ local_models:
     sweep:
       hf: "<Sweep next-edit 7B GGUF repository>:Q8_0"
       completion: { format: sweep-next-edit }
+completions: { auto: qwen-coder-1.5b, explicit: sweep }
 ```
 
 **Gemma 4 26B-A4B for everything**
@@ -124,6 +127,7 @@ local_models:
       thinking: optional                     # a chat or agent thread may think; a completion does not (below)
       sampling: { temperature: 1.0, top_p: 0.95, top_k: 64 }    # the model card's; the bench ran its completions with these
       completion: { format: instruct }       # blocks, for the pause and for what the person asked for; thinking off (the default)
+completions: { auto: gemma4-26b }
 ```
 
-Add the Qwen entry from the third setup and `server: { models_max: 2 }` for the Gemma and Qwen pair; Qwen then answers the pause, and Gemma the next edit and the rest. For chat and agent threads Gemma is an ordinary `local-models` provider model (see "Using a model"). The editor does not read these `completion` blocks yet, so today they take effect only in the bench.
+Add the Qwen entry from the third setup, `server: { models_max: 2 }` and `completions: { auto: qwen-coder-1.5b, explicit: gemma4-26b }` for the Gemma and Qwen pair; Qwen then answers the pause, and Gemma the next edit and the rest. For chat and agent threads Gemma is an ordinary `local-models` provider model (see "Using a model"). `completions` names the model for a pause in typing (`auto`) and the one for what the person asks for (`explicit`, which is `auto` when not said); each model's `completion.format` says how it is asked. `chattree`'s completion service reads them (`app/completions.ts`: it finds the host, waits out the pause, drops a request a newer one replaces, and never lets a completion think), and the bench does; no editor uses the service yet. `max_tokens`, `edit_tokens`, `debounce_ms` (default 150) and `timeout_ms` are the service's other settings.

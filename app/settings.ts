@@ -27,6 +27,23 @@ export const settingsSchema = strictObject({
   data_dir: opt(nonEmpty),
   /** The models chattree downloads and runs itself, through its local model host. */
   local_models: opt(localModelsSchema),
+  /**
+   * Code completion in the editor (autocomplete and next edit): which of the `local_models` answers. `auto` is for the pause in typing and
+   * `explicit` for what the person asked for (a completion, a next edit, a rewrite; not said: the same as `auto`). How each model is talked to
+   * is its `completion` block (a format for each of the two, and whether it may think). Not said: no completions.
+   */
+  completions: opt(
+    strictObject({
+      auto: nonEmpty,
+      explicit: opt(nonEmpty),
+      /** Tokens a fill-in answer may be (default 128) and the other kinds' (default 512). */
+      max_tokens: opt(Type.Integer({ minimum: 1 })),
+      edit_tokens: opt(Type.Integer({ minimum: 1 })),
+      /** How long typing must stop before a pause is asked about, in ms (default 150), and how long a request may take (default 30,000). */
+      debounce_ms: opt(Type.Integer({ minimum: 0 })),
+      timeout_ms: opt(Type.Integer({ minimum: 1 })),
+    }),
+  ),
   /** What new sessions show; `/display` changes it for one session. */
   display: opt(
     strictObject({
@@ -80,6 +97,9 @@ ffmpeg: auto           # auto | false | path to ffmpeg: converts pictures and so
 #   llama_cpp: { tag: b12110, backend: auto }
 #   models:
 #     qwen: { hf: "Qwen/Qwen3-8B-GGUF:Q4_K_M", ctx_size: 16384 }
+# completions:              # code completion in the editor; see "Code completion setups" in docs/guide/local-models.md
+#   auto: qwen              # the model for a pause in typing (the model's completion.format says how it is asked)
+#   explicit: qwen          # for a completion, next edit or rewrite the person asked for; not said: the same
 # display:
 #   thinking: brief    # on | brief | off
 #   tools: brief       # full | brief | off
