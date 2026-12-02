@@ -36,14 +36,14 @@
     "format:check": "oxfmt --check"
   },
   "devDependencies": {
-    "@types/node": "^22.20.5",
+    "@types/node": "^22.20.7",
     "@types/ws": "8.18.2",
-    "oxfmt": "^0.78.0",
-    "oxlint": "^1.93.0",
-    "oxlint-tsgolint": "^7.0.2007",
-    "playwright": "1.63.0",
+    "oxfmt": "^0.80.0",
+    "oxlint": "^1.95.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "playwright": "1.65.1",
     "typescript": "^7.0.2",
-    "ws": "8.23.0"
+    "ws": "8.23.1"
   },
   "dependencies": {
     "@preact/signals-core": "1.14.5",
