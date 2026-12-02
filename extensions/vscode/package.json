@@ -13,7 +13,7 @@
   "dependencies": {
     "@preact/signals": "2.11.4",
     "chattree": "workspace:*",
-    "marked": "18.2.1",
+    "marked": "18.3.0",
     "preact": "11.2.0"
   },
   "devDependencies": {
