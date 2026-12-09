@@ -208,7 +208,7 @@ importers:
     dependencies:
       '@preact/signals':
         specifier: 2.11.4
-        version: 2.11.4(preact@11.2.0)
+        version: 2.11.4(preact@11.3.0)
       chattree:
         specifier: workspace:*
         version: link:../..
@@ -216,8 +216,8 @@ importers:
         specifier: 18.2.1
         version: 18.2.1
       preact:
-        specifier: 11.2.0
-        version: 11.2.0
+        specifier: 11.3.0
+        version: 11.3.0
     devDependencies:
       '@types/mocha':
         specifier: 10.0.10
@@ -2483,8 +2483,8 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  preact@11.2.0:
-    resolution: {integrity: sha512-/HfHI/7N84e6GrWBJ3J280z3mLaRJiDcSvj/A+y/4AbLnND/1UlGHe1sR6oYuTGwId0nP7dqDU9OnLxMPZ7xBg==}
+  preact@11.3.0:
+    resolution: {integrity: sha512-wVrk8JgYg6prRFvdGssPI+ZDFNKc5sAlihtovQ/9ZiLYgqctQMGCzlXuPUeYuAO7WwjTPLhvsrD+xMrHZqdKfg==}
     peerDependencies:
       preact-render-to-string: '>=6.7.0'
     peerDependenciesMeta:
@@ -3509,10 +3509,10 @@ snapshots:
 
   '@preact/signals-core@1.14.5': {}
 
-  '@preact/signals@2.11.4(preact@11.2.0)':
+  '@preact/signals@2.11.4(preact@11.3.0)':
     dependencies:
       '@preact/signals-core': 1.14.5
-      preact: 11.2.0
+      preact: 11.3.0
 
   '@promptbook/utils@0.69.5':
     dependencies:
@@ -5300,7 +5300,7 @@ snapshots:
     dependencies:
       playwright-core: 1.63.0
 
-  preact@11.2.0: {}
+  preact@11.3.0: {}
 
   pretty-format@30.5.1:
     dependencies:
