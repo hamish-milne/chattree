@@ -8,6 +8,8 @@ import {
   completeChat,
   completionFormat,
   instruct,
+  INSTRUCT_KEEP,
+  INSTRUCT_SYSTEM,
   instructTools,
   parseInstruct,
   renderInstruct,
@@ -441,5 +443,21 @@ describe("choosing the format from a model's settings", () => {
     for (const k of ["complete", "next_edit", "rewrite"] as const) assert.equal(chooseFormat(both, k), "instruct-tools");
     assert.equal(chooseFormat({ explicit: "instruct-tools" }, "auto"), "instruct-tools");
     assert.equal(chooseFormat({ auto: "instruct" }, "complete"), "instruct");
+  });
+});
+
+describe("keeping the person's changes", () => {
+  const change = {
+    path: "a.ts",
+    start: 1,
+    end: 1,
+    original: "a",
+    updated: "b",
+  };
+  const base = { path: "a.ts", text: "b\n", cursor: 0, kind: "auto" as const };
+  test("adds a line to the system prompt only when asked, and only when there are changes", () => {
+    assert.equal(renderInstruct({ ...base, changes: [change] }).system, INSTRUCT_SYSTEM);
+    assert.equal(renderInstruct({ ...base, keepChanges: true }).system, INSTRUCT_SYSTEM);
+    assert.equal(renderInstruct({ ...base, changes: [change], keepChanges: true }).system, INSTRUCT_SYSTEM + INSTRUCT_KEEP);
   });
 });

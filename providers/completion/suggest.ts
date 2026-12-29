@@ -11,6 +11,7 @@ import { completeChat, completeInfill, completeRaw, type ChatOptions, type Compl
 import { shown } from "./filters.ts";
 import { applyEdits, type CompletionFormat, type ContextFile, type InstructFormat, type RecentChange, type TextEdit } from "./format.ts";
 import { instructEdits, type InstructChange, type InstructKind } from "./instruct.ts";
+import { withoutReverts } from "./history.ts";
 import { noteNear } from "./notes.ts";
 
 /** What the person is doing: `auto` is a pause in typing; the others are something they asked for. */
@@ -38,6 +39,8 @@ export interface SuggestInput {
   notes?: string | undefined;
   /** For the instruct format: the notes are said again just above the task. */
   remindNotes?: boolean | undefined;
+  /** For the instruct format: the prompt says the changes are meant, and are to be carried through the file, not undone. */
+  keepChanges?: boolean | undefined;
   signal?: AbortSignal | undefined;
 }
 
@@ -68,6 +71,8 @@ export interface Suggestion {
   raw?: string | undefined;
   /** For the instruct format: whether the answer had an insertion at the cursor. */
   inserted?: boolean | undefined;
+  /** Edits the model proposed that undid a change the person had just made, and that are not in `edits`; for logs and the bench. */
+  reverted?: TextEdit[] | undefined;
 }
 
 /** The text at the start of `text` that `edit` would leave as it is, and the same at the end: the change as small as it can be made. */
@@ -184,8 +189,26 @@ const done = (format: string, edits: TextEdit[], problems: string[], r?: Complet
   ...more,
 });
 
-/** The suggestion for a request: one request to the model, its answer read and checked, and the result as edits of the text. */
+/**
+ * The suggestion for a request: one request to the model, its answer read and checked, and the result as edits of the text, without any that
+ * turn back a change the person just made (`withoutReverts`): those are in `reverted`.
+ */
 export async function suggest(input: SuggestInput, target: SuggestTarget): Promise<Suggestion> {
+  const s = await ask(input, target);
+  const mine = (input.changes ?? []).filter((c) => c.path === input.path && c.source !== "rejected");
+  if (s.edits.length === 0 || mine.length === 0) return s;
+  const { edits, reverted } = withoutReverts(input.text, s.edits, mine);
+  if (reverted.length === 0) return s;
+  const n = reverted.length;
+  return {
+    ...s,
+    edits,
+    reverted,
+    problems: [...s.problems, `left out ${n} edit${n === 1 ? "" : "s"} that undo${n === 1 ? "es" : ""} the person's own recent change`],
+  };
+}
+
+async function ask(input: SuggestInput, target: SuggestTarget): Promise<Suggestion> {
   const call: ChatOptions = { ...target.call, ...(input.signal === undefined ? {} : { signal: input.signal }) };
   const f = target.format;
   switch (f.kind) {
@@ -242,6 +265,7 @@ async function suggestInstruct(f: InstructFormat, input: SuggestInput, target: S
     selection: input.selection,
     notes: input.notes,
     remindNotes: input.remindNotes,
+    keepChanges: input.keepChanges,
     files: input.files,
     changes: input.changes,
   });

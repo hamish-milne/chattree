@@ -48,6 +48,7 @@ import {
   completionFormat,
   suggest,
   applyEdits,
+  type Suggestion,
   type SuggestInput,
   type SuggestTarget,
   noteNear,
@@ -93,6 +94,8 @@ export type ExecArm =
   | "instruct-complete-think"
   | "instruct-edit"
   | "instruct-next-edit"
+  | "instruct-edit+keep"
+  | "instruct-next-edit+keep"
   | "instruct-edit-think"
   | "instruct-next-edit-think";
 export type ExecTaskKind = ExecKind | "rename" | "call-site";
@@ -124,7 +127,9 @@ export const EDIT_ARMS: readonly ExecArm[] = [
  * the arms differ in how the task is framed, and `-think` gives the model a small thinking budget first (a model whose template cannot think
  * ignores it). The fill-in tasks: `instruct` (task `auto`: the person has paused), `instruct-complete` (a command for the text at the cursor),
  * `+files`, `+notes` (in the notes block) and `+notes-near` (also said again above the task) as for the other formats, with `auto`. The edit tasks,
- * each with the recent change in the log of changes: `instruct-edit` (`auto`) and `instruct-next-edit` (a command for what else must change).
+ * each with the recent change in the log of changes: `instruct-edit` (`auto`) and `instruct-next-edit` (a command for what else must change);
+ * `+keep` adds a line to the system prompt that the changes are meant and must not be undone, to see whether it lowers how often an answer
+ * undoes the change (the "undoes edit" column; `suggest()` leaves such edits out of what is shown either way).
  * Whether the answer used an insertion is recorded: an edit task should get none.
  */
 export const INSTRUCT_ARMS: readonly ExecArm[] = [
@@ -137,6 +142,8 @@ export const INSTRUCT_ARMS: readonly ExecArm[] = [
   "instruct+notes-near",
   "instruct-edit",
   "instruct-next-edit",
+  "instruct-edit+keep",
+  "instruct-next-edit+keep",
   "instruct-edit-think",
   "instruct-next-edit-think",
 ];
@@ -174,6 +181,7 @@ export function instructEditRequestFor(task: ExecEditTask, arm: ExecArm): Instru
     cursor: task.cursor,
     kind: arm.startsWith("instruct-next-edit") ? "next_edit" : "auto",
     changes: [{ ...task.recent, source: "user" as const }],
+    ...(arm.endsWith("+keep") ? { keepChanges: true } : {}),
   };
 }
 const isEditArm = (arm: ExecArm): boolean => EDIT_ARMS.includes(arm);
@@ -242,6 +250,8 @@ export function requestFor(task: ExecFimTask, arm: ExecArm): FimRequest | undefi
     case "instruct-think":
     case "instruct-complete-think":
     case "instruct-next-edit":
+    case "instruct-edit+keep":
+    case "instruct-next-edit+keep":
     case "instruct-edit-think":
     case "instruct-next-edit-think":
       break;
@@ -306,6 +316,8 @@ export interface ExecSample {
   shownVerdict?: Verdict | "suppressed" | undefined;
   /** For the instruct format: whether the answer had an insertion at the cursor (an edit task should not). */
   inserted?: boolean | undefined;
+  /** For a next-edit or instruct format: whether the answer had an edit that undid the change the task is about (`suggest()` leaves it out of what is shown). */
+  reverted?: boolean | undefined;
   /** Whether the text is the same as the original's (blank space at the ends aside): it need not be to pass. */
   exact?: boolean | undefined;
   unsupported?: boolean | undefined;
@@ -370,6 +382,25 @@ export async function runExecSamples(
   });
   const fail = (s: ExecSample, e: unknown): void => {
     s.error = { message: e instanceof Error ? e.message : String(e), status: e instanceof CompletionError ? e.status : undefined };
+  };
+
+  /**
+   * What the model's answer scores as it was written (the answer with the edits left out for undoing the person's change put back), and as `suggest()`
+   * shows it; the two are the same unless an edit was left out.
+   */
+  const score = async (sample: ExecSample, sp: Spec, text: string, r: Suggestion, wanted: string): Promise<void> => {
+    const shown = applyEdits(text, r.edits);
+    const asked =
+      r.reverted === undefined
+        ? shown
+        : applyEdits(
+            text,
+            [...r.edits, ...r.reverted].sort((a, b) => a.start - b.start),
+          );
+    sample.reverted = r.reverted !== undefined;
+    Object.assign(sample, { text: r.raw, stopType: r.stopType, timings: r.timings, exact: same(asked, wanted) });
+    sample.verdict = await grade(sp, asked);
+    sample.shownVerdict = r.reverted === undefined ? sample.verdict : await grade(sp, shown);
   };
 
   /** The target of a request, as the service makes it: the format, the server, the sampling and, for a format that asks for tool calls, the provider. */
@@ -485,10 +516,7 @@ export async function runExecSamples(
           try {
             const r = await suggest(input, targetOf(target, target.format, arm, plan.editTokens));
             const s = spec(task.spec);
-            const result = applyEdits(input.text, r.edits);
-            const wanted = "recent" in task ? task.after : withFill(s, task, task.expected);
-            Object.assign(sample, { text: r.raw, stopType: r.stopType, timings: r.timings, exact: same(result, wanted) });
-            sample.verdict = await grade(s, result);
+            await score(sample, s, input.text, r, "recent" in task ? task.after : withFill(s, task, task.expected));
           } catch (e) {
             fail(sample, e);
           }
@@ -524,15 +552,13 @@ export async function runExecSamples(
               files: request.files,
               notes: request.notes,
               remindNotes: request.remindNotes,
+              keepChanges: request.keepChanges,
               changes: request.changes,
             };
             const r = await suggest(input, targetOf(target, formatId, arm, plan.editTokens));
             sample.inserted = r.inserted;
             const s = spec(task.spec);
-            const result = applyEdits(input.text, r.edits);
-            const wanted = "recent" in task ? task.after : withFill(s, task, task.expected);
-            Object.assign(sample, { text: r.raw, stopType: r.stopType, timings: r.timings, exact: same(result, wanted) });
-            sample.verdict = await grade(s, result);
+            await score(sample, s, input.text, r, "recent" in task ? task.after : withFill(s, task, task.expected));
           } catch (e) {
             fail(sample, e);
           }
@@ -572,6 +598,10 @@ export interface ExecRow {
   crash: number;
   /** For the instruct format: how many answers had an insertion. */
   inserted: string;
+  /** For an edit or instruct format with changes in the request: how many answers had an edit that undid the change. */
+  reverted: string;
+  /** Whether the samples have a score as shown. */
+  hasShown: boolean;
   ms: string;
 }
 
@@ -598,6 +628,8 @@ export function execRowFor(target: string, arm: ExecArm, kind: ExecRowKind, all:
     timeout: count("timeout"),
     crash: count("crash"),
     inserted: ok.some((s) => s.inserted !== undefined) ? pct(ok.filter((s) => s.inserted === true).length, ok.length) : "-",
+    reverted: ok.some((s) => s.reverted !== undefined) ? pct(ok.filter((s) => s.reverted === true).length, ok.length) : "-",
+    hasShown: ok.some((s) => s.shownVerdict !== undefined),
     ms: median(ok.flatMap((s) => (s.timings === undefined ? [] : [s.timings.totalMs]))),
   };
 }
@@ -615,13 +647,13 @@ export function summarizeExec(samples: readonly ExecSample[]): { rows: ExecRow[]
     }
   }
   const head =
-    "| model | arm | kind | n | err | no-infill | **works** | works, as shown | exact text | works but not exact | wrong output | syntax error | timeout | crash | with insert | ms p50 |\n" +
-    "|---|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|\n";
+    "| model | arm | kind | n | err | no-infill | **works** | works, as shown | exact text | works but not exact | wrong output | syntax error | timeout | crash | with insert | undoes edit | ms p50 |\n" +
+    "|---|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|\n";
   const body = rows
     .filter((r) => r.n + r.errors + r.unsupported > 0)
     .map(
       (r) =>
-        `| ${r.target} | ${r.arm} | ${r.kind} | ${r.n} | ${r.errors} | ${r.unsupported} | **${pct(r.pass, r.n)}** | ${r.arm === "edit" ? "-" : pct(r.shownPass, r.n)} | ${pct(r.exact, r.n)} | ${r.passNotExact} | ${r.wrong} | ${r.syntax} | ${r.timeout} | ${r.crash} | ${r.inserted} | ${r.ms} |`,
+        `| ${r.target} | ${r.arm} | ${r.kind} | ${r.n} | ${r.errors} | ${r.unsupported} | **${pct(r.pass, r.n)}** | ${r.hasShown ? pct(r.shownPass, r.n) : "-"} | ${pct(r.exact, r.n)} | ${r.passNotExact} | ${r.wrong} | ${r.syntax} | ${r.timeout} | ${r.crash} | ${r.inserted} | ${r.reverted} | ${r.ms} |`,
     )
     .join("\n");
   const errors = [...new Set(samples.flatMap((s) => (s.error === undefined ? [] : [`${s.target} ${s.arm}: ${s.error.message}`])))].slice(

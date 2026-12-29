@@ -352,7 +352,13 @@ describe("the run", () => {
           const edit = edits.find((t) =>
             ["instruct-edit", "instruct-next-edit"].some((a) => renderInstruct(instructEditRequestFor(t, a as ExecArm)).user === user),
           );
+          const one = (t: string): boolean => t !== "" && !t.includes("\n");
           if (body["model"] === "chat-wrong") answer = "nonsense";
+          else if (body["model"] === "chat-undo")
+            answer =
+              edit !== undefined && one(edit.recent.original) && one(edit.recent.updated)
+                ? `<edit line="${edit.recent.start}">${edit.recent.original}</edit>`
+                : "";
           else if (fill !== undefined) answer = `<insert>${fill.expected}</insert>`;
           else if (edit !== undefined) answer = diffEdit(edit.stale, edit.after);
           res.end(
@@ -734,6 +740,27 @@ describe("the run", () => {
       callSettings({ label: "a", format: "instruct-tools", dialect: { dialect: "qwen-xml" } }, false, small)["extra"],
       undefined,
     );
+  });
+
+  test("an answer that undoes the change is left out of what is shown, and counted; the keep arms say not to", async () => {
+    const samples = await runExecSamples({
+      ...plan,
+      targets: [{ label: "undo", format: "instruct", model: "chat-undo" }],
+      arms: ["instruct-edit", "instruct-edit+keep", "instruct"],
+    });
+    const edit = samples.filter((x) => x.arm === "instruct-edit");
+    const undone = edit.filter((x) => x.reverted === true);
+    assert.ok(undone.length > 0, "the fake model undoes the change of every task whose change is one line");
+    // Undoing a rename can still run (the old name is as good as the new), which is why the count is its own column; nothing is left to show.
+    assert.ok(undone.every((x) => x.shownVerdict !== undefined && x.shownVerdict !== "pass"));
+    assert.ok(samples.filter((x) => x.arm === "instruct").every((x) => x.reverted === false));
+    const keeps = chatBodies.filter(
+      (b) => b["model"] === "chat-undo" && JSON.stringify(b["messages"]).includes("never write a line that undoes one"),
+    );
+    assert.equal(keeps.length, plan.edits.length, "only the +keep arm says it");
+    const row = execRowFor("undo", "instruct-edit", "all", samples);
+    assert.equal(row.reverted, `${Math.round((100 * undone.length) / row.n)}%`);
+    assert.match(summarizeExec(samples).markdown, /undoes edit/);
   });
 
   test("the summary counts how each failed, and how many worked that an exact match would have refused", async () => {

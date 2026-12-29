@@ -235,3 +235,43 @@ describe("an edit as hunks of lines", () => {
     check(whole({ start: 0, end: text.length, text: "x\ny" }), 1);
   });
 });
+
+describe("an edit that undoes the person's change", () => {
+  const text = "function bar(x) {\n  return x;\n}\nfoo(1);\n";
+  const renamed = {
+    path: "a.js",
+    start: 1,
+    end: 1,
+    original: "function foo(x) {",
+    updated: "function bar(x) {",
+  };
+  const reply = '<edit line="1">function foo(x) {</edit>\n<edit line="4">bar(1);</edit>';
+  const input = (changes: SuggestInput["changes"]): SuggestInput => ({
+    mode: "next_edit",
+    path: "a.js",
+    text,
+    cursor: 0,
+    changes,
+  });
+
+  test("is left out of the suggestion and counted, and the rest is kept", async () => {
+    const out = await suggest(input([{ ...renamed, source: "user" }]), target("instruct", server(reply)));
+    assert.equal(applyEdits(text, out.edits), "function bar(x) {\n  return x;\n}\nbar(1);\n");
+    assert.equal(out.reverted?.length, 1);
+    assert.match(out.problems.join(), /undoes the person's own recent change/);
+  });
+
+  test("is not looked for without changes, in another file's changes, or in a change they rejected", async () => {
+    for (const changes of [undefined, [{ ...renamed, path: "b.js" }], [{ ...renamed, source: "rejected" as const }]]) {
+      const out = await suggest(input(changes), target("instruct", server(reply)));
+      assert.equal(out.reverted, undefined);
+      assert.equal(out.edits.length, 2);
+    }
+  });
+
+  test("leaves nothing, and says why, when that was all the model had", async () => {
+    const out = await suggest(input([renamed]), target("instruct", server('<edit line="1">function foo(x) {</edit>')));
+    assert.deepEqual(out.edits, []);
+    assert.equal(out.reverted?.length, 1);
+  });
+});
