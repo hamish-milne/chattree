@@ -186,6 +186,14 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
     return items.length > 0 ? items : undefined;
   };
 
+  /**
+   * The editor shows an inline edit that came from a command (an explicit request) but, as the log of a real session showed, takes one that came from
+   * a pause in typing as ignored and never draws it. So the answer to a pause that is an inline edit is kept, and the same request is made again
+   * as an explicit one, which is answered from what was kept and not from the model.
+   */
+  let replay: { uri: string; version: number; offset: number; made: Suggestion; at: number } | undefined;
+  let replaying = false;
+
   const ask = async (
     doc: vscode.TextDocument,
     at: vscode.Position,
@@ -235,7 +243,28 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
           log.debug(
             `provider called: ${mode}, trigger ${ctx.triggerKind === vscode.InlineCompletionTriggerKind.Invoke ? "invoke" : "automatic"}, line ${position.line}`,
           );
-          const made = await ask(doc, position, mode, token, wanted?.more);
+          const invoked = ctx.triggerKind === vscode.InlineCompletionTriggerKind.Invoke;
+          const kept =
+            replaying &&
+            invoked &&
+            wanted === undefined &&
+            replay !== undefined &&
+            Date.now() - replay.at < 5000 &&
+            replay.uri === doc.uri.toString() &&
+            replay.version === doc.version &&
+            replay.offset === doc.offsetAt(position)
+              ? replay
+              : undefined;
+          if (replaying && invoked && wanted === undefined) {
+            replaying = false;
+            replay = undefined;
+            if (kept === undefined) {
+              log.debug("provider: the kept suggestion no longer fits the file, dropped");
+              return undefined;
+            }
+          }
+          const made = kept !== undefined ? kept.made : await ask(doc, position, mode, token, wanted?.more);
+          if (kept !== undefined) log.debug("provider: answering from the kept suggestion");
           if (made === undefined || token.isCancellationRequested) {
             log.debug(`provider: ${made === undefined ? "no suggestion" : "cancelled"}`);
             return undefined;
@@ -254,6 +283,13 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
               `chattree: ${mode === "rewrite" ? "nothing to rewrite" : "no next edit"} (${why})`,
               6000,
             );
+          }
+          if (inlineEdits && mode === "auto" && !invoked && items?.some((i) => i.isInlineEdit === true) === true) {
+            replay = { uri: doc.uri.toString(), version: doc.version, offset: doc.offsetAt(position), made, at: Date.now() };
+            replaying = true;
+            // If the editor never asks, the next request of the person's own is not this one.
+            setTimeout(() => (replaying = false), 2000);
+            setTimeout(() => void vscode.commands.executeCommand("editor.action.inlineSuggest.trigger"), 0);
           }
           return items === undefined ? undefined : new vscode.InlineCompletionList(items);
         },
