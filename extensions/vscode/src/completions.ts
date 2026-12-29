@@ -187,9 +187,10 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
   };
 
   /**
-   * The editor shows an inline edit that came from a command (an explicit request) but, as the log of a real session showed, takes one that came from
-   * a pause in typing as ignored and never draws it. So the answer to a pause that is an inline edit is kept, and the same request is made again
-   * as an explicit one, which is answered from what was kept and not from the model.
+   * An inline edit is dropped, unseen, when the suggestion widget (IntelliSense) has an item selected as the request is made: the editor then
+   * files the answer under the widget's completions, which can only extend the selected item (vscode 1.147, inlineCompletionsSource.ts and
+   * inlineCompletionsModel.ts; found with a reproduction on that release). So an answer that is an inline edit, for a request made with the widget
+   * open, is kept; the widget is closed, and the request is made again, answered from what was kept and not from the model.
    */
   let replay: { uri: string; version: number; offset: number; made: Suggestion; at: number } | undefined;
   let replaying = false;
@@ -241,7 +242,7 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
           const wanted = asking !== undefined && Date.now() - asking.at < 5000 ? asking : undefined;
           const mode: SuggestMode = wanted?.mode ?? (ctx.triggerKind === vscode.InlineCompletionTriggerKind.Invoke ? "complete" : "auto");
           log.debug(
-            `provider called: ${mode}, trigger ${ctx.triggerKind === vscode.InlineCompletionTriggerKind.Invoke ? "invoke" : "automatic"}, line ${position.line}`,
+            `provider called: ${mode}, trigger ${ctx.triggerKind === vscode.InlineCompletionTriggerKind.Invoke ? "invoke" : "automatic"}, line ${position.line}, suggest widget ${ctx.selectedCompletionInfo === undefined ? "closed" : "open"}`,
           );
           const invoked = ctx.triggerKind === vscode.InlineCompletionTriggerKind.Invoke;
           const kept =
@@ -284,12 +285,21 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
               6000,
             );
           }
-          if (inlineEdits && mode === "auto" && !invoked && items?.some((i) => i.isInlineEdit === true) === true) {
+          if (inlineEdits && ctx.selectedCompletionInfo !== undefined && items?.some((i) => i.isInlineEdit === true) === true) {
             replay = { uri: doc.uri.toString(), version: doc.version, offset: doc.offsetAt(position), made, at: Date.now() };
             replaying = true;
             // If the editor never asks, the next request of the person's own is not this one.
             setTimeout(() => (replaying = false), 2000);
-            setTimeout(() => void vscode.commands.executeCommand("editor.action.inlineSuggest.trigger"), 0);
+            log.debug("provider: the suggest widget is open, so the editor would drop the inline edit: closing it and asking again");
+            setTimeout(
+              () =>
+                void (async () => {
+                  await vscode.commands.executeCommand("hideSuggestWidget");
+                  await vscode.commands.executeCommand("editor.action.inlineSuggest.trigger");
+                })(),
+              0,
+            );
+            return undefined;
           }
           return items === undefined ? undefined : new vscode.InlineCompletionList(items);
         },
