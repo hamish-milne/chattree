@@ -9,7 +9,7 @@ import { nodeHost } from "chattree/hosts/node";
 import { createCompletionService, type CompletionService } from "chattree/app/completions";
 import { InlineSession, type DocState } from "chattree/app/inline-session";
 import { loadSettings } from "chattree/app/settings";
-import { type SuggestMode, type Suggestion, type TextEdit } from "chattree/providers/completion";
+import { joinEdits, type SuggestMode, type Suggestion, type TextEdit } from "chattree/providers/completion";
 
 const PENDING = "chattree.pendingEdit";
 
@@ -34,6 +34,10 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
   let session: InlineSession | undefined;
   let told = false;
 
+  /** The proposed inline-edit API: built in, and asked for by the manifest (an extension that touches it without asking is refused whole). */
+  const asked: unknown = Reflect.get(Object(context.extension.packageJSON), "enabledApiProposals");
+  const inlineEdits = __PROPOSED__ && Array.isArray(asked) && asked.includes("inlineCompletionsAdditions");
+
   const enabled = (): boolean => vscode.workspace.getConfiguration("chattree").get<boolean>("completions.enabled", true);
 
   /** Fails once, in words, and then quietly: a request to a model that is not running is made at every pause. */
@@ -56,7 +60,7 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
         repo: vscode.workspace.workspaceFolders?.[0]?.name,
         notes: undefined,
       });
-      log.info("completions: ready");
+      log.info(`completions: ready (inline edits ${inlineEdits ? "on" : "off"}; set the log level to Debug for every request)`);
     },
     (e: unknown) => failed(e),
   );
@@ -145,11 +149,19 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
     const cursor = doc.offsetAt(position);
     const items: vscode.InlineCompletionItem[] = [];
     const elsewhere: TextEdit[] = [];
+    // An insertion at the cursor is ghost text; the rest is one change, shown as one (the editor pages through items, as if they were alternatives).
+    const rest: TextEdit[] = [];
     for (const e of made.edits) {
+      if (e.start === cursor && e.end === cursor) items.push(new vscode.InlineCompletionItem(e.text, new vscode.Range(position, position)));
+      else rest.push(e);
+    }
+    const joined = joinEdits(doc.getText(), rest);
+    for (const e of joined === undefined ? [] : [joined]) {
       const item = new vscode.InlineCompletionItem(e.text, new vscode.Range(doc.positionAt(e.start), doc.positionAt(e.end)));
-      if (e.start === cursor && e.end === cursor) items.push(item);
-      else if (__PROPOSED__) {
+      if (inlineEdits) {
         item.isInlineEdit = true;
+        // The editor shows an inline edit only while the cursor is in this range: the line it is on, as the probe found.
+        item.showRange = doc.lineAt(position.line).range;
         items.push(item);
       } else elsewhere.push(e);
     }
@@ -169,10 +181,22 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
     if (session === undefined || !enabled()) return undefined;
     const stop = new AbortController();
     token.onCancellationRequested(() => stop.abort());
+    const say = (line: string): void => log.debug(line);
+    const began = Date.now();
+    say(`completion ${mode} requested: ${stateOf(doc, at).path} at ${doc.offsetAt(at)}`);
     try {
       const made = await session.suggest(stateOf(doc, at), mode, { signal: stop.signal, ...more });
-      if (made !== undefined && made.problems.length > 0) log.debug(`completion (${made.format}): ${made.problems.join("; ")}`);
-      if (made?.timings !== undefined) log.debug(`completion ${mode} ${made.format}: ${JSON.stringify(made.timings)}`);
+      if (made === undefined) say(`completion ${mode}: replaced by a newer request or stopped`);
+      else {
+        say(
+          `completion ${mode} (${made.format}, ${Date.now() - began} ms): ${made.edits.length} edit${made.edits.length === 1 ? "" : "s"}${
+            made.problems.length > 0 ? `; ${made.problems.join("; ")}` : ""
+          }`,
+        );
+        if (made.timings !== undefined) log.debug(`  timings ${JSON.stringify(made.timings)}`);
+        if (made.raw !== undefined) log.debug(`  model wrote ${JSON.stringify(made.raw)}`);
+        log.debug(`  edits ${JSON.stringify(made.edits)}`);
+      }
       return made;
     } catch (e) {
       failed(e);
@@ -189,21 +213,34 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
         async provideInlineCompletionItems(doc, position, ctx, token) {
           if (!watched(doc)) return undefined;
           // A command (next edit, rewrite) asks for its own kind of suggestion through the same trigger, for the editor to show.
-          const asked = asking !== undefined && Date.now() - asking.at < 3000 ? asking : undefined;
-          asking = undefined;
-          const mode: SuggestMode = asked?.mode ?? (ctx.triggerKind === vscode.InlineCompletionTriggerKind.Invoke ? "complete" : "auto");
-          const made = await ask(doc, position, mode, token, asked?.more);
+          // It stays until it has been answered: the editor may call the provider again before it has.
+          const wanted = asking !== undefined && Date.now() - asking.at < 5000 ? asking : undefined;
+          const mode: SuggestMode = wanted?.mode ?? (ctx.triggerKind === vscode.InlineCompletionTriggerKind.Invoke ? "complete" : "auto");
+          const made = await ask(doc, position, mode, token, wanted?.more);
           if (made === undefined || token.isCancellationRequested) return undefined;
-          log.debug(`completion ${mode}: ${JSON.stringify(made.edits)}`);
-          return present(doc, position, made);
+          if (wanted !== undefined && asking === wanted) asking = undefined;
+          const items = present(doc, position, made);
+          if (wanted !== undefined && items === undefined) {
+            // A command that gets nothing back says so: silence looks like a command that did nothing.
+            const why = made.problems[0] ?? "the model suggested no change";
+            void vscode.window.setStatusBarMessage(
+              `chattree: ${mode === "rewrite" ? "nothing to rewrite" : "no next edit"} (${why})`,
+              6000,
+            );
+          }
+          return items;
         },
       },
     ),
-    vscode.commands.registerCommand("chattree.complete", () => vscode.commands.executeCommand("editor.action.inlineSuggest.trigger")),
+    vscode.commands.registerCommand("chattree.complete", () => {
+      log.info("command complete");
+      return vscode.commands.executeCommand("editor.action.inlineSuggest.trigger");
+    }),
     vscode.commands.registerCommand("chattree.nextEdit", async () => {
       const editor = vscode.window.activeTextEditor;
+      log.info(`command next edit (${editor === undefined ? "no editor" : editor.document.uri.scheme})`);
       if (editor === undefined || !watched(editor.document)) return;
-      if (__PROPOSED__) {
+      if (inlineEdits) {
         await trigger("next_edit");
         return;
       }
@@ -224,12 +261,13 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
         prompt: "What should change here?",
         placeHolder: "e.g. return early when the list is empty",
       });
+      log.info(`command rewrite: ${instruction === undefined ? "cancelled" : JSON.stringify(instruction)}`);
       if (instruction === undefined || instruction.trim() === "") return;
       const d = editor.document;
       const sel = editor.selection;
       const selection = sel.isEmpty ? undefined : { start: d.offsetAt(sel.start), end: d.offsetAt(sel.end) };
       const more = { instruction, ...(selection === undefined ? {} : { selection }) };
-      if (__PROPOSED__) {
+      if (inlineEdits) {
         await trigger("rewrite", more);
         return;
       }

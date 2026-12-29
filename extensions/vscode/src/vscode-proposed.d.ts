@@ -9,6 +9,7 @@ export {};
 declare module "vscode" {
   interface InlineCompletionItem {
     isInlineEdit?: boolean;
+    showRange?: Range;
   }
 }
 

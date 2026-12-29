@@ -20,10 +20,23 @@ Never, for any reason:
 Commits you make still end with the attribution trailers the session's system reminder gives (`Co-Authored-By: ...`); that is separate
 from the author identity and stays.
 
-**If the identity changes from underneath you** (a commit you just made shows another author or committer in `git log -1
---format='%an <%ae> | %cn <%ce>'`, `git config user.email` reports something different from the author of the existing history, or a
-hook or tool edits the config), stop. Do not commit or push. Tell the developer what changed and ask what to do about it, and wait for
-their answer. Do not quietly fix it either way, and do not push a commit with the wrong identity: pushed history is hard to take back.
+**The standing fix: a repo-local identity, checked before every commit and push.** The environment's own git config can be replaced under you
+(a new container, a re-provision: it then says `noreply@anthropic.com`, often with an empty signing key and `commit.gpgsign=true`). Do not
+fight it at the global level and do not stop to ask. At the start of a session, and whenever `git config user.email` is not the author of
+the existing history, set the identity for **this repository only**, from the history and not from anything else:
 
-Before committing, it is cheap to check: `git config user.email` should match the author of the existing history (or print nothing, if
-the environment supplies the identity another way).
+```
+git config --local user.name  "$(git log -1 --format=%an)"
+git config --local user.email "$(git log -1 --format=%ae)"
+git config --local commit.gpgsign false   # only if the signing key is empty or signing fails
+```
+
+Never use `--global`, and never set the name or email to `Claude` or `noreply@anthropic.com`. Then verify before you push, and again after the
+commit: `git log -1 --format='%an <%ae> | %cn <%ce>'` must show the developer for both author and committer, and `git config user.email` must
+agree with the history. Commit trailers (`Co-Authored-By`, `Claude-Session`) stay as the session's reminder gives them.
+
+**Stop only if that did not work**: a commit you just made still shows another author or committer after the repo-local config is set, a hook
+or tool keeps editing the config back, or the history has no developer to copy. Then do not commit or push, tell the developer what you see,
+and wait for their answer: pushed history is hard to take back, and never rewrite it to change who it is by.
+
+Before committing, it is cheap to check: `git config user.email` should match the author of the existing history.

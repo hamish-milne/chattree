@@ -9,7 +9,7 @@ import type { ProviderAdapter } from "../types.ts";
 import { completeCalls } from "./calls.ts";
 import { completeChat, completeInfill, completeRaw, type ChatOptions, type CompletionResult, type Timings } from "./client.ts";
 import { shown } from "./filters.ts";
-import type { CompletionFormat, ContextFile, InstructFormat, RecentChange, TextEdit } from "./format.ts";
+import { applyEdits, type CompletionFormat, type ContextFile, type InstructFormat, type RecentChange, type TextEdit } from "./format.ts";
 import { instructEdits, type InstructChange, type InstructKind } from "./instruct.ts";
 import { noteNear } from "./notes.ts";
 
@@ -84,6 +84,27 @@ export function minimalEdit(text: string, start: number, end: number, replacemen
     tail++;
   if (head === old.length && head === replacement.length) return undefined;
   return { start: start + head, end: end - tail, text: replacement.slice(head, replacement.length - tail) };
+}
+
+/**
+ * Several edits as the one change they make together, for an editor that shows one edit at a time: from the first thing changed to the last, whole
+ * lines, with the lines either end that come out the same left out. Edits must not overlap. Undefined when they change nothing.
+ */
+export function joinEdits(text: string, edits: readonly TextEdit[]): TextEdit | undefined {
+  if (edits.length === 0) return undefined;
+  const sorted = [...edits].sort((a, b) => a.start - b.start);
+  const start = sorted[0]?.start ?? 0;
+  const end = Math.max(...sorted.map((e) => e.end));
+  const body = applyEdits(
+    text.slice(start, end),
+    sorted.map((e) => ({ ...e, start: e.start - start, end: e.end - start })),
+  );
+  const m = minimalEdit(text, start, end, body);
+  if (m === undefined) return undefined;
+  const from = m.start === 0 ? 0 : text.lastIndexOf("\n", m.start - 1) + 1;
+  const nl = text.indexOf("\n", m.end);
+  const to = nl < 0 ? text.length : nl;
+  return { start: from, end: to, text: text.slice(from, m.start) + m.text + text.slice(m.end, to) };
 }
 
 /** Whole lines before the cursor and after it, at most this many characters each (a line is not cut: the window starts and ends at line breaks). */

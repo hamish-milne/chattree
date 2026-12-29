@@ -4,6 +4,7 @@ import {
   applyEdits,
   completionFormat,
   fimWindow,
+  joinEdits,
   minimalEdit,
   suggest,
   type SuggestInput,
@@ -183,5 +184,25 @@ describe("a suggestion from an instruct model", () => {
     );
     stop.abort();
     await assert.rejects(pending);
+  });
+});
+
+describe("several edits as one", () => {
+  const text = "a\nb\nc\nd\ne\nf";
+  test("spans from the first change to the last, in whole lines, and leaves out what comes out the same", () => {
+    const j = joinEdits(text, [
+      { start: 2, end: 3, text: "B" },
+      { start: 8, end: 9, text: "D" },
+    ]);
+    assert.deepEqual(j, { start: 2, end: 9, text: "B\nc\nd\nD" });
+    assert.equal(applyEdits(text, j === undefined ? [] : [j]), "a\nB\nc\nd\nD\nf");
+  });
+  test("makes a rewrite of the whole file the lines that changed", () => {
+    const j = joinEdits(text, [{ start: 0, end: text.length, text: "a\nb\nX\nd\ne\nf" }]);
+    assert.deepEqual(j, { start: 4, end: 5, text: "X" });
+  });
+  test("is nothing when nothing changes", () => {
+    assert.equal(joinEdits(text, [{ start: 0, end: 1, text: "a" }]), undefined);
+    assert.equal(joinEdits(text, []), undefined);
   });
 });
