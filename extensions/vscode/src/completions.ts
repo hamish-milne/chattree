@@ -186,15 +186,6 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
     return items.length > 0 ? items : undefined;
   };
 
-  /**
-   * An inline edit is dropped, unseen, when the suggestion widget (IntelliSense) has an item selected as the request is made: the editor then
-   * files the answer under the widget's completions, which can only extend the selected item (vscode 1.147, inlineCompletionsSource.ts and
-   * inlineCompletionsModel.ts; found with a reproduction on that release). So an answer that is an inline edit, for a request made with the widget
-   * open, is kept; the widget is closed, and the request is made again, answered from what was kept and not from the model.
-   */
-  let replay: { uri: string; version: number; offset: number; made: Suggestion; at: number } | undefined;
-  let replaying = false;
-
   const ask = async (
     doc: vscode.TextDocument,
     at: vscode.Position,
@@ -244,28 +235,7 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
           log.debug(
             `provider called: ${mode}, trigger ${ctx.triggerKind === vscode.InlineCompletionTriggerKind.Invoke ? "invoke" : "automatic"}, line ${position.line}, suggest widget ${ctx.selectedCompletionInfo === undefined ? "closed" : "open"}`,
           );
-          const invoked = ctx.triggerKind === vscode.InlineCompletionTriggerKind.Invoke;
-          const kept =
-            replaying &&
-            invoked &&
-            wanted === undefined &&
-            replay !== undefined &&
-            Date.now() - replay.at < 5000 &&
-            replay.uri === doc.uri.toString() &&
-            replay.version === doc.version &&
-            replay.offset === doc.offsetAt(position)
-              ? replay
-              : undefined;
-          if (replaying && invoked && wanted === undefined) {
-            replaying = false;
-            replay = undefined;
-            if (kept === undefined) {
-              log.debug("provider: the kept suggestion no longer fits the file, dropped");
-              return undefined;
-            }
-          }
-          const made = kept !== undefined ? kept.made : await ask(doc, position, mode, token, wanted?.more);
-          if (kept !== undefined) log.debug("provider: answering from the kept suggestion");
+          const made = await ask(doc, position, mode, token, wanted?.more);
           if (made === undefined || token.isCancellationRequested) {
             log.debug(`provider: ${made === undefined ? "no suggestion" : "cancelled"}`);
             return undefined;
@@ -284,22 +254,6 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
               `chattree: ${mode === "rewrite" ? "nothing to rewrite" : "no next edit"} (${why})`,
               6000,
             );
-          }
-          if (inlineEdits && ctx.selectedCompletionInfo !== undefined && items?.some((i) => i.isInlineEdit === true) === true) {
-            replay = { uri: doc.uri.toString(), version: doc.version, offset: doc.offsetAt(position), made, at: Date.now() };
-            replaying = true;
-            // If the editor never asks, the next request of the person's own is not this one.
-            setTimeout(() => (replaying = false), 2000);
-            log.debug("provider: the suggest widget is open, so the editor would drop the inline edit: closing it and asking again");
-            setTimeout(
-              () =>
-                void (async () => {
-                  await vscode.commands.executeCommand("hideSuggestWidget");
-                  await vscode.commands.executeCommand("editor.action.inlineSuggest.trigger");
-                })(),
-              0,
-            );
-            return undefined;
           }
           return items === undefined ? undefined : new vscode.InlineCompletionList(items);
         },
