@@ -107,6 +107,54 @@ export function joinEdits(text: string, edits: readonly TextEdit[]): TextEdit | 
   return { start: from, end: to, text: text.slice(from, m.start) + m.text + text.slice(m.end, to) };
 }
 
+/**
+ * One edit of whole lines as the separate hunks of lines it changes, for a display that marks them one by one: the lines of the old text and
+ * the new are matched (the longest common run of lines), and each stretch between matches is a hunk. Applying all the hunks makes the same text.
+ */
+export function diffEdits(text: string, edit: TextEdit): TextEdit[] {
+  const old = text.slice(edit.start, edit.end).split("\n");
+  const now = edit.text.split("\n");
+  const starts = [edit.start];
+  for (const l of old) starts.push((starts.at(-1) ?? 0) + l.length + 1);
+  // starts[i] is where old line i begins; the last entry is one past the edit's end.
+  const lineStart = (i: number): number => starts[i] ?? edit.end + 1;
+  const lineEnd = (i: number): number => lineStart(i + 1) - 1;
+  // A very long rewrite is one hunk: the table below is the product of the two lengths.
+  if (old.length * now.length > 4_000_000) return [edit];
+  const table: number[][] = Array.from({ length: old.length + 1 }, () => new Array<number>(now.length + 1).fill(0));
+  const len = (i: number, j: number): number => table[i]?.[j] ?? 0;
+  for (let i = old.length - 1; i >= 0; i--) {
+    const row = table[i] ?? [];
+    for (let j = now.length - 1; j >= 0; j--) row[j] = old[i] === now[j] ? len(i + 1, j + 1) + 1 : Math.max(len(i + 1, j), len(i, j + 1));
+  }
+  const hunks: TextEdit[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < old.length || j < now.length) {
+    if (i < old.length && j < now.length && old[i] === now[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    const [i0, j0] = [i, j];
+    while ((i < old.length || j < now.length) && !(i < old.length && j < now.length && old[i] === now[j])) {
+      if (j >= now.length || (i < old.length && len(i + 1, j) >= len(i, j + 1))) i++;
+      else j++;
+    }
+    const added = now.slice(j0, j);
+    if (i === i0) {
+      // Lines added: at the start of the line they come before, or after the last line.
+      if (i0 < old.length) hunks.push({ start: lineStart(i0), end: lineStart(i0), text: `${added.join("\n")}\n` });
+      else hunks.push({ start: lineEnd(old.length - 1), end: lineEnd(old.length - 1), text: `\n${added.join("\n")}` });
+    } else if (j === j0) {
+      // Lines removed, with the line break that went with them.
+      if (i < old.length) hunks.push({ start: lineStart(i0), end: lineStart(i), text: "" });
+      else hunks.push({ start: Math.max(edit.start, lineStart(i0) - 1), end: lineEnd(i - 1), text: "" });
+    } else hunks.push({ start: lineStart(i0), end: lineEnd(i - 1), text: added.join("\n") });
+  }
+  return hunks;
+}
+
 /** Whole lines before the cursor and after it, at most this many characters each (a line is not cut: the window starts and ends at line breaks). */
 export function fimWindow(text: string, cursor: number, w: { before: number; after: number }): { prefix: string; suffix: string } {
   let from = Math.max(0, cursor - w.before);

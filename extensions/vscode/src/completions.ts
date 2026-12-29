@@ -9,7 +9,7 @@ import { nodeHost } from "chattree/hosts/node";
 import { createCompletionService, type CompletionService } from "chattree/app/completions";
 import { InlineSession, type DocState } from "chattree/app/inline-session";
 import { loadSettings } from "chattree/app/settings";
-import { joinEdits, type SuggestMode, type Suggestion, type TextEdit } from "chattree/providers/completion";
+import { diffEdits, joinEdits, type SuggestMode, type Suggestion, type TextEdit } from "chattree/providers/completion";
 
 const PENDING = "chattree.pendingEdit";
 
@@ -60,6 +60,18 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
         repo: vscode.workspace.workspaceFolders?.[0]?.name,
         notes: undefined,
       });
+      if (__PROPOSED__ && !inlineEdits) {
+        // VS Code takes `enabledApiProposals` out of an extension it has not been told to allow (the dev host of a stable release does not).
+        const how =
+          'start VS Code with --enable-proposed-api chattree.chattree-vscode, or add "enable-proposed-api": ["chattree.chattree-vscode"] to its runtime arguments (argv.json), and restart';
+        log.warn(`completions: inline edits are off, so a next edit or rewrite is shown with a simple preview: ${how}`);
+        void vscode.window
+          .showInformationMessage(
+            "chattree: next edits and rewrites need VS Code's proposed inline-edit API, which is not enabled for this extension.",
+            "Open runtime arguments",
+          )
+          .then((pick) => (pick === undefined ? undefined : vscode.commands.executeCommand("workbench.action.configureRuntimeArguments")));
+      }
       log.info(`completions: ready (inline edits ${inlineEdits ? "on" : "off"}; set the log level to Debug for every request)`);
     },
     (e: unknown) => failed(e),
@@ -163,7 +175,7 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
         // The editor shows an inline edit only while the cursor is in this range: the line it is on, as the probe found.
         item.showRange = doc.lineAt(position.line).range;
         items.push(item);
-      } else elsewhere.push(e);
+      } else elsewhere.push(...diffEdits(doc.getText(), e));
     }
     const editor = vscode.window.activeTextEditor;
     if (elsewhere.length > 0 && editor?.document === doc) showPending(editor, elsewhere);

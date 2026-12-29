@@ -4,6 +4,7 @@ import {
   applyEdits,
   completionFormat,
   fimWindow,
+  diffEdits,
   joinEdits,
   minimalEdit,
   suggest,
@@ -204,5 +205,33 @@ describe("several edits as one", () => {
   test("is nothing when nothing changes", () => {
     assert.equal(joinEdits(text, [{ start: 0, end: 1, text: "a" }]), undefined);
     assert.equal(joinEdits(text, []), undefined);
+  });
+});
+
+describe("an edit as hunks of lines", () => {
+  const text = "a\nb\nc\nd\ne\nf";
+  const whole = (edit: { start: number; end: number; text: string }) => ({ start: edit.start, end: edit.end, text: edit.text });
+  const check = (edit: { start: number; end: number; text: string }, hunks: number) => {
+    const h = diffEdits(text, edit);
+    assert.equal(h.length, hunks);
+    assert.equal(applyEdits(text, h), applyEdits(text, [edit]));
+    return h;
+  };
+  test("splits a rewrite at the lines that stay", () => {
+    const h = check(whole({ start: 0, end: text.length, text: "a\nB\nc\nd\nE\nf" }), 2);
+    assert.deepEqual(h, [
+      { start: 2, end: 3, text: "B" },
+      { start: 8, end: 9, text: "E" },
+    ]);
+  });
+  test("makes added lines an insertion and removed lines a deletion", () => {
+    check(whole({ start: 0, end: text.length, text: "a\nb\nX\nc\nd\ne\nf" }), 1);
+    check(whole({ start: 0, end: text.length, text: "a\nb\nd\ne\nf" }), 1);
+    check(whole({ start: 0, end: text.length, text: "b\nc\nd\ne\nf" }), 1);
+    check(whole({ start: 0, end: text.length, text: "a\nb\nc\nd\ne\nf\ng" }), 1);
+    check(whole({ start: 0, end: text.length, text: "a\nb\nc\nd\ne" }), 1);
+  });
+  test("leaves one hunk for a change that has no line in common", () => {
+    check(whole({ start: 0, end: text.length, text: "x\ny" }), 1);
   });
 });
