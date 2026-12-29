@@ -175,8 +175,9 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
       const item = new vscode.InlineCompletionItem(e.text, new vscode.Range(doc.positionAt(e.start), doc.positionAt(e.end)));
       if (inlineEdits) {
         item.isInlineEdit = true;
-        // The editor shows an inline edit only while the cursor is in this range: the line it is on, as the probe found.
-        item.showRange = doc.lineAt(position.line).range;
+        // The editor shows an inline edit only while the cursor is in this range. A next edit is somewhere else by nature, so the range is the whole
+        // file: the cursor's own line (which the probe used) hides an automatic suggestion for any other line until the cursor goes there.
+        item.showRange = new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length));
         items.push(item);
       } else elsewhere.push(...diffEdits(doc.getText(), e));
     }
