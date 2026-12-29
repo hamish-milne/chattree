@@ -232,10 +232,21 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
           // It stays until it has been answered: the editor may call the provider again before it has.
           const wanted = asking !== undefined && Date.now() - asking.at < 5000 ? asking : undefined;
           const mode: SuggestMode = wanted?.mode ?? (ctx.triggerKind === vscode.InlineCompletionTriggerKind.Invoke ? "complete" : "auto");
+          log.debug(
+            `provider called: ${mode}, trigger ${ctx.triggerKind === vscode.InlineCompletionTriggerKind.Invoke ? "invoke" : "automatic"}, line ${position.line}`,
+          );
           const made = await ask(doc, position, mode, token, wanted?.more);
-          if (made === undefined || token.isCancellationRequested) return undefined;
+          if (made === undefined || token.isCancellationRequested) {
+            log.debug(`provider: ${made === undefined ? "no suggestion" : "cancelled"}`);
+            return undefined;
+          }
           if (wanted !== undefined && asking === wanted) asking = undefined;
           const items = present(doc, position, made);
+          log.debug(
+            `provider returns ${items?.length ?? 0} item(s): ${JSON.stringify(
+              items?.map((i) => ({ range: i.range && [i.range.start.line, i.range.end.line], inlineEdit: i.isInlineEdit === true })),
+            )}`,
+          );
           if (wanted !== undefined && items === undefined) {
             // A command that gets nothing back says so: silence looks like a command that did nothing.
             const why = made.problems[0] ?? "the model suggested no change";
@@ -244,8 +255,25 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
               6000,
             );
           }
-          return items;
+          return items === undefined ? undefined : new vscode.InlineCompletionList(items);
         },
+        // What the editor did with what was returned (the proposal's lifecycle calls), for the log: they say why a suggestion that was made is not on screen.
+        ...(inlineEdits
+          ? {
+              handleDidShowCompletionItem: (item: vscode.InlineCompletionItem) =>
+                log.debug(`editor showed an item${item.isInlineEdit === true ? " (inline edit)" : ""}`),
+              handleEndOfLifetime: (item: vscode.InlineCompletionItem, reason: vscode.EndOfLife) =>
+                log.debug(
+                  `item ended: ${["accepted", "rejected", "ignored"][reason.kind] ?? reason.kind}${
+                    reason.kind === 2
+                      ? ` (superseded: ${reason.supersededBy !== undefined}, typing disagreed: ${reason.userTypingDisagreed === true})`
+                      : ""
+                  }${item.isInlineEdit === true ? ", an inline edit" : ""}`,
+                ),
+              handleListEndOfLifetime: (_list: vscode.InlineCompletionList, reason: vscode.EndOfLife) =>
+                log.debug(`list ended: ${["other", "empty", "cancelled", "lost a race", "not taken"][reason.kind] ?? reason.kind}`),
+            }
+          : {}),
       },
     ),
     vscode.commands.registerCommand("chattree.complete", () => {

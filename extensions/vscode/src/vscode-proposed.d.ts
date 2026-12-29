@@ -11,6 +11,19 @@ declare module "vscode" {
     isInlineEdit?: boolean;
     showRange?: Range;
   }
+
+  /** How an item or a list ended: the numbers are the proposal's enums (item: 0 accepted, 1 rejected, 2 ignored; list: 0 other, 1 empty, 2 cancelled, 3 lost a race, 4 not taken). */
+  interface EndOfLife {
+    kind: number;
+    supersededBy?: InlineCompletionItem;
+    userTypingDisagreed?: boolean;
+  }
+
+  interface InlineCompletionItemProvider {
+    handleDidShowCompletionItem?(item: InlineCompletionItem, updatedInsertText: string): void;
+    handleEndOfLifetime?(item: InlineCompletionItem, reason: EndOfLife): void;
+    handleListEndOfLifetime?(list: InlineCompletionList, reason: EndOfLife): void;
+  }
 }
 
 declare global {
