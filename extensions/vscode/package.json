@@ -138,6 +138,10 @@
       {
         "command": "chattree.dismissEdit",
         "title": "chattree: Dismiss the edit on show"
+      },
+      {
+        "command": "chattree.enableInlineEdits",
+        "title": "chattree: Enable inline edits"
       }
     ],
     "keybindings": [

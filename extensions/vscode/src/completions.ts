@@ -5,6 +5,7 @@
  * what is on screen.
  */
 import * as vscode from "vscode";
+import { registerEnableInlineEdits } from "./inline-edits.ts";
 import { nodeHost } from "chattree/hosts/node";
 import { createCompletionService, type CompletionService } from "chattree/app/completions";
 import { InlineSession, type DocState } from "chattree/app/inline-session";
@@ -38,6 +39,8 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
   const asked: unknown = Reflect.get(Object(context.extension.packageJSON), "enabledApiProposals");
   const inlineEdits = __PROPOSED__ && Array.isArray(asked) && asked.includes("inlineCompletionsAdditions");
 
+  registerEnableInlineEdits(context, log, () => inlineEdits);
+
   const enabled = (): boolean => vscode.workspace.getConfiguration("chattree").get<boolean>("completions.enabled", true);
 
   /** Fails once, in words, and then quietly: a request to a model that is not running is made at every pause. */
@@ -62,15 +65,15 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
       });
       if (__PROPOSED__ && !inlineEdits) {
         // VS Code takes `enabledApiProposals` out of an extension it has not been told to allow (the dev host of a stable release does not).
-        const how =
-          'start VS Code with --enable-proposed-api chattree.chattree-vscode, or add "enable-proposed-api": ["chattree.chattree-vscode"] to its runtime arguments (argv.json), and restart';
-        log.warn(`completions: inline edits are off, so a next edit or rewrite is shown with a simple preview: ${how}`);
+        log.warn(
+          "completions: inline edits are off, so a next edit or rewrite is shown with a simple preview (run: chattree: Enable inline edits)",
+        );
         void vscode.window
           .showInformationMessage(
             "chattree: next edits and rewrites need VS Code's proposed inline-edit API, which is not enabled for this extension.",
-            "Open runtime arguments",
+            "Enable inline edits",
           )
-          .then((pick) => (pick === undefined ? undefined : vscode.commands.executeCommand("workbench.action.configureRuntimeArguments")));
+          .then((pick) => (pick === undefined ? undefined : vscode.commands.executeCommand("chattree.enableInlineEdits")));
       }
       log.info(`completions: ready (inline edits ${inlineEdits ? "on" : "off"}; set the log level to Debug for every request)`);
     },
