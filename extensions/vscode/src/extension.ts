@@ -10,7 +10,7 @@ import { nodeHost } from "chattree/hosts/node";
 import { Controller } from "chattree/ui/controller/controller";
 import type { UiEvent } from "chattree/ui/model/protocol";
 import { Bridge } from "chattree/ui/host/bridge";
-import { registerCompletions } from "./completions.ts";
+import { registerCompletions, type CompletionsHandle } from "./completions.ts";
 import { webviewHtml } from "./html.ts";
 import { SNAPSHOT_SCHEME, SnapshotProvider, vscodePlatform } from "./platform.ts";
 
@@ -55,6 +55,8 @@ class ChattreeView implements vscode.WebviewViewProvider {
   }
 }
 
+let completions: CompletionsHandle | undefined;
+
 export function activate(context: vscode.ExtensionContext): void {
   // The log: what was asked of the controller, what each request did and how long it took, every failure in full (View > Output > chattree).
   const log = vscode.window.createOutputChannel("chattree", { log: true });
@@ -63,7 +65,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("chattree.showLog", () => log.show(true)),
   );
   log.info(`chattree starting (pid ${process.pid})`);
-  registerCompletions(context, log);
+  completions = registerCompletions(context, log);
   const snapshots = new SnapshotProvider();
   context.subscriptions.push(vscode.workspace.registerTextDocumentContentProvider(SNAPSHOT_SCHEME, snapshots));
 
@@ -129,4 +131,7 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 }
 
-export function deactivate(): void {}
+/** What the edit sessions have not written yet is written before the editor goes. */
+export async function deactivate(): Promise<void> {
+  await completions?.shutdown();
+}

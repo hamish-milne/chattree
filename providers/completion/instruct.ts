@@ -26,7 +26,12 @@ export type InstructKind = "auto" | "complete" | "next_edit" | "rewrite";
 
 /** A change in the person's log: who made it says whether to trust it as a direction. */
 export interface InstructChange extends RecentChange {
-  source?: "user" | "suggestion" | "rejected" | undefined;
+  /**
+   * Who made the change: the person (`user`, the default), a suggestion they took (`assistant`), something outside the editor (`external`:
+   * a file changed on disk while it was closed), or a suggestion they turned down (`rejected`). The prompt calls an assistant's change a
+   * "suggestion", as it was measured with, and an external one the person's.
+   */
+  source?: "user" | "assistant" | "external" | "rejected" | undefined;
 }
 
 export interface InstructRequest {
@@ -167,6 +172,9 @@ function lineOf(starts: readonly number[], offset: number): number {
 
 // ---- the prompt ---------------------------------------------------------------------------------------------------
 
+const sourceWord = (s: InstructChange["source"]): string =>
+  s === "assistant" ? "suggestion" : s === "external" || s === undefined ? "user" : s;
+
 const diffBlock = (c: InstructChange): string => {
   const side = (text: string, mark: string, from: number): string =>
     text === ""
@@ -176,7 +184,7 @@ const diffBlock = (c: InstructChange): string => {
           .split("\n")
           .map((l, i) => `${mark} ${from + i}|${l}\n`)
           .join("");
-  return `<changes path="${c.path}" source="${c.source ?? "user"}">\n${side(c.original, "-", c.start)}${side(c.updated, "+", c.start)}</changes>\n`;
+  return `<changes path="${c.path}" source="${sourceWord(c.source)}">\n${side(c.original, "-", c.start)}${side(c.updated, "+", c.start)}</changes>\n`;
 };
 
 export function renderInstruct(req: InstructRequest): RenderedInstruct {
@@ -373,6 +381,7 @@ export function finishInstruct(given: InstructAnswer, rendered: RenderedInstruct
 export const instruct: InstructFormat = {
   kind: "instruct",
   id: "instruct",
+  multiFile: true,
   render: renderInstruct,
   parse: (output, rendered) => finishInstruct(parseInstruct(output), rendered),
 };

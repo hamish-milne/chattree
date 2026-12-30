@@ -29,7 +29,7 @@ describe("SessionStore", () => {
     const f = store.attach(s);
     s.record("/a.ts", "x\ny", "x\nyo", 0);
     s.record("/a.ts", "x\nyo", "x\nyou", 100);
-    s.record("/b.ts", "1", "12", 200, "suggestion");
+    s.record("/b.ts", "1", "12", 200, "assistant");
     clock.t = 5000;
     await f.flush();
     const got = await lines("s1");
@@ -39,7 +39,7 @@ describe("SessionStore", () => {
     );
     assert.deepEqual(got[1], { t: "file", path: "/a.ts", text: "x\ny" });
     assert.deepEqual(got[2], { t: "change", id: 1, path: "/a.ts", at: 100, source: "user", line: 1, del: ["y"], ins: ["you"] });
-    assert.equal(got[4]?.["source"], "suggestion");
+    assert.equal(got[4]?.["source"], "assistant");
     await f.stop();
   });
 
@@ -65,7 +65,7 @@ describe("SessionStore", () => {
     const s = new EditSession({ id: "s3", mergeMs: 100 });
     const f = store.attach(s);
     s.record("/a.ts", "a\nb", "a\nB", 0);
-    s.record("/b.ts", "", "new\n", 1000, "suggestion");
+    s.record("/b.ts", "", "new\n", 1000, "assistant");
     s.record("/a.ts", "a\nB", "A\nB", 2000);
     clock.t = 9000;
     await f.flush();
@@ -181,7 +181,7 @@ describe("SessionStore", () => {
     clock.t = 20_000;
     await back?.follow.flush();
     await back?.follow.stop();
-    assert.equal((await lines("s7")).length, 4, "the header, a file, and two changes: every line whole");
+    assert.equal((await lines("s7")).length, 5, "the header, a file, two changes and who the member is: every line whole");
   });
 
   it("keeps what came before a change that does not apply, and takes the session no further", async () => {
@@ -231,5 +231,41 @@ describe("SessionStore", () => {
     await back?.follow.stop();
     const got = await lines("s9");
     assert.deepEqual(got[1], { t: "file", path: "/a.ts", text: "012" }, "the base is what the oldest change kept was made from");
+  });
+
+  it("keeps who the files are: a file added with no changes, and one that left after making some", async () => {
+    const { store, clock, lines } = await fresh();
+    const s = new EditSession({ id: "m1", mergeMs: 1000 });
+    const f = store.attach(s);
+    s.addFile("/idle.ts");
+    s.record("/a.ts", "a", "ab", 0);
+    s.record("/b.ts", "x", "xy", 100);
+    s.removeFile("/a.ts");
+    clock.t = 9000;
+    await f.flush();
+    await f.stop();
+    const types = (await lines("m1")).map((l) => `${String(l["t"])}${l["t"] === "member" ? (l["in"] === true ? "+" : "-") : ""}`);
+    assert.ok(types.lastIndexOf("change") < types.lastIndexOf("member-"), "the leave comes after the file's changes");
+    const back = await store.restore("m1");
+    assert.deepEqual([...(back?.session.files ?? [])].sort(), ["/b.ts", "/idle.ts"]);
+    assert.equal(back?.session.ledger.length, 2, "the changes of the file that left are kept");
+    await back?.follow.stop();
+    const again = await store.restore("m1");
+    assert.deepEqual([...(again?.session.files ?? [])].sort(), ["/b.ts", "/idle.ts"], "and so is it after the file was rewritten");
+    await again?.follow.stop();
+  });
+
+  it("writes a leave that happens before the file's last change settled after that change", async () => {
+    const { store, clock } = await fresh();
+    const s = new EditSession({ id: "m2", mergeMs: 1000 });
+    const f = store.attach(s);
+    s.record("/a.ts", "a", "ab", 0);
+    s.removeFile("/a.ts");
+    clock.t = 9000;
+    await f.flush();
+    await f.stop();
+    const back = await store.restore("m2");
+    assert.deepEqual([...(back?.session.files ?? [])], []);
+    await back?.follow.stop();
   });
 });

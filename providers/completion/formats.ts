@@ -103,6 +103,7 @@ const chunk = (f: ContextFile): string => `${FILE_SEP}${f.path}\n${f.text}\n`;
 export const sweepNextEdit: EditFormat = {
   kind: "edit",
   id: "sweep-next-edit",
+  multiFile: true,
   tokens: [FILE_SEP, CURSOR, "<|endoftext|>"],
   render(req: EditRequest) {
     const lines = lineSpans(req.text);
@@ -169,6 +170,7 @@ export const sweepNextEdit: EditFormat = {
 export const sweepNextEditSmall: EditFormat = {
   kind: "edit",
   id: "sweep-next-edit-1.5b",
+  multiFile: true,
   tokens: [FILE_SEP, "<|endoftext|>"],
   render(req: EditRequest) {
     const parts: string[] = [];
@@ -229,6 +231,7 @@ const MARKER_EVERY = 8;
 export const zeta21: EditFormat = {
   kind: "edit",
   id: "zeta-2.1",
+  // Not multiFile: each change is written as a hunk with the lines around it from the file being edited.
   tokens: ["<[fim-suffix]>", "<[fim-prefix]>", "<[fim-middle]>", "<filename>", "<|marker_1|>", USER_CURSOR],
   render(req: EditRequest) {
     const lines = lineSpans(req.text);

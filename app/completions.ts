@@ -76,11 +76,19 @@ export interface CompletionRoute {
   format: string;
 }
 
+/** Whether the models the settings use can be given the changes to several files (`multiFile` of their formats), and if not, why. */
+export type MultiFileSupport = { ok: true } | { ok: false; reason: string };
+
 export interface CompletionService {
   /** Whether the settings name a model for completions at all. */
   readonly configured: boolean;
   /** The model and format a mode would use, or why there is none. */
   route(mode: SuggestMode): CompletionRoute;
+  /**
+   * Whether an edit session may hold several files: every model that is given the person's changes (the models of `auto` and of a next edit,
+   * when their format is not fill-in, which never sees them) has to take them for several files.
+   */
+  multiFile(): MultiFileSupport;
   /**
    * The suggestion for a request, or undefined when the request was replaced by a newer one of its kind (a pause and what was asked for are
    * separate: asking does not stop the pause being answered, and the reverse) or stopped by the caller. Anything else that goes wrong throws.
@@ -139,6 +147,29 @@ export function createCompletionService(
     route: (mode) => {
       const { model, format } = route(mode);
       return { model, format };
+    },
+    multiFile() {
+      if (cfg === undefined) return { ok: false, reason: "the settings have no completions section" };
+      const reasons: string[] = [];
+      let uses = false;
+      for (const mode of ["auto", "next_edit"] as const) {
+        try {
+          const { model, format } = route(mode);
+          const f = completionFormat(format);
+          if (f.kind === "fim") continue;
+          uses = true;
+          const why = `${model} (${f.id}) is shown only the changes to the file being edited`;
+          if (f.multiFile !== true && !reasons.includes(why)) reasons.push(why);
+        } catch (e) {
+          return { ok: false, reason: e instanceof Error ? e.message : String(e) };
+        }
+      }
+      if (!uses)
+        return {
+          ok: false,
+          reason: "the models of the completions settings are fill-in models, which are not shown recent changes at all",
+        };
+      return reasons.length === 0 ? { ok: true } : { ok: false, reason: reasons.join("; ") };
     },
     async suggest(input) {
       const lane = input.mode === "auto" ? "auto" : "explicit";

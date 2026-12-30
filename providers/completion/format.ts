@@ -119,6 +119,11 @@ export interface EditFormat {
   tokens: readonly string[];
   render(req: EditRequest): RenderedEdit;
   parse(output: string, rendered: RenderedEdit): EditSuggestion;
+  /**
+   * Whether the format can be shown the changes to more than one file, each with its path (an edit session of several files). Declared where the
+   * prompt writes the path of every change and is not known to read them against the file being edited; no format has been measured on it yet.
+   */
+  multiFile?: boolean | undefined;
 }
 
 /**
@@ -129,6 +134,11 @@ export interface InstructFormat {
   kind: "instruct";
   id: string;
   render(req: InstructRequest): RenderedInstruct;
+  /**
+   * Whether the format can be shown the changes to more than one file, each with its path (an edit session of several files). Declared where the
+   * prompt writes the path of every change and is not known to read them against the file being edited; no format has been measured on it yet.
+   */
+  multiFile?: boolean | undefined;
   /** The answer, checked against the file: blocks that do not fit it are left out. */
   parse(output: string, rendered: RenderedInstruct): InstructAnswer;
   /**

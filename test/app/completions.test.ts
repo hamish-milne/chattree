@@ -165,3 +165,29 @@ describe("a shown suggestion while the person types on", () => {
     assert.equal(advanceSuggestion(shown, was, { text: "x = f();", cursor: 3 }), undefined, "moved back");
   });
 });
+
+describe("whether an edit session may hold several files", () => {
+  const multi = (completions: Record<string, unknown> | undefined, m: Record<string, unknown>) =>
+    createCompletionService(io(settings(completions, m))).multiFile();
+  const sweep = { completion: { format: "sweep-next-edit" } };
+  const zeta = { completion: { format: "zeta-2.1" } };
+
+  test("is allowed when every model that is shown changes can be given those of several files", () => {
+    assert.deepEqual(multi({ auto: "big" }, models), { ok: true });
+    assert.deepEqual(multi({ auto: "small", explicit: "big" }, models), { ok: true }, "a fill-in model is never shown changes");
+    assert.deepEqual(multi({ auto: "s" }, { s: sweep }), { ok: true });
+  });
+
+  test("is not, with the model that stops it named, when one cannot", () => {
+    const r = multi({ auto: "z" }, { z: zeta });
+    assert.equal(r.ok, false);
+    assert.match(r.ok ? "" : r.reason, /z \(zeta-2\.1\) is shown only the changes to the file being edited/);
+    assert.equal(multi({ auto: "big", explicit: "z" }, { ...models, z: zeta }).ok, false);
+  });
+
+  test("is not when no model is shown changes, or the settings do not say", () => {
+    assert.match(String(Reflect.get(multi({ auto: "small" }, models), "reason")), /fill-in/);
+    assert.match(String(Reflect.get(multi(undefined, models), "reason")), /no completions section/);
+    assert.match(String(Reflect.get(multi({ auto: "nope" }, models), "reason")), /not in local_models/);
+  });
+});

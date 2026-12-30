@@ -142,6 +142,22 @@
       {
         "command": "chattree.enableInlineEdits",
         "title": "chattree: Enable inline edits"
+      },
+      {
+        "command": "chattree.sessions.addFile",
+        "title": "chattree: Add this file to another file's edit session"
+      },
+      {
+        "command": "chattree.sessions.removeFile",
+        "title": "chattree: Take this file out of its edit session"
+      },
+      {
+        "command": "chattree.sessions.forget",
+        "title": "chattree: Forget this file's edit session"
+      },
+      {
+        "command": "chattree.sessions.show",
+        "title": "chattree: Show this file's edit session"
       }
     ],
     "keybindings": [

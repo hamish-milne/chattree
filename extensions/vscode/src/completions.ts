@@ -6,9 +6,12 @@
  */
 import * as vscode from "vscode";
 import { registerEnableInlineEdits } from "./inline-edits.ts";
+import { registerSessions } from "./sessions.ts";
 import { nodeHost } from "chattree/hosts/node";
 import { createCompletionService, type CompletionService } from "chattree/app/completions";
 import { InlineSession, type DocState } from "chattree/app/inline-session";
+import { SessionStore } from "chattree/app/session-store";
+import { SessionRegistry } from "chattree/app/sessions";
 import { loadSettings } from "chattree/app/settings";
 import { diffEdits, joinEdits, type SuggestMode, type Suggestion, type TextEdit } from "chattree/providers/completion";
 
@@ -29,7 +32,13 @@ const preview = (text: string): string => {
 
 const watched = (d: vscode.TextDocument): boolean => d.uri.scheme === "file" || d.uri.scheme === "untitled";
 
-export function registerCompletions(context: vscode.ExtensionContext, log: vscode.LogOutputChannel): void {
+/** What is left to do when the editor closes. */
+export interface CompletionsHandle {
+  /** Write what the edit sessions have not yet written, and stop. */
+  shutdown(): Promise<void>;
+}
+
+export function registerCompletions(context: vscode.ExtensionContext, log: vscode.LogOutputChannel): CompletionsHandle {
   const host = nodeHost();
   let service: CompletionService | undefined;
   let session: InlineSession | undefined;
@@ -40,6 +49,21 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
   const inlineEdits = __PROPOSED__ && Array.isArray(asked) && asked.includes("inlineCompletionsAdditions");
 
   registerEnableInlineEdits(context, log, () => inlineEdits);
+
+  // A file goes by its path in the workspace in a session; a file that has not been saved has no place in storage, so its session is not kept.
+  const untitled = new Set<string>();
+  const rel = (uri: vscode.Uri): string => vscode.workspace.asRelativePath(uri, false);
+  const pathOf = (uri: vscode.Uri): string | undefined => {
+    if (uri.scheme === "file") return rel(uri);
+    if (uri.scheme !== "untitled") return undefined;
+    untitled.add(uri.path);
+    return uri.path;
+  };
+  const sessionsUi = registerSessions(context, log, {
+    inline: () => session,
+    multiFile: () => service?.multiFile() ?? { ok: false, reason: "completions are not set up" },
+    pathOf,
+  });
 
   const enabled = (): boolean => vscode.workspace.getConfiguration("chattree").get<boolean>("completions.enabled", true);
 
@@ -52,17 +76,44 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
     void vscode.window.showWarningMessage(`chattree completions: ${message}`);
   };
 
+  /** The sessions as they were kept in the workspace's storage; if they cannot be read, new ones in memory only. */
+  let registry: SessionRegistry | undefined;
+  const keptSessions = async (): Promise<SessionRegistry> => {
+    const options = { persist: (p: string) => !untitled.has(p) };
+    try {
+      const dir = vscode.Uri.joinPath(context.storageUri ?? context.globalStorageUri, "edit-sessions").fsPath;
+      const store = new SessionStore(host, dir, {
+        onError: (e) => log.warn(`edit sessions: could not write to ${dir}: ${e instanceof Error ? e.message : String(e)}`),
+      });
+      registry = await SessionRegistry.restore({ ...options, store });
+      log.info(`edit sessions: ${registry.sessions().length} restored from ${dir}`);
+    } catch (e) {
+      log.warn(`edit sessions: not kept on disk (${e instanceof Error ? e.message : String(e)})`);
+      registry = new SessionRegistry();
+    }
+    return registry;
+  };
+
   const ready = loadSettings({ host, env: process.env }).then(
-    (settings) => {
+    async (settings) => {
       service = createCompletionService({ host, env: process.env, settings });
       if (!service.configured) {
         log.info("completions: the settings have no `completions:` section, so none are offered");
         return;
       }
+      const sessions = await keptSessions();
       session = new InlineSession(service, {
         repo: vscode.workspace.workspaceFolders?.[0]?.name,
         notes: undefined,
+        sessions,
+        members: sessionsUi.memberFiles,
       });
+      // What was open before the sessions were read: each file's session is taken up again, and a file that is not as it was left is noted.
+      for (const d of vscode.workspace.textDocuments) {
+        const path = watched(d) ? pathOf(d.uri) : undefined;
+        if (path !== undefined) sessions.opened(path, d.getText());
+      }
+      sessionsUi.watch();
       if (__PROPOSED__ && !inlineEdits) {
         // VS Code takes `enabledApiProposals` out of an extension it has not been told to allow (the dev host of a stable release does not).
         log.warn(
@@ -87,9 +138,8 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
   };
   vscode.workspace.textDocuments.forEach(remember);
 
-  const rel = (uri: vscode.Uri): string => vscode.workspace.asRelativePath(uri, false);
   const stateOf = (d: vscode.TextDocument, at: vscode.Position): DocState => ({
-    path: rel(d.uri),
+    path: pathOf(d.uri) ?? rel(d.uri),
     text: d.getText(),
     cursor: d.offsetAt(at),
   });
@@ -351,18 +401,35 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
       session?.dismissed();
     }),
     // The history: every change to a file, as its whole text before and after.
-    vscode.workspace.onDidOpenTextDocument(remember),
-    vscode.workspace.onDidCloseTextDocument((d) => texts.delete(d.uri.toString())),
+    vscode.workspace.onDidOpenTextDocument((d) => {
+      remember(d);
+      const path = watched(d) ? pathOf(d.uri) : undefined;
+      if (path !== undefined) registry?.opened(path, d.getText());
+    }),
+    vscode.workspace.onDidCloseTextDocument((d) => {
+      texts.delete(d.uri.toString());
+      const path = watched(d) ? pathOf(d.uri) : undefined;
+      if (path === undefined) return;
+      registry?.closed(path);
+      if (d.uri.scheme === "untitled") untitled.delete(path);
+    }),
     vscode.workspace.onDidChangeTextDocument((e) => {
       if (!watched(e.document) || e.contentChanges.length === 0) return;
       const key = e.document.uri.toString();
       const before = texts.get(key);
       const after = e.document.getText();
       texts.set(key, after);
-      if (before !== undefined) session?.edited(rel(e.document.uri), before, after);
+      const path = pathOf(e.document.uri);
+      if (before !== undefined && path !== undefined) session?.edited(path, before, after);
       // The edit on show was for the text as it was.
       if (pending?.uri.toString() === key && pending.text !== after) clearPending();
     }),
     vscode.window.onDidChangeActiveTextEditor(() => clearPending()),
   );
+  return {
+    shutdown: async () => {
+      await registry?.flush(true);
+      await registry?.shutdown();
+    },
+  };
 }

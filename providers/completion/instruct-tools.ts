@@ -111,6 +111,7 @@ export function answerFromCalls(calls: readonly { name: string; args: Record<str
 export const instructTools: InstructFormat = {
   kind: "instruct",
   id: "instruct-tools",
+  multiFile: true,
   render: (req) => ({ ...renderInstruct(req), system: INSTRUCT_TOOLS_SYSTEM }),
   // A model that writes the blocks of the other format instead of calling a tool is still understood.
   parse: (output, rendered) => finishInstruct(parseInstruct(output), rendered),

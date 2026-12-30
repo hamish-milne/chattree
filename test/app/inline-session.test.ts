@@ -52,11 +52,18 @@ describe("InlineSession", () => {
     s.edited("a.ts", "f(", "f(oo");
     s.edited("b.ts", "1", "12");
     assert.deepEqual(
-      s.session.changes(0).map((c) => [c.path, c.source]),
-      [
-        ["a.ts", "suggestion"],
-        ["b.ts", "user"],
-      ],
+      s.sessions
+        .sessionOf("a.ts")
+        ?.changes(0)
+        .map((c) => [c.path, c.source]),
+      [["a.ts", "assistant"]],
+    );
+    assert.deepEqual(
+      s.sessions
+        .sessionOf("b.ts")
+        ?.changes(0)
+        .map((c) => [c.path, c.source]),
+      [["b.ts", "user"]],
     );
   });
 
@@ -68,18 +75,72 @@ describe("InlineSession", () => {
     assert.equal(f.seen.length, 2);
   });
 
-  it("begins again on reset: a new session, no recent changes, nothing on show", async () => {
+  it("begins again on reset: the file's session is gone, no recent changes, nothing on show", async () => {
     const f = fake([{ start: 2, end: 2, text: "oo" }]);
     const s = new InlineSession(f.service, { now: () => 0 });
     await s.suggest({ path: "a.ts", text: "f(", cursor: 2 }, "auto");
     s.edited("a.ts", "f(", "f(x");
-    const old = s.session;
-    s.reset();
-    assert.equal(old.state, "closed");
-    assert.notEqual(s.session.id, old.id);
-    assert.deepEqual(s.session.changes(0), []);
+    s.edited("b.ts", "1", "12");
+    const old = s.sessions.sessionOf("a.ts");
+    await s.reset("a.ts");
+    assert.equal(old?.state, "closed");
+    assert.equal(s.sessions.sessionOf("a.ts"), undefined);
+    assert.equal(s.sessions.sessionOf("b.ts")?.ledger.length, 1, "another file's session is not touched");
     await s.suggest({ path: "a.ts", text: "f(", cursor: 2 }, "auto");
     assert.equal(f.seen.length, 2, "what was on show is not used to answer");
     assert.deepEqual(f.seen[1]?.changes, []);
+  });
+
+  it("is given only the changes to the file in the request, unless the model can be given several", async () => {
+    const make = (multi: boolean) => {
+      const f = fake([]);
+      const s = new InlineSession(
+        { ...f.service, multiFile: () => (multi ? { ok: true as const } : { ok: false as const, reason: "no" }) },
+        { now: () => 0 },
+      );
+      s.edited("a.ts", "a", "ab");
+      s.edited("b.ts", "x", "xy");
+      return { f, s };
+    };
+    const single = make(false);
+    await single.s.sessions.add("b.ts", single.s.sessions.sessionOf("a.ts"));
+    single.s.edited("b.ts", "xy", "xyz");
+    await single.s.suggest({ path: "a.ts", text: "ab", cursor: 2 }, "next_edit");
+    assert.deepEqual(
+      single.f.seen[0]?.changes?.map((c) => c.path),
+      ["a.ts"],
+    );
+    const several = make(true);
+    await several.s.sessions.add("b.ts", several.s.sessions.sessionOf("a.ts"));
+    several.s.edited("b.ts", "xy", "xyz");
+    await several.s.suggest({ path: "a.ts", text: "ab", cursor: 2 }, "next_edit");
+    assert.deepEqual(
+      several.f.seen[0]?.changes?.map((c) => c.path),
+      ["a.ts", "b.ts"],
+    );
+  });
+
+  it("gives the text of the session's other files to a model that can be given several, with the file lists it already had", async () => {
+    const f = fake([]);
+    const asked: [string, readonly string[]][] = [];
+    const s = new InlineSession(
+      { ...f.service, multiFile: () => ({ ok: true }) },
+      {
+        now: () => 0,
+        files: () => [{ path: "x.ts", text: "x" }],
+        members: async (path, others) => (asked.push([path, others]), others.map((p) => ({ path: p, text: `text of ${p}` }))),
+      },
+    );
+    s.edited("a.ts", "a", "ab");
+    s.edited("b.ts", "x", "xy");
+    await s.suggest({ path: "a.ts", text: "ab", cursor: 2 }, "next_edit");
+    assert.deepEqual(f.seen[0]?.files, [{ path: "x.ts", text: "x" }], "a file alone has no others");
+    await s.sessions.add("b.ts", s.sessions.sessionOf("a.ts"));
+    await s.suggest({ path: "a.ts", text: "ab", cursor: 2 }, "next_edit");
+    assert.deepEqual(asked, [["a.ts", ["b.ts"]]]);
+    assert.deepEqual(f.seen[1]?.files, [
+      { path: "x.ts", text: "x" },
+      { path: "b.ts", text: "text of b.ts" },
+    ]);
   });
 });

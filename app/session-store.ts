@@ -8,6 +8,8 @@
  *  - `file`: the text of a file at the point a run of changes to it begins: its text before its first change, and again whenever a change to
  *    it does not follow from the last (an edit that was not recorded, a session that was paused), so the changes after it can be applied;
  *  - `change`: one change, as the exact lines taken out and put in (not the whole file: a change is a few lines);
+ *  - `member`: a file joined the session (or left it): the changes before it stay, and the files the session has are those that joined and did
+ *    not leave, with any file that has a change as having joined when it was made;
  *  - `state`: the session was paused, or taken up again.
  * A change is written once it is settled (`EditSession.drain`), so a crash loses the last two seconds of typing and no more. `restore` rewrites the
  * file from what it read, which tidies a torn last line and drops what the ledger no longer keeps.
@@ -34,6 +36,7 @@ type Line =
   | { t: "session"; v: 1; id: string; created: number }
   | { t: "file"; path: string; text: string }
   | { t: "change"; id: number; path: string; at: number; source: Source; line: number; del: string[]; ins: string[] }
+  | { t: "member"; path: string; in: boolean }
   | { t: "state"; state: "active" | "paused" };
 
 const lineSchema = Type.Unsafe<Line>(
@@ -45,11 +48,12 @@ const lineSchema = Type.Unsafe<Line>(
       id: Type.Number(),
       path: Type.String(),
       at: Type.Number(),
-      source: Type.Union([Type.Literal("user"), Type.Literal("suggestion"), Type.Literal("rejected")]),
+      source: Type.Union([Type.Literal("user"), Type.Literal("assistant"), Type.Literal("external"), Type.Literal("rejected")]),
       line: Type.Number(),
       del: Type.Array(Type.String()),
       ins: Type.Array(Type.String()),
     }),
+    Type.Object({ t: Type.Literal("member"), path: Type.String(), in: Type.Boolean() }),
     Type.Object({ t: Type.Literal("state"), state: Type.Union([Type.Literal("active"), Type.Literal("paused")]) }),
   ]),
 );
@@ -114,18 +118,19 @@ export class SessionStore {
 
   /**
    * Follow a session: write what it settles from now on. A session that is new gets its file (the first line); one that came from `restore`
-   * already has it. `kept` is what is in the file already (from `restore`).
+   * already has it. `kept` is what is in the file already (from `restore`): the text each file has there after the changes written.
    */
-  attach(session: EditSession, kept?: ReadonlyMap<string, string>): SessionFollow {
+  attach(session: EditSession, kept?: { texts: ReadonlyMap<string, string> }): SessionFollow {
     const now = this.#o.now ?? Date.now;
     const path = this.#file(session.id);
     const writer = new JsonlWriter(this.#host, path, { flushMs: this.#o.flushMs, onError: this.#o.onError });
     /** The text of each file as the file on disk will have it after the lines written so far. */
-    const texts = new Map(kept);
+    const texts = new Map(kept?.texts);
+    /** The files the file on disk says the session has (or had: one that was written as left is no longer in `session.files`). */
+    const written = new Set(kept === undefined ? [] : session.files);
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let ended = false;
+    let finishing: Promise<void> | undefined;
     let began = kept !== undefined;
-    let was = session.state;
 
     const write = (entries: readonly LedgerEntry[]): void => {
       if (!began) {
@@ -137,7 +142,21 @@ export class SessionStore {
         const h = lineHunk(e.before, e.after);
         writer.write({ t: "change", id: e.id, path: e.path, at: e.at, source: sourceOf(e), ...h } satisfies Line);
         texts.set(e.path, e.after);
+        written.add(e.path);
       }
+    };
+    /** The joins and leaves since the last: after the changes made before them, which a leave must come after. */
+    const members = (): void => {
+      for (const p of session.files)
+        if (!written.has(p)) {
+          written.add(p);
+          writer.write({ t: "member", path: p, in: true } satisfies Line);
+        }
+      for (const p of [...written])
+        if (!session.files.has(p)) {
+          written.delete(p);
+          writer.write({ t: "member", path: p, in: false } satisfies Line);
+        }
     };
     const settle = (force: boolean): void => {
       const due = session.drain(now(), force);
@@ -147,7 +166,7 @@ export class SessionStore {
       if (timer === undefined) {
         timer = setTimeout(() => {
           timer = undefined;
-          if (!ended) {
+          if (finishing === undefined) {
             settle(false);
             // The latest change may still be joined: look again when it cannot be.
             if (session.undrained) schedule();
@@ -156,30 +175,38 @@ export class SessionStore {
         timer.unref?.();
       }
     };
-    const end = async (remove: boolean): Promise<void> => {
-      if (ended) return;
-      ended = true;
-      if (timer !== undefined) clearTimeout(timer);
-      timer = undefined;
-      unsubscribe();
-      if (!remove) settle(true);
-      await writer.stop();
-      if (remove) await this.delete(session.id);
+    const end = (remove: boolean): Promise<void> => {
+      finishing ??= (async () => {
+        if (timer !== undefined) clearTimeout(timer);
+        timer = undefined;
+        unsubscribe();
+        if (!remove) {
+          settle(true);
+          members();
+        }
+        await writer.stop();
+        if (remove) await this.delete(session.id);
+      })();
+      return finishing;
     };
-    const unsubscribe = session.subscribe(() => {
-      if (ended) return;
+    const unsubscribe = session.subscribe((what) => {
+      if (finishing !== undefined) return;
       if (session.state === "closed") void end(true);
-      else if (session.state !== was) {
-        was = session.state;
+      else if (what === "state") {
         settle(true);
         writer.write({ t: "state", state: session.state } satisfies Line);
+      } else if (what === "files") {
+        // A leave is written after the changes the file made, which are settled first.
+        settle(true);
+        members();
       } else schedule();
     });
     if (!began) settle(false);
+    members();
     schedule();
     return {
       flush: async (force = false) => {
-        if (!ended) settle(force);
+        if (finishing === undefined) settle(force);
         await writer.flush();
       },
       stop: () => end(false),
@@ -199,20 +226,25 @@ export class SessionStore {
     const [first, ...rest] = read?.records ?? [];
     if (first?.t !== "session" || first.id !== id) return undefined;
     const texts = new Map<string, string>();
+    const files = new Set<string>();
     const entries: LedgerEntry[] = [];
     let state: "active" | "paused" = "active";
     for (const r of rest) {
       if (r.t === "file") texts.set(r.path, r.text);
       else if (r.t === "state") state = r.state;
-      else if (r.t === "change") {
+      else if (r.t === "member") {
+        if (r.in) files.add(r.path);
+        else files.delete(r.path);
+      } else if (r.t === "change") {
         const before = texts.get(r.path);
         const after = before === undefined ? undefined : applyLineHunk(before, r);
         if (before === undefined || after === undefined) break;
         entries.push({ id: r.id, path: r.path, before, after, at: r.at, source: r.source });
         texts.set(r.path, after);
+        files.add(r.path);
       }
     }
-    const session = EditSession.restore({ id, state, entries }, o);
+    const session = EditSession.restore({ id, state, entries, files }, o);
     // The file again, from the base of what the session kept: one `file` for each path, then the changes in order.
     const lines: Line[] = [{ t: "session", v: 1, id, created: first.created }];
     const running = new Map<string, string>();
@@ -221,8 +253,10 @@ export class SessionStore {
       lines.push({ t: "change", id: e.id, path: e.path, at: e.at, source: sourceOf(e), ...lineHunk(e.before, e.after) });
       running.set(e.path, e.after);
     }
+    // Who is a member: those that are, and those that have changes in the ledger and are not (a leave comes after the changes).
+    for (const p of new Set([...session.files, ...running.keys()])) lines.push({ t: "member", path: p, in: session.files.has(p) });
     if (state === "paused") lines.push({ t: "state", state });
     await this.#host.fs.writeAtomic(this.#file(id), new TextEncoder().encode(lines.map((l) => `${JSON.stringify(l)}\n`).join("")));
-    return { session, follow: this.attach(session, running) };
+    return { session, follow: this.attach(session, { texts: running }) };
   }
 }

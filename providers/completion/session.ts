@@ -7,7 +7,8 @@
  * Typing in one place is one change, not one for every key; an edit that undoes the last is no change; a change a suggestion made says so
  * (`source`), because a format treats it differently from a direction the person gave. A session is `active` (it takes the edits it is told of),
  * `paused` (it keeps what it has and takes no more: its files are not open) or `closed` (finished: it has nothing and takes nothing, and a closed
- * session is a deleted one). Nothing here knows the editor, the disk or which files belong to which session; what writes a session to disk
+ * session is a deleted one). A session has files, the ones whose changes it takes: a file joins by being added or by being edited, and leaves
+ * by being removed, and a file that left keeps its past changes in the ledger but is no longer in the window. Nothing here knows the editor, the disk or which files belong to which session; what writes a session to disk
  * (`app/session-store.ts`) follows it through `subscribe` and takes the changes that can no longer change with `drain`.
  */
 import { recentChangeOf } from "./history.ts";
@@ -38,6 +39,8 @@ export interface EditSessionOptions {
   keep?: number | undefined;
 }
 
+export type SessionChange = "edit" | "files" | "state";
+
 export type EditSessionState = "active" | "paused" | "closed";
 
 export class EditSession {
@@ -48,10 +51,11 @@ export class EditSession {
   readonly #maxAgeMs: number;
   readonly #keep: number;
   #state: EditSessionState = "active";
+  readonly #files = new Set<string>();
   #next = 1;
   /** The id of the last change handed out by `drain`: that one and the ones before are written down, and are not changed again. */
   #drained = 0;
-  readonly #listeners = new Set<() => void>();
+  readonly #listeners = new Set<(what: SessionChange) => void>();
 
   constructor(o: EditSessionOptions = {}) {
     this.id = o.id ?? crypto.randomUUID();
@@ -63,10 +67,11 @@ export class EditSession {
 
   /** A session as it was kept: the ledger (as `ledger` gave it) and the state. The changes in it count as drained. */
   static restore(
-    kept: { id: string; state: "active" | "paused"; entries: readonly LedgerEntry[] },
+    kept: { id: string; state: "active" | "paused"; entries: readonly LedgerEntry[]; files: Iterable<string> },
     o: EditSessionOptions = {},
   ): EditSession {
     const s = new EditSession({ ...o, id: kept.id });
+    for (const f of kept.files) s.#files.add(f);
     s.#entries.push(...kept.entries.slice(-s.#keep));
     s.#next = (s.#entries.at(-1)?.id ?? 0) + 1;
     s.#drained = s.#next - 1;
@@ -76,6 +81,26 @@ export class EditSession {
 
   get state(): EditSessionState {
     return this.#state;
+  }
+
+  /** The files the session takes changes of. */
+  get files(): ReadonlySet<string> {
+    return this.#files;
+  }
+
+  /** Take the changes of a file from now on. Returns whether it was not one already; nothing happens to a closed session. */
+  addFile(path: string): boolean {
+    if (this.#state === "closed" || this.#files.has(path)) return false;
+    this.#files.add(path);
+    this.#notify("files");
+    return true;
+  }
+
+  /** Stop taking the changes of a file (what it has done stays in the ledger). Returns whether it was one. */
+  removeFile(path: string): boolean {
+    if (!this.#files.delete(path)) return false;
+    this.#notify("files");
+    return true;
   }
 
   /** How long after its last edit a change can still take another: until then it is not settled. */
@@ -88,16 +113,19 @@ export class EditSession {
     return (this.#entries.at(-1)?.id ?? 0) > this.#drained;
   }
 
-  /** Call `listener` (with no arguments) after every change to the session, until the function returned is called. */
-  subscribe(listener: () => void): () => void {
+  /**
+   * Call `listener` after every change to the session, until the function returned is called, with what changed: `edit` (a change was made or
+   * extended; a file that joins by being edited is not told of separately), `files` (a file was added or removed), `state`.
+   */
+  subscribe(listener: (what: SessionChange) => void): () => void {
     this.#listeners.add(listener);
     return () => void this.#listeners.delete(listener);
   }
 
-  #notify(): void {
+  #notify(what: SessionChange): void {
     for (const l of [...this.#listeners]) {
       try {
-        l();
+        l(what);
       } catch {
         /* a listener must not break the session */
       }
@@ -120,21 +148,22 @@ export class EditSession {
   pause(): void {
     if (this.#state !== "active") return;
     this.#state = "paused";
-    this.#notify();
+    this.#notify("state");
   }
 
   /** Take edits again. Has no effect on a closed session. */
   resume(): void {
     if (this.#state !== "paused") return;
     this.#state = "active";
-    this.#notify();
+    this.#notify("state");
   }
 
   /** Finish: the ledger is emptied and nothing more is taken. */
   close(): void {
     this.#entries.length = 0;
+    this.#files.clear();
     this.#state = "closed";
-    this.#notify();
+    this.#notify("state");
   }
 
   /** Everything the session kept, oldest first. */
@@ -164,26 +193,31 @@ export class EditSession {
       if (near) {
         if (last.before === after) this.#entries.pop();
         else this.#entries[this.#entries.length - 1] = { ...last, after, at };
-        this.#notify();
+        this.#notify("edit");
         return true;
       }
     }
+    this.#files.add(path);
     this.#entries.push({ id: this.#next++, path, before, after, at, source });
     while (this.#entries.length > this.#keep) this.#entries.shift();
-    this.#notify();
+    this.#notify("edit");
     return true;
+  }
+
+  /** The latest changes of the files that are the session's, as many as the window holds. */
+  #window(): LedgerEntry[] {
+    return this.#entries.filter((e) => this.#files.has(e.path)).slice(-this.#max);
   }
 
   /** The window: the latest changes, still worth showing as of `now`, oldest first. */
   changes(now: number): InstructChange[] {
-    return this.#entries
-      .slice(-this.#max)
+    return this.#window()
       .filter((e) => now - e.at <= this.#maxAgeMs)
       .map((e) => ({ ...recentChangeOf(e.path, e.before, e.after), source: e.source }));
   }
 
   /** The text of the file as it was before the latest change in it that the window holds, for a format that is shown both. */
   before(path: string): string | undefined {
-    return this.#entries.slice(-this.#max).findLast((e) => e.path === path)?.before;
+    return this.#window().findLast((e) => e.path === path)?.before;
   }
 }

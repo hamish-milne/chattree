@@ -32,10 +32,10 @@ describe("EditSession", () => {
   it("keeps the changes of a suggestion apart from the person's, and says who made each", () => {
     const h = new EditSession();
     h.record("a.ts", "a", "ab", 0);
-    h.record("a.ts", "ab", "abc", 100, "suggestion");
+    h.record("a.ts", "ab", "abc", 100, "assistant");
     assert.deepEqual(
       h.changes(200).map((c) => c.source),
-      ["user", "suggestion"],
+      ["user", "assistant"],
     );
   });
 
@@ -52,7 +52,7 @@ describe("EditSession", () => {
 });
 
 describe("EditSession: the ledger", () => {
-  const typed = (h: EditSession, path: string, from: string, to: string, at: number, source?: "user" | "suggestion") =>
+  const typed = (h: EditSession, path: string, from: string, to: string, at: number, source?: "user" | "assistant") =>
     h.record(path, from, to, at, source);
 
   it("keeps every change in order, with ids that are not reused, beyond what the window shows", () => {
@@ -74,12 +74,12 @@ describe("EditSession: the ledger", () => {
   it("holds the changes to several files, as they happened", () => {
     const h = new EditSession();
     typed(h, "a.ts", "a", "ab", 0);
-    typed(h, "b.ts", "x", "xy", 100, "suggestion");
+    typed(h, "b.ts", "x", "xy", 100, "assistant");
     assert.deepEqual(
       h.ledger.map((e) => [e.path, e.source]),
       [
         ["a.ts", "user"],
-        ["b.ts", "suggestion"],
+        ["b.ts", "assistant"],
       ],
     );
   });
@@ -171,12 +171,65 @@ describe("EditSession: following and keeping", () => {
     const h = new EditSession({ id: "s", mergeMs: 1000 });
     h.record("a.ts", "a", "ab", 0);
     h.record("a.ts", "ab", "abc", 5000);
-    const r = EditSession.restore({ id: "s", state: "paused", entries: h.ledger }, { mergeMs: 1000 });
+    const r = EditSession.restore({ id: "s", state: "paused", entries: h.ledger, files: h.files }, { mergeMs: 1000 });
     assert.equal(r.state, "paused");
     assert.deepEqual(r.ledger, h.ledger);
     assert.deepEqual(r.drain(9e9, true), []);
     r.resume();
     r.record("a.ts", "abc", "abcd", 20_000);
     assert.equal(r.ledger.at(-1)?.id, 3);
+  });
+});
+
+describe("EditSession: files", () => {
+  it("has the files that were added or edited, and nothing else", () => {
+    const h = new EditSession();
+    assert.deepEqual([...h.files], []);
+    assert.equal(h.addFile("a.ts"), true);
+    assert.equal(h.addFile("a.ts"), false);
+    h.record("b.ts", "x", "xy", 0);
+    assert.deepEqual([...h.files], ["a.ts", "b.ts"]);
+  });
+
+  it("keeps the changes of a file that left in the ledger, but not in the window", () => {
+    const h = new EditSession();
+    h.record("a.ts", "a", "ab", 0);
+    h.record("b.ts", "x", "xy", 100);
+    assert.equal(h.removeFile("a.ts"), true);
+    assert.equal(h.removeFile("a.ts"), false);
+    assert.equal(h.ledger.length, 2);
+    assert.deepEqual(
+      h.changes(200).map((c) => c.path),
+      ["b.ts"],
+    );
+    assert.equal(h.before("a.ts"), undefined);
+    assert.equal(h.before("b.ts"), "x");
+  });
+
+  it("fills the window from its own files only", () => {
+    const h = new EditSession({ max: 2 });
+    h.record("a.ts", "a", "ab", 0);
+    h.record("b.ts", "1", "12", 10_000);
+    h.record("b.ts", "12", "123", 20_000);
+    h.record("b.ts", "123", "1234", 30_000);
+    h.removeFile("b.ts");
+    assert.deepEqual(
+      h.changes(30_000).map((c) => c.path),
+      ["a.ts"],
+      "the changes of the file that left do not use up the window",
+    );
+  });
+
+  it("tells a listener of a join and of a leave, and has none after close", () => {
+    const h = new EditSession();
+    let n = 0;
+    h.subscribe(() => n++);
+    h.addFile("a.ts");
+    h.removeFile("a.ts");
+    assert.equal(n, 2);
+    h.addFile("a.ts");
+    h.close();
+    assert.deepEqual([...h.files], []);
+    assert.equal(h.addFile("b.ts"), false);
   });
 });

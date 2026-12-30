@@ -1,19 +1,12 @@
 /**
- * What an editor needs between its events and `CompletionService`: the person's edits as they happen go into an edit session, a suggestion that is
+ * What an editor needs between its events and `CompletionService`: the person's edits as they happen go into the edit session of their file (`SessionRegistry`), a suggestion that is
  * shown is kept so that typing it out leaves the rest on screen without another request, and a suggestion that was taken is added to the
  * session as the suggestion's own change (a next edit should not be made from a change the model itself made as if the person had asked
  * for it). Nothing here knows the editor: the VS Code extension (`extensions/vscode/src/completions.ts`) feeds it and shows what it returns.
  */
-import {
-  EditSession,
-  advanceSuggestion,
-  applyEdits,
-  type ContextFile,
-  type InstructChange,
-  type SuggestMode,
-  type Suggestion,
-} from "../providers/completion/index.ts";
+import { advanceSuggestion, applyEdits, type ContextFile, type SuggestMode, type Suggestion } from "../providers/completion/index.ts";
 import type { CompletionService } from "./completions.ts";
+import { SessionRegistry } from "./sessions.ts";
 
 /** A file as the editor has it. */
 export interface DocState {
@@ -25,12 +18,17 @@ export interface DocState {
 
 export interface InlineSessionOptions {
   now?: (() => number) | undefined;
-  /** The session the edits go into; default: a new one. */
-  session?: EditSession | undefined;
+  /** The sessions the edits go into; default: a registry in memory. */
+  sessions?: SessionRegistry | undefined;
   repo?: string | undefined;
   /** Other files and notes that go with a request for this file; none by default. */
   files?: ((path: string) => readonly ContextFile[] | undefined) | undefined;
   notes?: ((path: string) => string | undefined) | undefined;
+  /**
+   * The text of the other files of the session of a file, when the model can be given several (`CompletionService.multiFile`): called with the
+   * file and the paths of the session's others, which the editor has open or can read.
+   */
+  members?: ((path: string, others: readonly string[]) => Promise<readonly ContextFile[]>) | undefined;
 }
 
 export interface AskOptions {
@@ -41,27 +39,26 @@ export interface AskOptions {
 }
 
 export class InlineSession {
-  readonly #service: Pick<CompletionService, "suggest">;
-  #session: EditSession;
+  readonly #service: Pick<CompletionService, "suggest"> & Partial<Pick<CompletionService, "multiFile">>;
+  readonly #sessions: SessionRegistry;
   readonly #o: InlineSessionOptions;
   /** The last suggestion made for a pause, and the document it was made for. */
   #shown: { suggestion: Suggestion; doc: DocState } | undefined;
 
-  constructor(service: Pick<CompletionService, "suggest">, o: InlineSessionOptions = {}) {
+  constructor(service: Pick<CompletionService, "suggest"> & Partial<Pick<CompletionService, "multiFile">>, o: InlineSessionOptions = {}) {
     this.#service = service;
     this.#o = o;
-    this.#session = o.session ?? new EditSession();
+    this.#sessions = o.sessions ?? new SessionRegistry({ now: o.now });
   }
 
-  /** The session the edits are going into now; `reset` replaces it, so do not keep it. */
-  get session(): EditSession {
-    return this.#session;
+  get sessions(): SessionRegistry {
+    return this.#sessions;
   }
 
-  /** Close the session and begin another: the next suggestion is made from no recent changes, and what was shown is not shown any longer. */
-  reset(): void {
-    this.#session.close();
-    this.#session = new EditSession();
+  /** Close the session of a file, which deletes it: the next suggestion for it is made from no recent changes, and what was shown is not shown any longer. */
+  async reset(path: string): Promise<void> {
+    const s = this.#sessions.sessionOf(path);
+    if (s !== undefined) await this.#sessions.close(s);
     this.#shown = undefined;
   }
 
@@ -80,7 +77,7 @@ export class InlineSession {
       shown.doc.text === before &&
       shown.suggestion.edits.length > 0 &&
       applyEdits(before, shown.suggestion.edits) === after;
-    this.#session.record(path, before, after, this.#now(), taken ? "suggestion" : "user");
+    this.#sessions.edited(path, before, after, taken ? "assistant" : "user");
   }
 
   /** A suggestion that was shown was dismissed: the next one is not to be made from a state that includes it. */
@@ -100,7 +97,14 @@ export class InlineSession {
         return kept;
       }
     }
-    const changes: InstructChange[] = this.#session.changes(this.#now());
+    const session = this.#sessions.sessionOf(doc.path);
+    // Changes to other files are for a model that can be given them; the session may hold them (it was made for another model).
+    const several = this.#service.multiFile?.().ok === true;
+    const all = session?.changes(this.#now()) ?? [];
+    const changes = several ? all : all.filter((c) => c.path === doc.path);
+    const others = several && session !== undefined ? [...session.files].filter((p) => p !== doc.path) : [];
+    const members = others.length > 0 ? await this.#o.members?.(doc.path, others) : undefined;
+    const files = [...(this.#o.files?.(doc.path) ?? []), ...(members ?? [])];
     const made = await this.#service.suggest({
       mode,
       path: doc.path,
@@ -110,8 +114,8 @@ export class InlineSession {
       instruction: o.instruction,
       selection: o.selection,
       changes,
-      before: this.#session.before(doc.path),
-      files: this.#o.files?.(doc.path),
+      before: session?.before(doc.path),
+      files: files.length > 0 ? files : undefined,
       notes: this.#o.notes?.(doc.path),
       signal: o.signal,
     });
