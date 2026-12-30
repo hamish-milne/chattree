@@ -17,7 +17,6 @@ declare const styles: {
   readonly expanded: string;
   readonly graph: string;
   readonly graph_body: string;
-  readonly graph_empty: string;
   readonly graph_scroll: string;
   readonly graph_tools: string;
   readonly halo: string;
@@ -35,15 +34,9 @@ declare const styles: {
   readonly pill_name: string;
   readonly refused: string;
   readonly repo_button: string;
-  readonly repo_check: string;
-  readonly repo_item: string;
-  readonly repo_line: string;
-  readonly repo_menu: string;
   readonly repo_name: string;
   readonly repo_path: string;
   readonly repo_picker: string;
-  readonly repo_separated: string;
-  readonly repo_text: string;
   readonly row: string;
   readonly row_bg: string;
   readonly selected: string;

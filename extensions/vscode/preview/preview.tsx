@@ -18,12 +18,15 @@ import { GraphModel } from "chattree/ui/model/graph-model";
 import type { UiEvent, UiIntent } from "chattree/ui/model/protocol";
 import { ChatView } from "../webview/chat/ChatView.tsx";
 import { GraphView } from "../webview/graph/GraphView.tsx";
+import { SESSION_PANEL } from "chattree/ui/fixtures/session-panel";
+import { SessionPanelModel, type SessionIntent } from "chattree/ui/model/session-panel";
+import { SessionsView } from "../webview/sessions/SessionsView.tsx";
 
 const theme = signal<"dark" | "light">("dark");
 const place = signal<"bottom" | "right">("bottom");
 const sideWidth = signal(320);
 const panelSize = signal(400);
-const intents = signal<UiIntent[]>([]);
+const intents = signal<unknown[]>([]);
 const toasts = signal<{ level: string; message: string; id: number }[]>([]);
 
 let controller: MockController;
@@ -41,6 +44,10 @@ const send = (i: UiIntent): void => {
   intents.value = [i, ...intents.value].slice(0, 14);
   controller.handle(i);
 };
+const sessions = new SessionPanelModel((i: SessionIntent) => {
+  intents.value = [i, ...intents.value].slice(0, 14);
+});
+sessions.apply({ type: "sessions.state", state: SESSION_PANEL });
 const graph = new GraphModel(send);
 const chat = new ChatModel(send);
 const config = new ConfigModel(send);
@@ -122,13 +129,13 @@ function App() {
             <option value="after">views it after the change</option>
           </select>
         </label>
-        <button class="secondary" onClick={() => controller.setThreadStatus(THREADS.auth, "idle")}>
+        <button class="tool" onClick={() => controller.setThreadStatus(THREADS.auth, "idle")}>
           Subagent finishes
         </button>
-        <button class="secondary" onClick={() => controller.setThreadStatus(THREADS.lint, "error")}>
+        <button class="tool" onClick={() => controller.setThreadStatus(THREADS.lint, "error")}>
           Lint thread fails
         </button>
-        <button class="secondary" onClick={reset}>
+        <button class="tool" onClick={reset}>
           Reset
         </button>
       </div>
@@ -137,6 +144,10 @@ function App() {
           <div class="sidebar-title">Threads</div>
           <div class="sidebar-view">
             <GraphView model={graph} />
+          </div>
+          <div class="sidebar-title">Edit session</div>
+          <div class="sidebar-view sidebar-view-short">
+            <SessionsView model={sessions} />
           </div>
         </div>
         <div class={`main ${right ? "at-right" : "at-bottom"}`}>

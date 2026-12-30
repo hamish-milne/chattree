@@ -8,6 +8,7 @@ import { useState } from "preact/hooks";
 import type { Field, FormModel } from "chattree/ui/model/form-model";
 import css from "./form.module.css";
 import { cn, pick } from "../cn.ts";
+import { Button, IconButton } from "../ui/index.tsx";
 
 type Form = InstanceType<typeof FormModel>;
 
@@ -195,9 +196,9 @@ function Reset({ form, field }: { form: Form; field: Field }): JSX.Element | nul
   if (!field.optional || field.kind === "group" || field.kind === "map" || field.kind === "boolean" || field.kind === "json") return null;
   const set = field.kind === "list" ? field.value.length > 0 : field.value !== undefined;
   return (
-    <button
+    <IconButton
       type="button"
-      class={cn("icon-button", css.reset, !set && css.reset_idle)}
+      class={cn(css.reset, !set && css.reset_idle)}
       tabIndex={set ? 0 : -1}
       aria-hidden={!set}
       title="Back to the default"
@@ -205,7 +206,7 @@ function Reset({ form, field }: { form: Form; field: Field }): JSX.Element | nul
       onClick={() => form.remove(field.path)}
     >
       ↺
-    </button>
+    </IconButton>
   );
 }
 
@@ -230,14 +231,9 @@ function FieldView({ form, field }: { form: Form; field: Field }): JSX.Element {
           <fieldset key={e.key} class={cn(css.form_group, css.entry)}>
             <legend>
               {e.key}
-              <button
-                class="icon-button"
-                title={`Remove ${e.key}`}
-                aria-label={`Remove ${e.key}`}
-                onClick={() => form.remove([...field.path, e.key])}
-              >
+              <IconButton title={`Remove ${e.key}`} aria-label={`Remove ${e.key}`} onClick={() => form.remove([...field.path, e.key])}>
                 ×
-              </button>
+              </IconButton>
             </legend>
             <Fields form={form} fields={e.fields} />
           </fieldset>
@@ -308,17 +304,17 @@ export function FormView({ form, compact = false, lead }: { form: Form; compact?
         </details>
       )}
       <div class={css.form_buttons}>
-        <button
+        <Button
           type="submit"
-          class="primary"
+          variant="primary"
           disabled={!spec.dirty || spec.issues.length > 0}
           title={spec.issues.length > 0 ? "Fix the problems first" : undefined}
         >
           {spec.saveLabel}
-        </button>
-        <button type="button" class="secondary" disabled={!spec.dirty} onClick={() => form.revert()}>
+        </Button>
+        <Button type="button" variant="secondary" disabled={!spec.dirty} onClick={() => form.revert()}>
           Revert
-        </button>
+        </Button>
       </div>
     </form>
   );

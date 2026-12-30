@@ -1,0 +1,39 @@
+/*
+ * The design tokens of the views: the few sizes, radii and colours every view draws from, so that they are chosen once. Colours are VS Code's
+ * theme variables; the tokens name the choices made among them (which border, which hover). A view uses these and the components of this folder
+ * rather than its own numbers; a number that is not here is for the one view that needs it.
+ */
+:root {
+  /* Space: the gaps and paddings, on a 2 px step. */
+  --ct-space-1: 2px;
+  --ct-space-2: 4px;
+  --ct-space-3: 6px;
+  --ct-space-4: 8px;
+  --ct-space-5: 12px;
+  --ct-space-6: 16px;
+
+  /* Corners: controls (buttons, inputs), small surfaces (chips, menus), large ones (cards, dialogs), and pills. */
+  --ct-radius-sm: 2px;
+  --ct-radius: 4px;
+  --ct-radius-lg: 6px;
+  --ct-radius-pill: 10px;
+
+  /* Type: the editor's size for text, and the two small sizes for what is secondary. */
+  --ct-text: var(--vscode-font-size);
+  --ct-text-sm: 12px;
+  --ct-text-xs: 11px;
+
+  /* Sizes: a row of a list, a bar of controls, and a small control. */
+  --ct-row-h: 24px;
+  --ct-bar-h: 34px;
+  --ct-control-h: 22px;
+  /* The space at the sides of a bar and of the content of a view, so that they line up. */
+  --ct-pad-x: 12px;
+
+  /* Colours chosen among VS Code's: the one border for rules and outlines, text that is secondary, the hover and the selection of a list. */
+  --ct-border: var(--vscode-sideBarSectionHeader-border, var(--vscode-panel-border, var(--vscode-widget-border, transparent)));
+  --ct-dim: var(--vscode-descriptionForeground);
+  --ct-hover: var(--vscode-list-hoverBackground);
+  --ct-selected: var(--vscode-list-inactiveSelectionBackground);
+  --ct-focus: var(--vscode-focusBorder);
+}

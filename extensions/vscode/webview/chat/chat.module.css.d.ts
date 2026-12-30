@@ -15,8 +15,6 @@ declare const styles: {
   readonly caret: string;
   readonly chat: string;
   readonly chat_empty: string;
-  readonly chat_head: string;
-  readonly chat_title: string;
   readonly composer: string;
   readonly composer_row: string;
   readonly context: string;
@@ -110,7 +108,6 @@ declare const styles: {
   readonly term_stdin: string;
   readonly term_stdout: string;
   readonly terminal: string;
-  readonly thread_name: string;
   readonly tool: string;
   readonly tool_body: string;
   readonly tool_group: string;
@@ -129,6 +126,7 @@ declare const styles: {
   readonly turn_end: string;
   readonly unsaved_dot: string;
   readonly user: string;
+  readonly user_chips: string;
   readonly user_text: string;
 };
 export default styles;

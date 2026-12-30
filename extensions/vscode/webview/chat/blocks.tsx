@@ -13,6 +13,7 @@ import { Markdown } from "../markdown.tsx";
 import { FileLink, FileLinkContext } from "./FileLink.tsx";
 import css from "./chat.module.css";
 import { cn, pick } from "../cn.ts";
+import { Button, Chip, Chips, IconButton } from "../ui/index.tsx";
 
 type Model = InstanceType<typeof ChatModel>;
 type Of<T extends Block["type"]> = Extract<Block, { type: T }>;
@@ -22,18 +23,16 @@ const bytes = (n: number): string =>
 const kilo = (n: number): string => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
 const ms = (n: number): string => (n < 1000 ? `${n} ms` : `${(n / 1000).toFixed(1)} s`);
 
-export function Chip({ file, onRemove }: { file: AttachmentView; onRemove?: () => void }): JSX.Element {
+export function AttachmentChip({ file, onRemove }: { file: AttachmentView; onRemove?: () => void }): JSX.Element {
   return (
-    <span class="chip" title={`${file.mime}, ${bytes(file.bytes)}`}>
-      <Icon name={file.kind === "image" ? "image" : "file"} size={12} />
-      <span class="chip-name">{file.name}</span>
-      <span class="chip-size">{bytes(file.bytes)}</span>
-      {onRemove !== undefined && (
-        <button class="icon-button" aria-label={`Remove ${file.name}`} title="Remove" onClick={onRemove}>
-          <Icon name="x" size={10} />
-        </button>
-      )}
-    </span>
+    <Chip
+      icon={file.kind === "image" ? "image" : "file"}
+      detail={bytes(file.bytes)}
+      title={`${file.mime}, ${bytes(file.bytes)}`}
+      {...(onRemove === undefined ? {} : { removeLabel: `Remove ${file.name}`, onRemove })}
+    >
+      {file.name}
+    </Chip>
   );
 }
 
@@ -47,18 +46,17 @@ function Actions({ model, block }: { model: Model; block: Block }): JSX.Element 
   const forkLabel = mine ? "Fork from before this message and edit it" : "Fork from here";
   return (
     <div class={css.actions} role="toolbar" aria-label="Message actions">
-      <button class="icon-button" title={forkLabel} aria-label={forkLabel} onClick={() => model.fork(commit, mine)}>
+      <IconButton title={forkLabel} aria-label={forkLabel} onClick={() => model.fork(commit, mine)}>
         <Icon name="fork" />
-      </button>
-      <button
-        class="icon-button"
+      </IconButton>
+      <IconButton
         disabled={!can}
         title={can ? rewindLabel : `${rewindLabel}: ${why}`}
         aria-label={rewindLabel}
         onClick={() => model.rewind(commit, mine)}
       >
         <Icon name="rewind" />
-      </button>
+      </IconButton>
     </div>
   );
 }
@@ -70,11 +68,11 @@ function User({ model, block }: { model: Model; block: Of<"user"> }): JSX.Elemen
       {block.from !== undefined && <div class={css.from}>from thread {block.from}</div>}
       <div class={css.user_text}>{block.text}</div>
       {block.attachments.length > 0 && (
-        <div class="chips">
+        <Chips class={css.user_chips}>
           {block.attachments.map((a, i) => (
-            <Chip key={i} file={a} />
+            <AttachmentChip key={i} file={a} />
           ))}
-        </div>
+        </Chips>
       )}
       {block.queued === true && <div class={css.queued_note}>Queued: sent with the next request</div>}
     </section>
@@ -258,26 +256,26 @@ function Tool({ model, block }: { model: Model; block: Of<"tool"> }): JSX.Elemen
       {asking && (
         <div class={css.approval} role="group" aria-label="Approve this call?">
           <span>Run this call?</span>
-          <button class="primary" onClick={() => model.approve(true)}>
+          <Button variant="primary" onClick={() => model.approve(true)}>
             Allow
-          </button>
-          <button class="secondary" onClick={() => model.approve(false)}>
+          </Button>
+          <Button variant="secondary" onClick={() => model.approve(false)}>
             Deny
-          </button>
+          </Button>
         </div>
       )}
       {asking && model.approval.value?.keys !== undefined && (
         <div class={cn(css.approval, css.grants)} role="group" aria-label="Allow more like this">
           <span title={model.approval.value.keys.join("\n")}>Also allow {model.approval.value.keys.join(", ")}</span>
-          <button class="secondary" onClick={() => model.approve(true, { seconds: 300, scope: "thread" })}>
+          <Button variant="secondary" onClick={() => model.approve(true, { seconds: 300, scope: "thread" })}>
             <Icon name="warn" size={12} /> for 5 minutes
-          </button>
-          <button class="secondary" onClick={() => model.approve(true, { seconds: 3600, scope: "thread" })}>
+          </Button>
+          <Button variant="secondary" onClick={() => model.approve(true, { seconds: 3600, scope: "thread" })}>
             <Icon name="warn" size={12} /> for 1 hour
-          </button>
-          <button class="secondary" onClick={() => model.approve(true, { scope: "project" })}>
+          </Button>
+          <Button variant="secondary" onClick={() => model.approve(true, { scope: "project" })}>
             <Icon name="warn" size={12} /> always
-          </button>
+          </Button>
         </div>
       )}
       {block.thread !== undefined && <div class={css.tool_thread}>runs on thread {block.thread}</div>}

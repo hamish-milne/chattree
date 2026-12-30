@@ -12,6 +12,7 @@ import { FileLink, FileLinkContext, type FileLinks } from "./chat/FileLink.tsx";
 import { Icon } from "./icons.tsx";
 import css from "./markdown.module.css";
 import { cn } from "./cn.ts";
+import { IconButton } from "./ui/index.tsx";
 
 const KNOWN = new Set([
   "blockquote",
@@ -127,9 +128,9 @@ function CodeBlock({ lang, text }: { lang: string | undefined; text: string }): 
     <div class={css.md_code}>
       <div class={css.md_code_head}>
         <span>{lang ?? ""}</span>
-        <button class="icon-button" title="Copy" aria-label="Copy code" onClick={() => void navigator.clipboard.writeText(text)}>
+        <IconButton title="Copy" aria-label="Copy code" onClick={() => void navigator.clipboard.writeText(text)}>
           <Icon name="copy" />
-        </button>
+        </IconButton>
       </div>
       <pre>
         <code>{text}</code>

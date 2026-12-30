@@ -4,6 +4,7 @@ import type { ChatModel } from "chattree/ui/model/chat-model";
 import type { ConfigModel } from "chattree/ui/model/config-model";
 import { Icon } from "../icons.tsx";
 import css from "./chat.module.css";
+import { Button } from "../ui/index.tsx";
 
 export function Banner({
   model,
@@ -46,26 +47,26 @@ export function Banner({
       </div>
       <div class={css.banner_buttons}>
         {b.kind === "no_provider" ? (
-          <button class="primary" onClick={() => config.show("providers")}>
+          <Button variant="primary" onClick={() => config.show("providers")}>
             Add a provider
-          </button>
+          </Button>
         ) : b.kind === "unusual_change" ? (
           <>
-            <button class="secondary" onClick={() => model.undoChange()}>
+            <Button variant="secondary" onClick={() => model.undoChange()}>
               Go back
-            </button>
-            <button class="primary" onClick={() => model.accept()}>
+            </Button>
+            <Button variant="primary" onClick={() => model.accept()}>
               Keep the change
-            </button>
+            </Button>
           </>
         ) : (
           <>
-            <button class="secondary" onClick={() => config.show("providers")}>
+            <Button variant="secondary" onClick={() => config.show("providers")}>
               Review settings
-            </button>
-            <button class="primary" onClick={() => model.trust()}>
+            </Button>
+            <Button variant="primary" onClick={() => model.trust()}>
               Trust and continue
-            </button>
+            </Button>
           </>
         )}
       </div>

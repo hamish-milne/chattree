@@ -31,6 +31,7 @@ import { Icon } from "../icons.tsx";
 import { Choice, Issues, Lines, NumberInput, Row, Section, Switch, TextInput, Toggle, at, type Form } from "./controls.tsx";
 import css from "./config.module.css";
 import { cn, pick } from "../cn.ts";
+import { Button, Card, IconButton, Pill } from "../ui/index.tsx";
 
 type Model = InstanceType<typeof ConfigModel>;
 
@@ -80,7 +81,7 @@ function ProviderCard({ form, model, name }: { form: Form; model: Model; name: s
   const [more, setMore] = useState(false);
   const bad = [...form.issues.value.keys()].some((k) => k === base.join(".") || k.startsWith(`${base.join(".")}.`));
   return (
-    <div class={cn(css.pv_card, bad && css.bad)}>
+    <Card bad={bad}>
       <div class={css.pv_head}>
         <input
           class={cn(css.pv_name, css.mono)}
@@ -98,9 +99,9 @@ function ProviderCard({ form, model, name }: { form: Form; model: Model; name: s
         />
         <span class="spacer" />
         <Connection model={model} name={name} />
-        <button class="icon-button" title={`Remove ${name}`} aria-label={`Remove ${name}`} onClick={() => form.remove(base)}>
+        <IconButton title={`Remove ${name}`} aria-label={`Remove ${name}`} onClick={() => form.remove(base)}>
           <Icon name="trash" />
-        </button>
+        </IconButton>
       </div>
       <div class={cn(css.cf_hint, css.pv_about)}>
         {a.label}
@@ -152,7 +153,7 @@ function ProviderCard({ form, model, name }: { form: Form; model: Model; name: s
           </Row>
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -293,25 +294,19 @@ function GrantRow({ form, g }: { form: Form; g: Grant }): JSX.Element {
               onChange={(e) => e.currentTarget.value !== "" && form.replace(setGrantUntil(valueOf(form), g, e.currentTarget.value))}
             />
           )}
-          <button
-            class={cn(css.cf_chip, forever && css.on)}
-            aria-pressed={forever}
+          <Pill
+            on={forever}
             title={forever ? "Give it an end date" : "Never expires"}
             onClick={() => form.replace(setGrantUntil(valueOf(form), g, forever ? inDays(new Date(), 30) : FOREVER))}
           >
             Always
-          </button>
+          </Pill>
         </div>
       </td>
       <td class={css.gr_end}>
-        <button
-          class="icon-button"
-          title="Remove this approval"
-          aria-label={`Remove ${g.key}`}
-          onClick={() => form.replace(removeGrant(valueOf(form), g))}
-        >
+        <IconButton title="Remove this approval" aria-label={`Remove ${g.key}`} onClick={() => form.replace(removeGrant(valueOf(form), g))}>
           <Icon name="x" size={12} />
-        </button>
+        </IconButton>
         <Issues form={form} path={path} />
       </td>
     </tr>
@@ -400,9 +395,9 @@ export function ApprovalsPage({ form, tools, now }: { form: Form; tools: readonl
                   </select>
                 </td>
                 <td class={css.gr_end}>
-                  <button class="secondary" disabled={chosen === "" || key.trim() === ""} onClick={add}>
+                  <Button variant="secondary" disabled={chosen === "" || key.trim() === ""} onClick={add}>
                     Add
-                  </button>
+                  </Button>
                 </td>
               </tr>
             </tfoot>
@@ -441,9 +436,9 @@ function McpRow({ form, name }: { form: Form; name: string }): JSX.Element {
           <span class={css.mono}>{name}</span>
         </td>
         <td>
-          <span class={cn(css.cf_chip, css.static, pick(css, t.kind))}>
+          <Pill dim class={css.cf_chip}>
             {t.kind === "command" ? "program" : t.kind === "url" ? "remote" : "unset"}
-          </span>
+          </Pill>
         </td>
         <td class={cn(css.mono, css.ellipsis)} title={t.text}>
           {t.text}
@@ -459,9 +454,9 @@ function McpRow({ form, name }: { form: Form; name: string }): JSX.Element {
           </select>
         </td>
         <td class={css.gr_end}>
-          <button class="icon-button" title={`Remove ${name}`} aria-label={`Remove ${name}`} onClick={() => form.remove(base)}>
+          <IconButton title={`Remove ${name}`} aria-label={`Remove ${name}`} onClick={() => form.remove(base)}>
             <Icon name="trash" size={12} />
-          </button>
+          </IconButton>
         </td>
       </tr>
       {open && (
@@ -575,9 +570,9 @@ export function McpPage({ form }: { form: Form }): JSX.Element {
                 />
               </td>
               <td class={css.gr_end}>
-                <button class="secondary" disabled={name.trim() === "" || target.trim() === ""} onClick={add}>
+                <Button variant="secondary" disabled={name.trim() === "" || target.trim() === ""} onClick={add}>
                   Add
-                </button>
+                </Button>
               </td>
             </tr>
           </tfoot>
@@ -632,9 +627,9 @@ function ModelGroup({ form, model, provider }: { form: Form; model: Model; provi
             <td class={cn(css.mono, css.nowrap)} title={info?.reasoning === true ? "Can think before answering" : undefined}>
               {id}
               {info === undefined && (
-                <span class={cn(css.cf_chip, css.static)} title="The provider did not list this model">
+                <Pill dim class={css.cf_chip} title="The provider did not list this model">
                   not listed
-                </span>
+                </Pill>
               )}
             </td>
             <td class={css.num}>{info?.context === undefined ? "" : fmtContext(info.context)}</td>
@@ -834,14 +829,9 @@ export function ContextPage({ form }: { form: Form }): JSX.Element {
                     <Issues form={form} path={["injections", "rules", r]} />
                   </td>
                   <td class={css.gr_end}>
-                    <button
-                      class="icon-button"
-                      aria-label={`Remove ${r}`}
-                      title="Remove"
-                      onClick={() => form.remove(["injections", "rules", r])}
-                    >
+                    <IconButton aria-label={`Remove ${r}`} title="Remove" onClick={() => form.remove(["injections", "rules", r])}>
                       <Icon name="x" size={12} />
-                    </button>
+                    </IconButton>
                   </td>
                 </tr>
               ))}
@@ -966,14 +956,13 @@ export function InstructionsPage({ model }: { model: Model }): JSX.Element {
                   <td class={css.mono}>{f.path}</td>
                   <td>{f.exists ? sizeText(f.bytes ?? 0) : <span class={cn(css.gr_state, css.expired)}>Not found</span>}</td>
                   <td class={css.gr_end}>
-                    <button
-                      class="icon-button"
+                    <IconButton
                       aria-label={`Remove ${f.path}`}
                       title="Remove from the thread"
                       onClick={() => model.removeInstruction(f.path)}
                     >
                       <Icon name="x" size={12} />
-                    </button>
+                    </IconButton>
                   </td>
                 </tr>
               ))}
@@ -999,9 +988,9 @@ export function InstructionsPage({ model }: { model: Model }): JSX.Element {
                   />
                 </td>
                 <td class={css.gr_end}>
-                  <button class="secondary" disabled={path.trim() === ""} onClick={() => add(path)}>
+                  <Button variant="secondary" disabled={path.trim() === ""} onClick={() => add(path)}>
                     Add
-                  </button>
+                  </Button>
                 </td>
               </tr>
             </tfoot>
@@ -1018,9 +1007,9 @@ export function InstructionsPage({ model }: { model: Model }): JSX.Element {
                 <span class={css.cf_help}>
                   {WELL_KNOWN_INSTRUCTIONS[f.path] ?? ""} · {sizeText(f.bytes)}
                 </span>
-                <button class="secondary" onClick={() => add(f.path)}>
+                <Button variant="secondary" onClick={() => add(f.path)}>
                   <Icon name="plus" size={12} /> Add
-                </button>
+                </Button>
               </li>
             ))}
           </ul>

@@ -33,7 +33,6 @@ declare const styles: {
   readonly cf_switch: string;
   readonly cf_switch_text: string;
   readonly cf_text: string;
-  readonly chat_head: string;
   readonly config: string;
   readonly config_loading: string;
   readonly disclosure: string;
@@ -63,7 +62,6 @@ declare const styles: {
   readonly pv_about: string;
   readonly pv_adapters: string;
   readonly pv_add: string;
-  readonly pv_card: string;
   readonly pv_dot: string;
   readonly pv_fields: string;
   readonly pv_head: string;
@@ -73,7 +71,6 @@ declare const styles: {
   readonly pv_status: string;
   readonly soon: string;
   readonly spin: string;
-  readonly static: string;
   readonly tb: string;
   readonly tb_add: string;
   readonly tb_detail: string;

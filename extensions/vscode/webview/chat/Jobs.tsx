@@ -9,6 +9,7 @@ import type { JobView } from "chattree/ui/model/chat";
 import { Icon } from "../icons.tsx";
 import { cn } from "../cn.ts";
 import css from "./chat.module.css";
+import { IconButton } from "../ui/index.tsx";
 
 type Model = InstanceType<typeof ChatModel>;
 
@@ -119,9 +120,9 @@ function Watched({ model, job, now }: { model: Model; job: JobView | undefined; 
   return (
     <>
       <div class={css.jobs_head}>
-        <button class={cn("icon-button")} title="Back to the list" aria-label="Back to the jobs list" onClick={() => model.unwatchJob()}>
+        <IconButton title="Back to the list" aria-label="Back to the jobs list" onClick={() => model.unwatchJob()}>
           <Icon name="back" />
-        </button>
+        </IconButton>
         <span class={css.jobs_title}>{job === undefined ? "Job" : (job.name ?? job.label)}</span>
         {job !== undefined && <span class={css.job_sub}>{How({ job, now })}</span>}
         <span class="spacer" />
@@ -131,9 +132,9 @@ function Watched({ model, job, now }: { model: Model; job: JobView | undefined; 
             Stop
           </button>
         )}
-        <button class="icon-button" title="Close" aria-label="Close jobs" onClick={() => model.closeJobs()}>
+        <IconButton title="Close" aria-label="Close jobs" onClick={() => model.closeJobs()}>
           <Icon name="x" />
-        </button>
+        </IconButton>
       </div>
       <Terminal model={model} />
       <div class={css.term_legend} aria-hidden="true">
@@ -158,9 +159,9 @@ export function JobsPanel({ model }: { model: Model }): JSX.Element | null {
           <div class={css.jobs_head}>
             <span class={css.jobs_title}>Background jobs</span>
             <span class="spacer" />
-            <button class="icon-button" title="Close" aria-label="Close jobs" onClick={() => model.closeJobs()}>
+            <IconButton title="Close" aria-label="Close jobs" onClick={() => model.closeJobs()}>
               <Icon name="x" />
-            </button>
+            </IconButton>
           </div>
           <List model={model} now={now} />
         </>

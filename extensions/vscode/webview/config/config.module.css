@@ -339,17 +339,6 @@ button.link:hover {
   flex-direction: column;
   gap: 10px;
 }
-.pv_card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid var(--vscode-panel-border);
-  border-radius: 6px;
-}
-.pv_card.bad {
-  border-color: var(--vscode-errorForeground);
-}
 .pv_head {
   display: flex;
   align-items: center;
@@ -478,21 +467,6 @@ tr.gr_expired td:first-child {
   text-decoration: line-through;
   opacity: 0.7;
 }
-.cf_chip {
-  padding: 1px 8px;
-  border: 1px solid var(--vscode-panel-border);
-  border-radius: 8px;
-  background: none;
-  font-size: 11px;
-  cursor: pointer;
-}
-.cf_chip.on {
-  border-color: var(--vscode-focusBorder);
-  background: color-mix(in srgb, var(--vscode-focusBorder) 14%, transparent);
-}
-.cf_chip.static {
-  cursor: default;
-}
 .tb .disclosure {
   display: inline-flex;
   margin-right: 4px;
@@ -508,13 +482,7 @@ tr.gr_expired td:first-child {
 
 /* Footer */
 .cf_foot {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-top: 1px solid var(--vscode-panel-border);
+  flex-wrap: nowrap;
 }
 .cf_foot .cf_text {
   flex: 1 1 200px;
@@ -524,21 +492,10 @@ tr.gr_expired td:first-child {
 .cf_foot button {
   white-space: nowrap;
 }
-button:global(.primary):disabled,
-button:global(.secondary):disabled {
-  opacity: 0.45;
-  cursor: default;
-}
 .cf_problems {
   font-size: 12px;
   white-space: nowrap;
   color: var(--vscode-errorForeground);
-}
-
-/* The gear in the chat header */
-.chat_head :global(.icon-button) {
-  position: relative;
-  align-self: center;
 }
 
 .tb td:first-child,

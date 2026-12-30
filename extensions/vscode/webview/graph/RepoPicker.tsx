@@ -4,8 +4,8 @@
  */
 import type { JSX } from "preact";
 import type { GraphModel } from "chattree/ui/model/graph-model";
-import { cn } from "../cn.ts";
 import { Icon } from "../icons.tsx";
+import { Menu, MenuItem } from "../ui/index.tsx";
 import css from "./graph.module.css";
 
 type Model = InstanceType<typeof GraphModel>;
@@ -39,55 +39,30 @@ export function RepoPicker({ model }: { model: Model }): JSX.Element | null {
         <Icon name="chevron" size={12} />
       </button>
       {open && (
-        <>
-          <div class="menu-scrim" onClick={() => model.closeRepoMenu()} />
-          <div class={css.repo_menu} role="listbox" aria-label="Repository">
-            {list.repos
-              .filter((r) => r.init === undefined)
-              .map((r) => (
-                <button
-                  key={r.id}
-                  class={css.repo_item}
-                  role="option"
-                  aria-selected={r.id === list.current}
-                  aria-disabled={!r.chattree}
-                  disabled={!r.chattree}
-                  title={r.reason ?? r.path}
-                  onClick={() => model.selectRepo(r.id)}
-                >
-                  <span class={css.repo_check}>{r.id === list.current && <Icon name="check" size={14} />}</span>
-                  <span class={css.repo_text}>
-                    <span class={css.repo_line}>
-                      <span class={css.repo_name}>{r.name}</span>
-                      <span class={css.repo_path}>{r.path}</span>
-                    </span>
-                    {r.reason !== undefined && <span class="reason">{r.reason}</span>}
-                    {r.attachedAs !== undefined && <span class="reason">attached to the conversation above it</span>}
-                  </span>
-                </button>
-              ))}
-            {model.initializable.value.map((r, i) => (
-              <button
+        <Menu placement="below" role="listbox" label="Repository" width={320} onClose={() => model.closeRepoMenu()}>
+          {list.repos
+            .filter((r) => r.init === undefined)
+            .map((r) => (
+              <MenuItem
                 key={r.id}
-                class={cn(css.repo_item, i === 0 && css.repo_separated)}
-                role="menuitem"
-                title={r.path}
-                onClick={() => model.initRepo(r.id)}
+                role="option"
+                aria-selected={r.id === list.current}
+                aria-disabled={!r.chattree}
+                disabled={!r.chattree}
+                lead={r.id === list.current ? "check" : undefined}
+                detail={r.reason ?? (r.attachedAs !== undefined ? "attached to the conversation above it" : undefined)}
+                title={r.reason ?? r.path}
+                onClick={() => model.selectRepo(r.id)}
               >
-                <span class={css.repo_check}>
-                  <Icon name="plus" size={14} />
-                </span>
-                <span class={css.repo_text}>
-                  <span class={css.repo_line}>
-                    <span>Initialize in</span>
-                    <span class={css.repo_name}>{r.name}</span>
-                    <span class={css.repo_path}>{r.path}</span>
-                  </span>
-                </span>
-              </button>
+                <span class={css.repo_name}>{r.name}</span> <span class={css.repo_path}>{r.path}</span>
+              </MenuItem>
             ))}
-          </div>
-        </>
+          {model.initializable.value.map((r, i) => (
+            <MenuItem key={r.id} lead="plus" separated={i === 0} title={r.path} onClick={() => model.initRepo(r.id)}>
+              Initialize in <span class={css.repo_name}>{r.name}</span> <span class={css.repo_path}>{r.path}</span>
+            </MenuItem>
+          ))}
+        </Menu>
       )}
     </div>
   );

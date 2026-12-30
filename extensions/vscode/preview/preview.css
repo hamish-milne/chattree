@@ -37,7 +37,7 @@ body {
   padding: 3px 10px;
   cursor: pointer;
 }
-.toolbar button.secondary {
+.toolbar button.tool {
   color: var(--vscode-foreground);
   background: var(--vscode-badge-background);
 }
@@ -66,6 +66,11 @@ body {
 .sidebar-view {
   flex: 1;
   min-height: 0;
+}
+.sidebar-view-short {
+  flex: none;
+  height: 300px;
+  border-top: 1px solid var(--vscode-panel-border);
 }
 .workbench {
   display: flex;

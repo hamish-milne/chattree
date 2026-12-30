@@ -15,29 +15,6 @@
   justify-content: center;
   color: var(--vscode-descriptionForeground);
 }
-.chat_head {
-  display: flex;
-  align-items: center;
-  min-height: 34px;
-  box-sizing: border-box;
-  gap: 8px;
-  padding: 6px 14px;
-  border-bottom: 1px solid var(--vscode-panel-border);
-}
-.chat_title {
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.thread_name {
-  flex: none;
-  padding: 0 6px;
-  border-radius: 8px;
-  font-size: 11px;
-  border: 1px solid var(--vscode-panel-border);
-  color: var(--vscode-descriptionForeground);
-}
 
 /* The transcript */
 .transcript_wrap {
@@ -118,7 +95,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.user :global(.chips) {
+.user_chips {
   margin-top: 6px;
 }
 .user.queued {
@@ -685,7 +662,7 @@
 }
 
 /* The settings button in the header */
-.chat_head :global(.icon-button).pressed {
+.pressed:not(:disabled) {
   background: var(--vscode-toolbar-activeBackground, var(--vscode-toolbar-hoverBackground));
 }
 
@@ -747,22 +724,6 @@
   display: flex;
   gap: 6px;
   margin-left: auto;
-}
-.banner_buttons button {
-  padding: 3px 10px;
-  border: 1px solid transparent;
-  border-radius: 3px;
-  font: inherit;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.banner_buttons :global(.primary) {
-  background: var(--vscode-button-background);
-  color: var(--vscode-button-foreground);
-}
-.banner_buttons :global(.secondary) {
-  background: var(--vscode-button-secondaryBackground);
-  color: var(--vscode-button-secondaryForeground);
 }
 
 /* The end of the transcript: what the working model is doing, or why a stopped thread stopped (Progress.tsx). */

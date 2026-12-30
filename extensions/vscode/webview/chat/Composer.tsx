@@ -3,8 +3,9 @@ import type { JSX } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import type { ChatModel } from "chattree/ui/model/chat-model";
 import { Icon } from "../icons.tsx";
-import { Chip } from "./blocks.tsx";
+import { AttachmentChip } from "./blocks.tsx";
 import css from "./chat.module.css";
+import { Chips, IconButton } from "../ui/index.tsx";
 
 type Model = InstanceType<typeof ChatModel>;
 
@@ -22,11 +23,11 @@ export function Composer({ model }: { model: Model }): JSX.Element {
   return (
     <div class={css.composer}>
       {c.attachments.length > 0 && (
-        <div class="chips">
+        <Chips>
           {c.attachments.map((a) => (
-            <Chip key={a.id} file={a.file} onRemove={() => model.detach(a.id)} />
+            <AttachmentChip key={a.id} file={a.file} onRemove={() => model.detach(a.id)} />
           ))}
-        </div>
+        </Chips>
       )}
       <textarea
         ref={box}
@@ -43,9 +44,9 @@ export function Composer({ model }: { model: Model }): JSX.Element {
         }}
       />
       <div class={css.composer_row}>
-        <button class="icon-button" title="Attach files" aria-label="Attach files" onClick={() => model.attach()}>
+        <IconButton title="Attach files" aria-label="Attach files" onClick={() => model.attach()}>
           <Icon name="attach" />
-        </button>
+        </IconButton>
         <span class="spacer" />
         {busy && (
           <button class={css.stop} title="Stop the request" aria-label="Stop" onClick={() => model.stop()}>

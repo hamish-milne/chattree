@@ -10,6 +10,7 @@ import type { ChatModel } from "chattree/ui/model/chat-model";
 import { refLabel, type FileRef } from "chattree/ui/model/file-ref";
 import css from "./chat.module.css";
 import { cn } from "../cn.ts";
+import { Menu, MenuItem } from "../ui/index.tsx";
 
 type Model = InstanceType<typeof ChatModel>;
 
@@ -44,45 +45,25 @@ export function FileMenu({ model }: { model: Model }): JSX.Element | null {
   const m = model.fileMenu.value;
   if (m === undefined) return null;
   return (
-    <>
-      <div
-        class="menu-scrim"
-        onClick={() => model.closeFileMenu()}
-        onContextMenu={(e) => {
-          e.preventDefault();
+    <Menu at={m} onClose={() => model.closeFileMenu()}>
+      <MenuItem onClick={() => model.openFile(m.ref, m.commit, "current")}>Open the current file</MenuItem>
+      <MenuItem
+        disabled={m.commit === undefined}
+        title={m.commit === undefined ? "This message has no commit yet" : undefined}
+        detail={m.commit === undefined ? "This message has no commit yet" : undefined}
+        onClick={() => model.openFile(m.ref, m.commit, "after")}
+      >
+        View the file after this change
+      </MenuItem>
+      <MenuItem
+        separated
+        onClick={() => {
+          void navigator.clipboard.writeText(m.ref.path);
           model.closeFileMenu();
         }}
-      />
-      <div
-        class="menu"
-        role="menu"
-        style={{ left: `${m.x}px`, top: `${m.y}px` }}
-        onKeyDown={(e) => e.key === "Escape" && model.closeFileMenu()}
       >
-        <button class="menu-item" role="menuitem" onClick={() => model.openFile(m.ref, m.commit, "current")}>
-          <span>Open the current file</span>
-        </button>
-        <button
-          class="menu-item"
-          role="menuitem"
-          disabled={m.commit === undefined}
-          title={m.commit === undefined ? "This message has no commit yet" : undefined}
-          onClick={() => model.openFile(m.ref, m.commit, "after")}
-        >
-          <span>View the file after this change</span>
-          {m.commit === undefined && <span class="reason">This message has no commit yet</span>}
-        </button>
-        <button
-          class={cn("menu-item", "separated")}
-          role="menuitem"
-          onClick={() => {
-            void navigator.clipboard.writeText(m.ref.path);
-            model.closeFileMenu();
-          }}
-        >
-          <span>Copy path</span>
-        </button>
-      </div>
-    </>
+        Copy path
+      </MenuItem>
+    </Menu>
   );
 }

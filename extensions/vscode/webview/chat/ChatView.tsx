@@ -19,7 +19,8 @@ import { Composer } from "./Composer.tsx";
 import { ModelSettings } from "./ModelSettings.tsx";
 import { StatusBar } from "./StatusBar.tsx";
 import css from "./chat.module.css";
-import { cn, pick } from "../cn.ts";
+import { cn } from "../cn.ts";
+import { Bar, BarTitle, IconButton, Pill } from "../ui/index.tsx";
 
 type Model = InstanceType<typeof ChatModel>;
 
@@ -130,30 +131,26 @@ export function ChatView({ model, config }: { model: Model; config: InstanceType
   if (thread === undefined && !editing) return <div class={cn(css.chat, css.chat_empty)}>Pick a thread in the graph to chat in it.</div>;
   return (
     <div class={css.chat}>
-      <header class={css.chat_head}>
+      <Bar as="header">
         {editing ? (
           <>
-            <button class="icon-button" title="Back to the chat" aria-label="Back to the chat" onClick={() => config.close()}>
+            <IconButton title="Back to the chat" aria-label="Back to the chat" onClick={() => config.close()}>
               <Icon name="back" />
-            </button>
-            <span class={css.chat_title}>Thread settings</span>
+            </IconButton>
+            <BarTitle>Thread settings</BarTitle>
             <span class="spacer" />
           </>
         ) : (
           <>
-            <span class={css.chat_title}>{thread?.title ?? thread?.name}</span>
-            <span
-              role="note"
-              aria-label="Open thread"
-              class={cn(css.thread_name, thread !== undefined && pick(css, `kind_${thread.kind}`))}
-            >
+            <BarTitle>{thread?.title ?? thread?.name}</BarTitle>
+            <Pill dim role="note" aria-label="Open thread">
               {thread?.name}
-            </span>
+            </Pill>
             <span class="spacer" />
           </>
         )}
-        <button
-          class={cn("icon-button", editing && css.pressed)}
+        <IconButton
+          class={cn(editing && css.pressed)}
           aria-pressed={editing}
           title={editing ? "Close thread settings" : "Thread settings"}
           aria-label="Thread settings"
@@ -161,8 +158,8 @@ export function ChatView({ model, config }: { model: Model; config: InstanceType
         >
           <Icon name="gear" />
           {config.dirty.value && <span class={css.unsaved_dot} aria-label="Unsaved changes" />}
-        </button>
-      </header>
+        </IconButton>
+      </Bar>
       {editing ? (
         <ConfigView model={config} />
       ) : (

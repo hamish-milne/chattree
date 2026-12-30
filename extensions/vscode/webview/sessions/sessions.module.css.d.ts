@@ -1,13 +1,7 @@
 // Generated from sessions.module.css by tools/gen-css-types.mts. Do not edit.
 declare const styles: {
   readonly add: string;
-  readonly add_button: string;
   readonly added: string;
-  readonly chip: string;
-  readonly chip_closed: string;
-  readonly chip_name: string;
-  readonly chip_x: string;
-  readonly chips: string;
   readonly dot: string;
   readonly dot_assistant: string;
   readonly dot_external: string;
@@ -16,11 +10,8 @@ declare const styles: {
   readonly dot_revert: string;
   readonly dot_start: string;
   readonly dot_user: string;
-  readonly empty: string;
   readonly file: string;
   readonly foot: string;
-  readonly head: string;
-  readonly head_button: string;
   readonly hint: string;
   readonly kind: string;
   readonly kind_assistant: string;
@@ -30,9 +21,6 @@ declare const styles: {
   readonly kind_revert: string;
   readonly kind_start: string;
   readonly kind_user: string;
-  readonly menu: string;
-  readonly menu_item: string;
-  readonly menu_path: string;
   readonly more: string;
   readonly panel: string;
   readonly panel_dropping: string;
@@ -49,7 +37,6 @@ declare const styles: {
   readonly snippet: string;
   readonly sub: string;
   readonly timeline: string;
-  readonly title: string;
   readonly when: string;
   readonly window: string;
   readonly window_item: string;

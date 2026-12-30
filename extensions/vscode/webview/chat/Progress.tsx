@@ -11,6 +11,7 @@ import type { ChatModel } from "chattree/ui/model/chat-model";
 import { Icon } from "../icons.tsx";
 import css from "./chat.module.css";
 import { cn } from "../cn.ts";
+import { Button } from "../ui/index.tsx";
 
 type Model = InstanceType<typeof ChatModel>;
 
@@ -79,9 +80,9 @@ function Forwarded({ model }: { model: Model }): JSX.Element | null {
           <span class={css.progress_text}>
             <strong>{q.thread}</strong> is asking: {q.summary}
           </span>
-          <button class="primary" onClick={() => model.openThread(q.thread)}>
+          <Button variant="primary" onClick={() => model.openThread(q.thread)}>
             Go to {q.thread}
-          </button>
+          </Button>
         </div>
       ))}
     </>
@@ -124,9 +125,9 @@ function Line({ model }: { model: Model }): JSX.Element | null {
       <span class={css.progress_text}>
         <strong>Stopped partway.</strong> {stalled}. The model can carry on without anything from you.
       </span>
-      <button class="primary" onClick={() => model.resume()}>
+      <Button variant="primary" onClick={() => model.resume()}>
         Continue
-      </button>
+      </Button>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { GraphModel } from "chattree/ui/model/graph-model";
 import css from "./graph.module.css";
+import { Button } from "../ui/index.tsx";
 
 type Model = InstanceType<typeof GraphModel>;
 
@@ -41,12 +42,12 @@ export function ConfirmDialog({ model }: { model: Model }): JSX.Element | null {
           <p key={i}>{l}</p>
         ))}
         <div class={css.dialog_buttons}>
-          <button class="secondary" ref={cancel} onClick={() => model.cancelDelete()}>
+          <Button variant="secondary" ref={cancel} onClick={() => model.cancelDelete()}>
             Cancel
-          </button>
-          <button class="danger" ref={ok} onClick={() => model.confirmDelete()}>
+          </Button>
+          <Button variant="danger" ref={ok} onClick={() => model.confirmDelete()}>
             {c.confirm}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -101,12 +102,12 @@ export function SwitchDialog({ model }: { model: Model }): JSX.Element | null {
           Do this every time, without asking
         </label>
         <div class={css.dialog_buttons}>
-          <button class="secondary" ref={cancel} onClick={() => model.cancelSwitch()}>
+          <Button variant="secondary" ref={cancel} onClick={() => model.cancelSwitch()}>
             Cancel
-          </button>
-          <button class="primary" onClick={() => model.confirmSwitch(remember)}>
+          </Button>
+          <Button variant="primary" onClick={() => model.confirmSwitch(remember)}>
             Save snapshot and switch
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -141,12 +142,12 @@ export function InitDialog({ model }: { model: Model }): JSX.Element | null {
           <p key={i}>{l}</p>
         ))}
         <div class={css.dialog_buttons}>
-          <button class="secondary" ref={cancel} onClick={() => model.cancelInit()}>
+          <Button variant="secondary" ref={cancel} onClick={() => model.cancelInit()}>
             Cancel
-          </button>
-          <button class="primary" onClick={() => model.confirmInit()}>
+          </Button>
+          <Button variant="primary" onClick={() => model.confirmInit()}>
             {c.confirm}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

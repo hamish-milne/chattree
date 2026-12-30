@@ -14,6 +14,7 @@ import { ConfirmDialog, InitDialog, SwitchDialog } from "./ConfirmDialog.tsx";
 import { RepoPicker } from "./RepoPicker.tsx";
 import css from "./graph.module.css";
 import { cn } from "../cn.ts";
+import { Bar, Button, Empty, Menu, MenuItem } from "../ui/index.tsx";
 
 type Model = InstanceType<typeof GraphModel>;
 
@@ -184,19 +185,19 @@ export function GraphView({ model }: { model: Model }): JSX.Element {
     return (
       <div class={css.graph}>
         <RepoPicker model={model} />
-        <div class={css.graph_empty}>
+        <Empty>
           <p>No conversation yet.</p>
           {model.initializable.value.length > 0 && (
             <>
-              <p class="dim">Start one in a folder of this workspace:</p>
+              <p>Start one in a folder of this workspace:</p>
               {model.initializable.value.map((r) => (
-                <button key={r.id} class="primary" title={r.path} onClick={() => model.initRepo(r.id)}>
+                <Button key={r.id} variant="primary" title={r.path} onClick={() => model.initRepo(r.id)}>
                   Initialize in {r.name}
-                </button>
+                </Button>
               ))}
             </>
           )}
-        </div>
+        </Empty>
         <InitDialog model={model} />
       </div>
     );
@@ -271,18 +272,17 @@ export function GraphView({ model }: { model: Model }): JSX.Element {
       onPointerCancel={(e) => endDrag(e, false)}
     >
       <RepoPicker model={model} />
-      <div class={css.graph_tools}>
-        <button class="secondary" title="Start a new thread from the trunk" onClick={() => model.newThread()}>
-          <Icon name="plus" size={12} />
+      <Bar class={css.graph_tools}>
+        <Button variant="secondary" size="sm" icon="plus" title="Start a new thread from the trunk" onClick={() => model.newThread()}>
           New thread
-        </button>
+        </Button>
         {model.archivedCount.value > 0 && (
           <label class={css.show_archived}>
             <input type="checkbox" checked={model.showArchived.value} onChange={() => model.toggleArchived()} />
             Show archived ({model.archivedCount.value})
           </label>
         )}
-      </div>
+      </Bar>
       <div class={css.graph_scroll} ref={scroller}>
         <div class={css.graph_body} style={{ height: `${layout.rows.length * ROW}px` }}>
           {layout.rows.slice(win.first, win.last).map((r, k) => {
@@ -438,32 +438,22 @@ export function GraphView({ model }: { model: Model }): JSX.Element {
         </div>
       )}
       {menu !== undefined && (
-        <>
-          <div
-            class="menu-scrim"
-            onClick={() => model.closeMenu()}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              model.closeMenu();
-            }}
-          />
-          <div class="menu" role="menu" style={{ left: `${menu.x}px`, top: `${menu.y}px` }}>
-            {model.menuActions.value.map((a) => (
-              <button
-                key={a.id}
-                class={cn("menu-item", a.separator === true && "separated", a.id === "delete" && "danger")}
-                role="menuitem"
-                disabled={!a.enabled}
-                aria-disabled={!a.enabled}
-                title={a.reason}
-                onClick={() => model.act(a.id, menu.commit)}
-              >
-                <span>{a.label}</span>
-                {a.reason !== undefined && <span class="reason">{a.reason}</span>}
-              </button>
-            ))}
-          </div>
-        </>
+        <Menu at={menu} onClose={() => model.closeMenu()}>
+          {model.menuActions.value.map((a) => (
+            <MenuItem
+              key={a.id}
+              separated={a.separator === true}
+              danger={a.id === "delete"}
+              disabled={!a.enabled}
+              aria-disabled={!a.enabled}
+              title={a.reason}
+              detail={a.reason}
+              onClick={() => model.act(a.id, menu.commit)}
+            >
+              {a.label}
+            </MenuItem>
+          ))}
+        </Menu>
       )}
       <ConfirmDialog model={model} />
       <InitDialog model={model} />

@@ -19,6 +19,7 @@ import {
 import type { Form } from "./controls.tsx";
 import css from "./config.module.css";
 import { cn } from "../cn.ts";
+import { Bar, Button } from "../ui/index.tsx";
 
 type Model = InstanceType<typeof ConfigModel>;
 
@@ -92,9 +93,11 @@ export function ConfigView({ model }: { model: Model }): JSX.Element {
         </div>
       </div>
       {model.page.value === "instructions" && !dirty ? (
-        <footer class={cn(css.cf_foot, css.note)}>Instruction changes apply to this thread as soon as you make them.</footer>
+        <Bar as="footer" edge="top" class={cn(css.cf_foot, css.note)}>
+          Instruction changes apply to this thread as soon as you make them.
+        </Bar>
       ) : (
-        <footer class={css.cf_foot}>
+        <Bar as="footer" edge="top" class={css.cf_foot}>
           <input
             class={css.cf_text}
             aria-label="Commit message"
@@ -109,13 +112,13 @@ export function ConfigView({ model }: { model: Model }): JSX.Element {
               {problems} {problems === 1 ? "problem" : "problems"} to fix
             </span>
           )}
-          <button class="secondary" disabled={!dirty} onClick={() => model.revert()}>
+          <Button variant="secondary" disabled={!dirty} onClick={() => model.revert()}>
             Revert
-          </button>
-          <button class="primary" disabled={!dirty || problems > 0} onClick={() => model.save()}>
+          </Button>
+          <Button variant="primary" disabled={!dirty || problems > 0} onClick={() => model.save()}>
             {form.spec.value.saveLabel}
-          </button>
-        </footer>
+          </Button>
+        </Bar>
       )}
     </div>
   );

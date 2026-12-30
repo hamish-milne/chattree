@@ -6,9 +6,9 @@
  */
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { droppedUris, type PanelFile, type PanelRow, type RowKind, type SessionPanelModel } from "chattree/ui/model/session-panel";
-import { Icon } from "../icons.tsx";
+import { droppedUris, type PanelRow, type RowKind, type SessionPanelModel } from "chattree/ui/model/session-panel";
 import { cn } from "../cn.ts";
+import { Bar, BarTitle, Button, Chip, Chips, Empty, IconButton, Menu, MenuItem } from "../ui/index.tsx";
 import css from "./sessions.module.css";
 
 type Model = InstanceType<typeof SessionPanelModel>;
@@ -56,39 +56,21 @@ function Row({ row, model, first, last }: { row: PanelRow; model: Model; first: 
         )}
       </button>
       {row.point !== undefined && (
-        <button
+        <IconButton
           class={css.revert}
+          icon="rewind"
           title={row.kind === "start" ? "Go back to the start of the session" : "Go back to just after this change"}
           aria-label={
             row.kind === "start" ? "Go back to the start of the session" : `Go back to just after this change in ${fileName(row.path)}`
           }
           onClick={() => model.revert(row)}
-        >
-          <Icon name="rewind" size={14} />
-        </button>
+        />
       )}
     </li>
   );
 }
 
 const fileName = (path: string): string => path.split("/").at(-1) ?? path;
-
-function Chip({ file, model, only }: { file: PanelFile; model: Model; only: boolean }): JSX.Element {
-  return (
-    <li class={cn(css.chip, !file.open && css.chip_closed)} title={file.path}>
-      <Icon name="file" size={12} />
-      <span class={css.chip_name}>{file.name}</span>
-      <button
-        class={css.chip_x}
-        aria-label={only ? `Remove ${file.name} and forget the session` : `Take ${file.name} out of the session`}
-        title={only ? "Forget this session" : "Take this file out of the session"}
-        onClick={() => model.remove(file.path)}
-      >
-        <Icon name="x" size={12} />
-      </button>
-    </li>
-  );
-}
 
 export function SessionsView({ model }: { model: Model }): JSX.Element {
   // The times shown are as old as the last state: look again while the panel is open.
@@ -128,10 +110,8 @@ export function SessionsView({ model }: { model: Model }): JSX.Element {
         model.drop(e.dataTransfer === null ? [] : droppedUris(e.dataTransfer));
       }}
     >
-      <header class={css.head}>
-        <span class={css.title} title={s.active}>
-          {s.active === undefined ? "Edit session" : fileName(s.active)}
-        </span>
+      <Bar>
+        <BarTitle title={s.active}>{s.active === undefined ? "Edit session" : fileName(s.active)}</BarTitle>
         {s.session !== undefined && (
           <span class={css.sub}>
             {s.rows.length - 1 + s.hidden} {s.rows.length - 1 + s.hidden === 1 ? "row" : "rows"}
@@ -139,17 +119,15 @@ export function SessionsView({ model }: { model: Model }): JSX.Element {
           </span>
         )}
         {s.session !== undefined && (
-          <button class={css.head_button} title="Forget this session" aria-label="Forget this session" onClick={() => model.forget()}>
-            <Icon name="trash" size={14} />
-          </button>
+          <IconButton icon="trash" title="Forget this session" aria-label="Forget this session" onClick={() => model.forget()} />
         )}
-      </header>
+      </Bar>
 
       {s.session === undefined ? (
-        <div class={css.empty}>
+        <Empty>
           <p>{s.active === undefined ? "Open a file to see its edit session." : "No edits yet in this file."}</p>
           <p>A session starts with the first change. The changes in it are what a next edit is made from.</p>
-        </div>
+        </Empty>
       ) : (
         <div class={css.scroll}>
           <ol class={css.timeline}>
@@ -173,50 +151,55 @@ export function SessionsView({ model }: { model: Model }): JSX.Element {
       )}
 
       {s.session !== undefined && (
-        <footer class={css.foot}>
-          <ul class={css.chips} aria-label="Files in the session">
+        <Bar as="footer" edge="top" class={css.foot}>
+          <Chips label="Files in the session">
             {s.files.map((f) => (
-              <Chip key={f.path} file={f} model={model} only={s.files.length === 1} />
+              <Chip
+                key={f.path}
+                icon="file"
+                dim={!f.open}
+                title={f.path}
+                removeLabel={s.files.length === 1 ? `Remove ${f.name} and forget the session` : `Take ${f.name} out of the session`}
+                onRemove={() => model.remove(f.path)}
+              >
+                {f.name}
+              </Chip>
             ))}
-          </ul>
+          </Chips>
           <div class={css.add}>
-            <button
-              class={css.add_button}
+            <Button
+              size="sm"
+              icon="plus"
               disabled={!model.canAdd.value}
               title={reason ?? "Add an open file to this session"}
               aria-haspopup="listbox"
               aria-expanded={model.menuOpen.value}
               onClick={() => model.toggleMenu()}
             >
-              <Icon name="plus" size={14} />
-              <span>Add file</span>
-            </button>
+              Add file
+            </Button>
             {model.menuOpen.value && (
-              <>
-                <div class="menu-scrim" onClick={() => model.closeMenu()} />
-                <div class={css.menu} role="listbox" aria-label="Open files">
-                  {s.addable.map((f) => (
-                    <button
-                      key={f.path}
-                      class={css.menu_item}
-                      role="option"
-                      aria-selected={false}
-                      title={f.path}
-                      onClick={() => model.add(f.path)}
-                    >
-                      <Icon name="file" size={12} />
-                      <span>{f.name}</span>
-                      <span class={css.menu_path}>{f.path}</span>
-                    </button>
-                  ))}
-                </div>
-              </>
+              <Menu placement="above" role="listbox" label="Open files" onClose={() => model.closeMenu()}>
+                {s.addable.map((f) => (
+                  <MenuItem
+                    key={f.path}
+                    role="option"
+                    aria-selected={false}
+                    lead="file"
+                    detail={f.path}
+                    title={f.path}
+                    onClick={() => model.add(f.path)}
+                  >
+                    {f.name}
+                  </MenuItem>
+                ))}
+              </Menu>
             )}
           </div>
           <p class={css.hint}>
             {reason !== undefined && s.addable.length > 0 ? reason : "Or drag files here (hold Shift when dragging from the explorer)."}
           </p>
-        </footer>
+        </Bar>
       )}
     </div>
   );
