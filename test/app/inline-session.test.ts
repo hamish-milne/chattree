@@ -52,7 +52,7 @@ describe("InlineSession", () => {
     s.edited("a.ts", "f(", "f(oo");
     s.edited("b.ts", "1", "12");
     assert.deepEqual(
-      s.history.changes(0).map((c) => [c.path, c.source]),
+      s.session.changes(0).map((c) => [c.path, c.source]),
       [
         ["a.ts", "suggestion"],
         ["b.ts", "user"],
@@ -66,5 +66,20 @@ describe("InlineSession", () => {
     await s.suggest({ path: "a.ts", text: "f(", cursor: 2 }, "auto");
     await s.suggest({ path: "a.ts", text: "f(o", cursor: 3 }, "complete");
     assert.equal(f.seen.length, 2);
+  });
+
+  it("begins again on reset: a new session, no recent changes, nothing on show", async () => {
+    const f = fake([{ start: 2, end: 2, text: "oo" }]);
+    const s = new InlineSession(f.service, { now: () => 0 });
+    await s.suggest({ path: "a.ts", text: "f(", cursor: 2 }, "auto");
+    s.edited("a.ts", "f(", "f(x");
+    const old = s.session;
+    s.reset();
+    assert.equal(old.state, "closed");
+    assert.notEqual(s.session.id, old.id);
+    assert.deepEqual(s.session.changes(0), []);
+    await s.suggest({ path: "a.ts", text: "f(", cursor: 2 }, "auto");
+    assert.equal(f.seen.length, 2, "what was on show is not used to answer");
+    assert.deepEqual(f.seen[1]?.changes, []);
   });
 });

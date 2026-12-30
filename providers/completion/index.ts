@@ -8,3 +8,4 @@ export * from "./instruct-tools.ts";
 export * from "./notes.ts";
 export * from "./suggest.ts";
 export * from "./history.ts";
+export * from "./session.ts";

@@ -742,11 +742,11 @@ describe("the run", () => {
     );
   });
 
-  test("an answer that undoes the change is left out of what is shown, and counted; the keep arms say not to", async () => {
+  test("an answer that undoes the change is left out of what is shown, and counted", async () => {
     const samples = await runExecSamples({
       ...plan,
       targets: [{ label: "undo", format: "instruct", model: "chat-undo" }],
-      arms: ["instruct-edit", "instruct-edit+keep", "instruct"],
+      arms: ["instruct-edit", "instruct"],
     });
     const edit = samples.filter((x) => x.arm === "instruct-edit");
     const undone = edit.filter((x) => x.reverted === true);
@@ -754,10 +754,6 @@ describe("the run", () => {
     // Undoing a rename can still run (the old name is as good as the new), which is why the count is its own column; nothing is left to show.
     assert.ok(undone.every((x) => x.shownVerdict !== undefined && x.shownVerdict !== "pass"));
     assert.ok(samples.filter((x) => x.arm === "instruct").every((x) => x.reverted === false));
-    const keeps = chatBodies.filter(
-      (b) => b["model"] === "chat-undo" && JSON.stringify(b["messages"]).includes("never write a line that undoes one"),
-    );
-    assert.equal(keeps.length, plan.edits.length, "only the +keep arm says it");
     const row = execRowFor("undo", "instruct-edit", "all", samples);
     assert.equal(row.reverted, `${Math.round((100 * undone.length) / row.n)}%`);
     assert.match(summarizeExec(samples).markdown, /undoes edit/);

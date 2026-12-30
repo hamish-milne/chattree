@@ -94,8 +94,6 @@ export type ExecArm =
   | "instruct-complete-think"
   | "instruct-edit"
   | "instruct-next-edit"
-  | "instruct-edit+keep"
-  | "instruct-next-edit+keep"
   | "instruct-edit-think"
   | "instruct-next-edit-think";
 export type ExecTaskKind = ExecKind | "rename" | "call-site";
@@ -127,9 +125,7 @@ export const EDIT_ARMS: readonly ExecArm[] = [
  * the arms differ in how the task is framed, and `-think` gives the model a small thinking budget first (a model whose template cannot think
  * ignores it). The fill-in tasks: `instruct` (task `auto`: the person has paused), `instruct-complete` (a command for the text at the cursor),
  * `+files`, `+notes` (in the notes block) and `+notes-near` (also said again above the task) as for the other formats, with `auto`. The edit tasks,
- * each with the recent change in the log of changes: `instruct-edit` (`auto`) and `instruct-next-edit` (a command for what else must change);
- * `+keep` adds a line to the system prompt that the changes are meant and must not be undone, to see whether it lowers how often an answer
- * undoes the change (the "undoes edit" column; `suggest()` leaves such edits out of what is shown either way).
+ * each with the recent change in the log of changes: `instruct-edit` (`auto`) and `instruct-next-edit` (a command for what else must change).
  * Whether the answer used an insertion is recorded: an edit task should get none.
  */
 export const INSTRUCT_ARMS: readonly ExecArm[] = [
@@ -142,8 +138,6 @@ export const INSTRUCT_ARMS: readonly ExecArm[] = [
   "instruct+notes-near",
   "instruct-edit",
   "instruct-next-edit",
-  "instruct-edit+keep",
-  "instruct-next-edit+keep",
   "instruct-edit-think",
   "instruct-next-edit-think",
 ];
@@ -181,7 +175,6 @@ export function instructEditRequestFor(task: ExecEditTask, arm: ExecArm): Instru
     cursor: task.cursor,
     kind: arm.startsWith("instruct-next-edit") ? "next_edit" : "auto",
     changes: [{ ...task.recent, source: "user" as const }],
-    ...(arm.endsWith("+keep") ? { keepChanges: true } : {}),
   };
 }
 const isEditArm = (arm: ExecArm): boolean => EDIT_ARMS.includes(arm);
@@ -250,8 +243,6 @@ export function requestFor(task: ExecFimTask, arm: ExecArm): FimRequest | undefi
     case "instruct-think":
     case "instruct-complete-think":
     case "instruct-next-edit":
-    case "instruct-edit+keep":
-    case "instruct-next-edit+keep":
     case "instruct-edit-think":
     case "instruct-next-edit-think":
       break;
@@ -552,7 +543,6 @@ export async function runExecSamples(
               files: request.files,
               notes: request.notes,
               remindNotes: request.remindNotes,
-              keepChanges: request.keepChanges,
               changes: request.changes,
             };
             const r = await suggest(input, targetOf(target, formatId, arm, plan.editTokens));

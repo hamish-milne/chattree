@@ -42,8 +42,6 @@ export interface InstructRequest {
   /** Conventions of the project, and whether to say them once more just above the task, where the model reads them last. */
   notes?: string | undefined;
   remindNotes?: boolean | undefined;
-  /** Whether the system prompt says the changes are meant and are to be carried through the file, never undone (when there are changes). */
-  keepChanges?: boolean | undefined;
   /** Other files, whole, most relevant first. */
   files?: readonly ContextFile[] | undefined;
   /** The person's changes, oldest first. */
@@ -181,10 +179,6 @@ const diffBlock = (c: InstructChange): string => {
   return `<changes path="${c.path}" source="${c.source ?? "user"}">\n${side(c.original, "-", c.start)}${side(c.updated, "+", c.start)}</changes>\n`;
 };
 
-/** Said when asked: a model that sees a half-made rename may put the old name back on the line just changed. */
-export const INSTRUCT_KEEP =
-  "\n\nThe person's recent changes are what they meant to do, even where the rest of the file does not agree with them yet. Carry them through to the rest of the file; never write a line that undoes one.";
-
 export function renderInstruct(req: InstructRequest): RenderedInstruct {
   const lines = req.text.split("\n");
   const starts = lineStarts(req.text);
@@ -218,7 +212,7 @@ export function renderInstruct(req: InstructRequest): RenderedInstruct {
       : ` lines="${req.selection.start === req.selection.end ? req.selection.start : `${req.selection.start}-${req.selection.end}`}"`;
   parts.push(req.kind === "rewrite" ? `<task kind="rewrite"${sel}>${req.instruction ?? ""}</task>` : `<task kind="${req.kind}"/>`);
   return {
-    system: req.keepChanges === true && (req.changes?.length ?? 0) > 0 ? INSTRUCT_SYSTEM + INSTRUCT_KEEP : INSTRUCT_SYSTEM,
+    system: INSTRUCT_SYSTEM,
     user: parts.join(""),
     shown: windows,
     lineCount: lines.length,

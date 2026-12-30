@@ -39,8 +39,6 @@ export interface SuggestInput {
   notes?: string | undefined;
   /** For the instruct format: the notes are said again just above the task. */
   remindNotes?: boolean | undefined;
-  /** For the instruct format: the prompt says the changes are meant, and are to be carried through the file, not undone. */
-  keepChanges?: boolean | undefined;
   signal?: AbortSignal | undefined;
 }
 
@@ -265,7 +263,6 @@ async function suggestInstruct(f: InstructFormat, input: SuggestInput, target: S
     selection: input.selection,
     notes: input.notes,
     remindNotes: input.remindNotes,
-    keepChanges: input.keepChanges,
     files: input.files,
     changes: input.changes,
   });

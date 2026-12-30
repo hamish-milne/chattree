@@ -1,0 +1,125 @@
+/**
+ * An edit session: the person's edits to a set of files as the editor reports them (the text of a file before a change and after it), kept in
+ * order in a ledger, and the short window of the latest of them that a next-edit format is shown (`changes`). The two are apart because they
+ * have different jobs: the window forgets, by count and by age, so that a prompt is made of what the person is doing now; the ledger keeps
+ * what happened, for a timeline and, later, for going back to a point in it.
+ *
+ * Typing in one place is one change, not one for every key; an edit that undoes the last is no change; a change a suggestion made says so
+ * (`source`), because a format treats it differently from a direction the person gave. A session is `active` (it takes the edits it is told of),
+ * `paused` (it keeps what it has and takes no more: its files are not open) or `closed` (finished: it has nothing and takes nothing, and a closed
+ * session is a deleted one). Nothing here knows the editor, the disk or which files belong to which session.
+ */
+import { recentChangeOf } from "./history.ts";
+import type { InstructChange } from "./instruct.ts";
+
+/** One change in a ledger: the file before the first edit of it, and after the last. */
+export interface LedgerEntry {
+  /** From 1, in the order the changes were first made, and never reused in a session. */
+  id: number;
+  path: string;
+  before: string;
+  after: string;
+  /** When the last edit of the change was made (ms). */
+  at: number;
+  source: InstructChange["source"];
+}
+
+export interface EditSessionOptions {
+  /** Default: a random id. */
+  id?: string | undefined;
+  /** How many of the latest changes the window holds (default 8). */
+  max?: number | undefined;
+  /** A change this long after the last, or later, is a new one even in the same place (default 2,000 ms). */
+  mergeMs?: number | undefined;
+  /** A change older than this is not in the window (default ten minutes). */
+  maxAgeMs?: number | undefined;
+  /** How many changes the ledger keeps before it lets the oldest go (default 10,000). */
+  keep?: number | undefined;
+}
+
+export type EditSessionState = "active" | "paused" | "closed";
+
+export class EditSession {
+  readonly id: string;
+  readonly #entries: LedgerEntry[] = [];
+  readonly #max: number;
+  readonly #mergeMs: number;
+  readonly #maxAgeMs: number;
+  readonly #keep: number;
+  #state: EditSessionState = "active";
+  #next = 1;
+
+  constructor(o: EditSessionOptions = {}) {
+    this.id = o.id ?? crypto.randomUUID();
+    this.#max = o.max ?? 8;
+    this.#mergeMs = o.mergeMs ?? 2000;
+    this.#maxAgeMs = o.maxAgeMs ?? 600_000;
+    this.#keep = o.keep ?? 10_000;
+  }
+
+  get state(): EditSessionState {
+    return this.#state;
+  }
+
+  /** Stop taking edits, keeping what there is. Has no effect on a closed session. */
+  pause(): void {
+    if (this.#state === "active") this.#state = "paused";
+  }
+
+  /** Take edits again. Has no effect on a closed session. */
+  resume(): void {
+    if (this.#state === "paused") this.#state = "active";
+  }
+
+  /** Finish: the ledger is emptied and nothing more is taken. */
+  close(): void {
+    this.#entries.length = 0;
+    this.#state = "closed";
+  }
+
+  /** Everything the session kept, oldest first. */
+  get ledger(): readonly LedgerEntry[] {
+    return this.#entries;
+  }
+
+  /**
+   * The file `path` went from `before` to `after` at time `at` (ms); `source` says who changed it (default: the person). Returns whether the
+   * session took it: not when it is paused or closed, nor when nothing changed.
+   */
+  record(path: string, before: string, after: string, at: number, source: InstructChange["source"] = "user"): boolean {
+    if (this.#state !== "active" || before === after) return false;
+    const last = this.#entries.at(-1);
+    if (last !== undefined && last.path === path && last.source === source && at - last.at < this.#mergeMs && last.after === before) {
+      const was = recentChangeOf(path, last.before, last.after);
+      const step = recentChangeOf(path, before, after);
+      // The edit is a continuation if it is in, or next to, the lines the last change left: typing on, and not an edit elsewhere.
+      const near = step.start <= was.end + 1 && step.end >= was.start - 1;
+      if (near) {
+        if (last.before === after) this.#entries.pop();
+        else this.#entries[this.#entries.length - 1] = { ...last, after, at };
+        return true;
+      }
+    }
+    this.#entries.push({ id: this.#next++, path, before, after, at, source });
+    while (this.#entries.length > this.#keep) this.#entries.shift();
+    return true;
+  }
+
+  /** The window: the latest changes, still worth showing as of `now`, oldest first. */
+  changes(now: number): InstructChange[] {
+    return this.#entries
+      .slice(-this.#max)
+      .filter((e) => now - e.at <= this.#maxAgeMs)
+      .map((e) => ({ ...recentChangeOf(e.path, e.before, e.after), source: e.source }));
+  }
+
+  /** The text of the file as it was before the latest change in it that the window holds, for a format that is shown both. */
+  before(path: string): string | undefined {
+    return this.#entries.slice(-this.#max).findLast((e) => e.path === path)?.before;
+  }
+
+  /** Forget the window and everything before it, and keep taking edits: the session as if it had just begun. */
+  clear(): void {
+    this.#entries.length = 0;
+  }
+}

@@ -1,11 +1,11 @@
 /**
- * What an editor needs between its events and `CompletionService`: the person's edits as they happen go into a history, a suggestion that is
+ * What an editor needs between its events and `CompletionService`: the person's edits as they happen go into an edit session, a suggestion that is
  * shown is kept so that typing it out leaves the rest on screen without another request, and a suggestion that was taken is added to the
- * history as the suggestion's own change (a next edit should not be made from a change the model itself made as if the person had asked
+ * session as the suggestion's own change (a next edit should not be made from a change the model itself made as if the person had asked
  * for it). Nothing here knows the editor: the VS Code extension (`extensions/vscode/src/completions.ts`) feeds it and shows what it returns.
  */
 import {
-  EditHistory,
+  EditSession,
   advanceSuggestion,
   applyEdits,
   type ContextFile,
@@ -25,7 +25,8 @@ export interface DocState {
 
 export interface InlineSessionOptions {
   now?: (() => number) | undefined;
-  history?: EditHistory | undefined;
+  /** The session the edits go into; default: a new one. */
+  session?: EditSession | undefined;
   repo?: string | undefined;
   /** Other files and notes that go with a request for this file; none by default. */
   files?: ((path: string) => readonly ContextFile[] | undefined) | undefined;
@@ -41,7 +42,7 @@ export interface AskOptions {
 
 export class InlineSession {
   readonly #service: Pick<CompletionService, "suggest">;
-  readonly #history: EditHistory;
+  #session: EditSession;
   readonly #o: InlineSessionOptions;
   /** The last suggestion made for a pause, and the document it was made for. */
   #shown: { suggestion: Suggestion; doc: DocState } | undefined;
@@ -49,11 +50,19 @@ export class InlineSession {
   constructor(service: Pick<CompletionService, "suggest">, o: InlineSessionOptions = {}) {
     this.#service = service;
     this.#o = o;
-    this.#history = o.history ?? new EditHistory();
+    this.#session = o.session ?? new EditSession();
   }
 
-  get history(): EditHistory {
-    return this.#history;
+  /** The session the edits are going into now; `reset` replaces it, so do not keep it. */
+  get session(): EditSession {
+    return this.#session;
+  }
+
+  /** Close the session and begin another: the next suggestion is made from no recent changes, and what was shown is not shown any longer. */
+  reset(): void {
+    this.#session.close();
+    this.#session = new EditSession();
+    this.#shown = undefined;
   }
 
   readonly #now = (): number => (this.#o.now ?? Date.now)();
@@ -71,7 +80,7 @@ export class InlineSession {
       shown.doc.text === before &&
       shown.suggestion.edits.length > 0 &&
       applyEdits(before, shown.suggestion.edits) === after;
-    this.#history.record(path, before, after, this.#now(), taken ? "suggestion" : "user");
+    this.#session.record(path, before, after, this.#now(), taken ? "suggestion" : "user");
   }
 
   /** A suggestion that was shown was dismissed: the next one is not to be made from a state that includes it. */
@@ -91,7 +100,7 @@ export class InlineSession {
         return kept;
       }
     }
-    const changes: InstructChange[] = this.#history.changes(this.#now());
+    const changes: InstructChange[] = this.#session.changes(this.#now());
     const made = await this.#service.suggest({
       mode,
       path: doc.path,
@@ -101,7 +110,7 @@ export class InlineSession {
       instruction: o.instruction,
       selection: o.selection,
       changes,
-      before: this.#history.before(doc.path),
+      before: this.#session.before(doc.path),
       files: this.#o.files?.(doc.path),
       notes: this.#o.notes?.(doc.path),
       signal: o.signal,
