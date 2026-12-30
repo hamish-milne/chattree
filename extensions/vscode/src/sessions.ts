@@ -26,7 +26,19 @@ const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n =
 
 export function registerSessions(context: vscode.ExtensionContext, log: vscode.LogOutputChannel, deps: SessionsDeps) {
   const registry = (): SessionRegistry | undefined => deps.inline()?.sessions;
-  const root = (): vscode.Uri | undefined => vscode.workspace.workspaceFolders?.[0]?.uri;
+  /**
+   * The file a session path names. A path is as the editor's `asRelativePath` gives it: from the folder (with several folders, from its name),
+   * or the whole path for a file outside every folder. A path that does not start with a folder's name is tried in the first folder.
+   */
+  const resolve = (path: string): vscode.Uri | undefined => {
+    if (path.startsWith("/") || /^[a-zA-Z]:[\\/]/.test(path)) return vscode.Uri.file(path);
+    const folders = vscode.workspace.workspaceFolders ?? [];
+    const [head = "", ...rest] = path.split("/");
+    const named = folders.length > 1 ? folders.find((f) => f.name === head) : undefined;
+    if (named !== undefined) return vscode.Uri.joinPath(named.uri, ...rest);
+    const first = folders[0]?.uri;
+    return first === undefined ? undefined : vscode.Uri.joinPath(first, path);
+  };
   const activePath = (): { path: string; uri: vscode.Uri } | undefined => {
     const uri = vscode.window.activeTextEditor?.document.uri;
     const path = uri === undefined ? undefined : deps.pathOf(uri);
@@ -42,10 +54,10 @@ export function registerSessions(context: vscode.ExtensionContext, log: vscode.L
       if (total >= TOTAL_CHARS) break;
       const open = vscode.workspace.textDocuments.find((d) => deps.pathOf(d.uri) === p);
       let text: string | undefined = open?.getText();
-      const base = root();
-      if (text === undefined && base !== undefined) {
+      const uri = text === undefined ? resolve(p) : undefined;
+      if (uri !== undefined) {
         try {
-          text = new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(base, p)));
+          text = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));
         } catch {
           text = undefined;
         }
@@ -96,8 +108,7 @@ export function registerSessions(context: vscode.ExtensionContext, log: vscode.L
   /** The file's URI: an open file's own, else the file in the workspace folder that the path is relative to. */
   const uriOf = (path: string): vscode.Uri | undefined => {
     const open = vscode.workspace.textDocuments.find((d) => deps.pathOf(d.uri) === path);
-    const base = root();
-    return open?.uri ?? (base === undefined ? undefined : vscode.Uri.joinPath(base, path));
+    return open?.uri ?? resolve(path);
   };
 
   /** Put a file in a session, after asking if that deletes a session of its own that has changes. Returns whether it was done. */

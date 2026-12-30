@@ -131,6 +131,30 @@ export class SessionRegistry {
     if (last !== undefined && last.after !== text) s.record(path, last.after, text, this.#now(), "external");
   }
 
+  /**
+   * The editor moved a file, or a folder (every file in it): its session, if it has one, follows it to the new name, with its history. If the
+   * new name had a session (a file the move replaced), that session's file is taken out of it, as that file is gone.
+   * Returns whether anything moved.
+   */
+  async rename(from: string, to: string): Promise<boolean> {
+    if (from === to) return false;
+    const moved = (p: string): string | undefined =>
+      p === from ? to : p.startsWith(`${from}/`) ? `${to}${p.slice(from.length)}` : undefined;
+    const paths = [...this.#owner.keys()].filter((p) => moved(p) !== undefined);
+    for (const p of paths) {
+      const n = moved(p);
+      const h = this.#owner.get(p);
+      if (n === undefined || h === undefined) continue;
+      if (this.#owner.has(n)) await this.remove(n);
+      h.session.rename(p, n);
+      this.#owner.delete(p);
+      this.#owner.set(n, h);
+      if (this.#open.delete(p)) this.#open.add(n);
+    }
+    if (paths.length > 0) this.#emit();
+    return paths.length > 0;
+  }
+
   /** The editor closed the file. When none of a session's files is open, the session is paused. */
   closed(path: string): void {
     this.#open.delete(path);

@@ -37,6 +37,8 @@ export interface EditSessionOptions {
   maxAgeMs?: number | undefined;
   /** How many changes the ledger keeps before it lets the oldest go (default 10,000). */
   keep?: number | undefined;
+  /** How many characters the ledger keeps, in the text after each change (default 20 million: tens of megabytes), before it lets the oldest go. */
+  keepChars?: number | undefined;
 }
 
 /** A file joining a session or leaving it by being added or removed, and where in the ledger that was: after the change with id `after` (0: before all). */
@@ -50,7 +52,7 @@ export interface MemberEvent {
 /** What going back to a point does to each file that is not already as it was then; or why it cannot be done. */
 export type RevertPlan = { ok: true; files: { path: string; from: string; to: string }[] } | { ok: false; path: string; reason: string };
 
-export type SessionChange = "edit" | "files" | "state";
+export type SessionChange = "edit" | "files" | "state" | "renaming" | "renamed";
 
 export type EditSessionState = "active" | "paused" | "closed";
 
@@ -61,6 +63,9 @@ export class EditSession {
   readonly #mergeMs: number;
   readonly #maxAgeMs: number;
   readonly #keep: number;
+  readonly #keepChars: number;
+  /** The renames so far, oldest first. */
+  readonly #renames: { from: string; to: string }[] = [];
   #state: EditSessionState = "active";
   readonly #files = new Set<string>();
   readonly #events: MemberEvent[] = [];
@@ -77,6 +82,7 @@ export class EditSession {
     this.#mergeMs = o.mergeMs ?? 2000;
     this.#maxAgeMs = o.maxAgeMs ?? 600_000;
     this.#keep = o.keep ?? 10_000;
+    this.#keepChars = o.keepChars ?? 20_000_000;
   }
 
   /** A session as it was kept: the ledger (as `ledger` gave it) and the state. The changes in it count as drained. */
@@ -93,6 +99,7 @@ export class EditSession {
     const s = new EditSession({ ...o, id: kept.id });
     for (const f of kept.files) s.#files.add(f);
     s.#entries.push(...kept.entries.slice(-s.#keep));
+    s.#trim();
     s.#next = (s.#entries.at(-1)?.id ?? 0) + 1;
     s.#drained = s.#next - 1;
     s.#sealed = s.#drained;
@@ -240,8 +247,54 @@ export class EditSession {
     }
     this.#files.add(path);
     this.#entries.push({ id: this.#next++, path, before, after, at, source });
-    while (this.#entries.length > this.#keep) this.#entries.shift();
+    this.#trim();
     this.#notify("edit");
+    return true;
+  }
+
+  /** Let the oldest changes go while there are too many, or they hold too much text (each holds the file as it was after it). */
+  #trim(): void {
+    while (this.#entries.length > this.#keep) this.#entries.shift();
+    let chars = this.#entries.reduce((n, e) => n + e.after.length, 0);
+    while (chars > this.#keepChars && this.#entries.length > 1) chars -= this.#entries.shift()?.after.length ?? 0;
+  }
+
+  /** The renames made, oldest first. */
+  get renames(): readonly { from: string; to: string }[] {
+    return this.#renames;
+  }
+
+  /**
+   * A file, or every file in a folder, has a new name (the editor moved it): its changes, its place in the session and its joins and leaves go
+   * with it. Whoever writes the session down is told before (`renaming`, to write what is settled under the old name) and after (`renamed`).
+   * Returns whether anything here had that name.
+   */
+  rename(from: string, to: string): boolean {
+    const moved = (p: string): string | undefined =>
+      p === from ? to : p.startsWith(`${from}/`) ? `${to}${p.slice(from.length)}` : undefined;
+    if (from === to || this.#state === "closed") return false;
+    const had = [...this.#files].some((p) => moved(p) !== undefined) || this.#entries.some((e) => moved(e.path) !== undefined);
+    if (!had) return false;
+    this.#notify("renaming");
+    for (const p of [...this.#files]) {
+      const n = moved(p);
+      if (n !== undefined) {
+        this.#files.delete(p);
+        this.#files.add(n);
+      }
+    }
+    for (let i = 0; i < this.#entries.length; i++) {
+      const e = this.#entries[i];
+      const n = e === undefined ? undefined : moved(e.path);
+      if (e !== undefined && n !== undefined) this.#entries[i] = { ...e, path: n };
+    }
+    for (let i = 0; i < this.#events.length; i++) {
+      const e = this.#events[i];
+      const n = e === undefined ? undefined : moved(e.path);
+      if (e !== undefined && n !== undefined) this.#events[i] = { ...e, path: n };
+    }
+    this.#renames.push({ from, to });
+    this.#notify("renamed");
     return true;
   }
 

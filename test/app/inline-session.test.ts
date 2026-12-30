@@ -67,6 +67,18 @@ describe("InlineSession", () => {
     );
   });
 
+  it("records a change the editor read from disk as from outside, but not a suggestion taken on a file that was not unsaved", async () => {
+    const f = fake([{ start: 2, end: 2, text: "oo" }]);
+    const s = new InlineSession(f.service, { now: () => 0 });
+    await s.suggest({ path: "a.ts", text: "f(", cursor: 2 }, "auto");
+    // A suggestion taken: the editor may say the file is not unsaved, and it is still the suggestion's.
+    assert.equal(s.edited("a.ts", "f(", "f(oo", true), "assistant");
+    // Read again from disk: from outside.
+    assert.equal(s.edited("a.ts", "f(oo", "f(oo)\nmore", true), "external");
+    // Typing is the person's.
+    assert.equal(s.edited("a.ts", "f(oo)\nmore", "f(oo)\nmore!", false), "user");
+  });
+
   it("records a part of a suggestion taken as the suggestion's, typing a character as the person's, and keeps the rest on show", async () => {
     const f = fake([{ start: 2, end: 2, text: "oo bar baz" }]);
     const s = new InlineSession(f.service, { now: () => 0 });

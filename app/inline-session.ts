@@ -69,9 +69,9 @@ export class InlineSession {
    * A file changed: `before` and `after` are its whole text. Returns who the change is recorded as. A change that is the suggestion on show
    * taken (all of it, or a part: the editor takes a word at a time) is the suggestion's, and what is left of it stays on show; one character
    * of it typed is the person's, and it stays on show too (the editor shrinks the ghost text). Whatever else it is, what was on show is not
-   * any longer.
+   * any longer. `reloaded`: the editor read the file again from disk.
    */
-  edited(path: string, before: string, after: string): "user" | "assistant" | "revert" {
+  edited(path: string, before: string, after: string, reloaded = false): "user" | "assistant" | "external" | "revert" {
     const shown = this.#shown;
     this.#shown = undefined;
     const marked = this.#marked.get(path);
@@ -103,8 +103,11 @@ export class InlineSession {
         }
       }
     }
-    this.#sessions.edited(path, before, after, source);
-    return source;
+    // Not the person's and not a suggestion taken: if the editor says the file was read again from disk (a thread or a checkout wrote it), it is
+    // from outside. A suggestion is checked first, as taking one on a clean file is no reading from disk.
+    const recorded = source === "user" && reloaded ? "external" : source;
+    this.#sessions.edited(path, before, after, recorded);
+    return recorded;
   }
 
   /**

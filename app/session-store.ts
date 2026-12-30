@@ -38,6 +38,7 @@ type Line =
   | { t: "file"; path: string; text: string }
   | { t: "change"; id: number; path: string; at: number; source: Source; line: number; del: string[]; ins: string[] }
   | { t: "member"; path: string; in: boolean; at?: number; after?: number }
+  | { t: "rename"; from: string; to: string }
   | { t: "state"; state: "active" | "paused" };
 
 const lineSchema = Type.Unsafe<Line>(
@@ -60,6 +61,7 @@ const lineSchema = Type.Unsafe<Line>(
       del: Type.Array(Type.String()),
       ins: Type.Array(Type.String()),
     }),
+    Type.Object({ t: Type.Literal("rename"), from: Type.String(), to: Type.String() }),
     Type.Object({
       t: Type.Literal("member"),
       path: Type.String(),
@@ -158,6 +160,8 @@ export class SessionStore {
         written.add(e.path);
       }
     };
+    /** How many of the session's renames are written. */
+    let renamesWritten = kept === undefined ? 0 : session.renames.length;
     /** How many of the session's joins and leaves (by being added and removed) are written. */
     let eventsWritten = kept === undefined ? 0 : session.events.length;
     /** The joins and leaves since the last: after the changes made before them, which a leave must come after. */
@@ -216,6 +220,31 @@ export class SessionStore {
       else if (what === "state") {
         settle(true);
         writer.write({ t: "state", state: session.state } satisfies Line);
+      } else if (what === "renaming") {
+        // What has settled is written under the name it had.
+        settle(true);
+        members();
+      } else if (what === "renamed") {
+        for (const r of session.renames.slice(renamesWritten)) {
+          writer.write({ t: "rename", from: r.from, to: r.to } satisfies Line);
+          const moved = (p: string): string | undefined =>
+            p === r.from ? r.to : p.startsWith(`${r.from}/`) ? `${r.to}${p.slice(r.from.length)}` : undefined;
+          for (const [p, text] of [...texts]) {
+            const n = moved(p);
+            if (n !== undefined) {
+              texts.delete(p);
+              texts.set(n, text);
+            }
+          }
+          for (const p of [...written]) {
+            const n = moved(p);
+            if (n !== undefined) {
+              written.delete(p);
+              written.add(n);
+            }
+          }
+        }
+        renamesWritten = session.renames.length;
       } else if (what === "files") {
         // A leave is written after the changes the file made, which are settled first.
         settle(true);
@@ -254,7 +283,32 @@ export class SessionStore {
     for (const r of rest) {
       if (r.t === "file") texts.set(r.path, r.text);
       else if (r.t === "state") state = r.state;
-      else if (r.t === "member") {
+      else if (r.t === "rename") {
+        const moved = (p: string): string | undefined =>
+          p === r.from ? r.to : p.startsWith(`${r.from}/`) ? `${r.to}${p.slice(r.from.length)}` : undefined;
+        for (const [p, text] of [...texts]) {
+          const n = moved(p);
+          if (n !== undefined) {
+            texts.delete(p);
+            texts.set(n, text);
+          }
+        }
+        for (const p of [...files]) {
+          const n = moved(p);
+          if (n !== undefined) {
+            files.delete(p);
+            files.add(n);
+          }
+        }
+        entries.forEach((x, i) => {
+          const n = moved(x.path);
+          if (n !== undefined) entries[i] = { ...x, path: n };
+        });
+        events.forEach((x, i) => {
+          const n = moved(x.path);
+          if (n !== undefined) events[i] = { ...x, path: n };
+        });
+      } else if (r.t === "member") {
         if (r.in) files.add(r.path);
         else files.delete(r.path);
         if (r.at !== undefined && r.after !== undefined) events.push({ path: r.path, in: r.in, at: r.at, after: r.after });

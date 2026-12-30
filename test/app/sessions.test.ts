@@ -124,6 +124,27 @@ describe("SessionRegistry", () => {
     assert.equal(r.sessionOf("a.ts")?.ledger.length, 1);
   });
 
+  it("follows a moved file, or folder, with its history; and drops the session of a file the move replaced", async () => {
+    const r = new SessionRegistry({ now: () => 0 });
+    r.opened("src/a.ts", "a");
+    r.edited("src/a.ts", "a", "ab");
+    r.edited("src/b.ts", "1", "12");
+    r.edited("lib/x.ts", "x", "xy");
+    const s = r.sessionOf("src/a.ts");
+    assert.equal(await r.rename("src", "app"), true);
+    assert.equal(r.sessionOf("app/a.ts"), s);
+    assert.equal(r.sessionOf("src/a.ts"), undefined);
+    assert.deepEqual(paths(r, "app/a.ts"), ["app/a.ts"]);
+    assert.equal(r.isOpen("app/a.ts"), true);
+    assert.equal(r.isOpen("src/a.ts"), false);
+    // A file renamed onto one that has a session replaces it.
+    const x = r.sessionOf("lib/x.ts");
+    assert.equal(await r.rename("app/b.ts", "lib/x.ts"), true);
+    assert.notEqual(r.sessionOf("lib/x.ts"), x);
+    assert.equal(r.sessions().length, 2);
+    assert.equal(await r.rename("nothing", "else"), false);
+  });
+
   it("tells a listener of every change in the registry", async () => {
     const r = new SessionRegistry();
     let n = 0;
@@ -200,5 +221,31 @@ describe("SessionRegistry: on disk", () => {
     assert.equal(back.sessionOf("b.ts")?.id, "old");
     assert.deepEqual((await store.list()).map((x) => x.id).sort(), ["new", "old"]);
     await back.shutdown();
+  });
+
+  it("keeps a rename on disk: edits before and after it, and a rewrite, all under the new name", async () => {
+    const { store, clock, opts } = await stored();
+    const r = new SessionRegistry(opts);
+    r.edited("src/a.ts", "a", "ab");
+    r.edited("src/b.ts", "1", "12");
+    await r.add("src/b.ts", r.sessionOf("src/a.ts"));
+    await r.rename("src", "app");
+    clock.t += 100;
+    r.edited("app/a.ts", "ab", "abc");
+    clock.t = 9000;
+    await r.flush();
+    await r.shutdown();
+
+    for (let again = 0; again < 2; again++) {
+      const back = await SessionRegistry.restore({ ...opts, store });
+      const s = back.sessionOf("app/a.ts");
+      assert.deepEqual([...(s?.files ?? [])].sort(), ["app/a.ts", "app/b.ts"]);
+      assert.deepEqual(
+        s?.ledger.map((e) => `${e.path}:${e.before}>${e.after}`),
+        ["app/a.ts:a>ab", "app/a.ts:ab>abc"],
+      );
+      assert.equal(back.sessionOf("src/a.ts"), undefined);
+      await back.shutdown();
+    }
   });
 });

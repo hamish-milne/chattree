@@ -285,4 +285,38 @@ describe("EditSession: files", () => {
     assert.equal(drifted.ok, false);
     assert.equal(h.revertPlan(0, new Map([["b.ts", "12"]])).ok, false);
   });
+
+  it("renames a file, and a folder of files, in its changes, files and joins; and says so before and after", () => {
+    const h = new EditSession({ mergeMs: 0 });
+    const heard: string[] = [];
+    h.record("src/a.ts", "a", "ab", 1);
+    h.addFile("src/b.ts", 2);
+    h.record("lib/c.ts", "1", "12", 3);
+    h.subscribe((what) => heard.push(what));
+    assert.equal(h.rename("src", "app"), true);
+    assert.deepEqual(
+      h.ledger.map((e) => e.path),
+      ["app/a.ts", "lib/c.ts"],
+    );
+    assert.deepEqual([...h.files].sort(), ["app/a.ts", "app/b.ts", "lib/c.ts"]);
+    assert.deepEqual(
+      h.events.map((e) => e.path),
+      ["app/b.ts"],
+    );
+    assert.deepEqual(h.renames, [{ from: "src", to: "app" }]);
+    assert.deepEqual(heard, ["renaming", "renamed"]);
+    assert.equal(h.rename("nothing", "x"), false);
+    assert.equal(h.rename("app/a.ts", "app/a.ts"), false);
+    assert.equal(h.rename("srcs", "x"), false, "a name that only starts the same is not in the folder");
+  });
+
+  it("lets the oldest changes go when they hold too much text", () => {
+    const h = new EditSession({ mergeMs: 0, keepChars: 30 });
+    for (let i = 0; i < 5; i++) h.record("a.ts", "x".repeat(10 + i), "x".repeat(11 + i), i);
+    assert.deepEqual(
+      h.ledger.map((e) => e.id),
+      [4, 5],
+      "the text after the changes is 11 to 15 characters: the last two fit in 30",
+    );
+  });
 });

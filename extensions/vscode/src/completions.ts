@@ -33,6 +33,9 @@ const preview = (text: string): string => {
 
 const watched = (d: vscode.TextDocument): boolean => d.uri.scheme === "file" || d.uri.scheme === "untitled";
 
+/** A file with more text than this is not kept in a session: each change holds the whole text, and a file this big is not being edited by hand. */
+const MAX_TRACKED_CHARS = 1_000_000;
+
 /** What is left to do when the editor closes. */
 export interface CompletionsHandle {
   /** Write what the edit sessions have not yet written, and stop. */
@@ -51,9 +54,11 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
 
   registerEnableInlineEdits(context, log, () => inlineEdits);
 
-  // A file goes by its path in the workspace in a session; a file that has not been saved has no place in storage, so its session is not kept.
+  // A file goes by its path in the workspace in a session: with several folders open the path starts with the folder's name, so two folders'
+  // `src/index.ts` are two files (the editor's own rule; a file outside every folder goes by its whole path). A file that has not been saved has
+  // no place in storage, so its session is not kept.
   const untitled = new Set<string>();
-  const rel = (uri: vscode.Uri): string => vscode.workspace.asRelativePath(uri, false);
+  const rel = (uri: vscode.Uri): string => vscode.workspace.asRelativePath(uri);
   const pathOf = (uri: vscode.Uri): string | undefined => {
     if (uri.scheme === "file") return rel(uri);
     if (uri.scheme !== "untitled") return undefined;
@@ -412,7 +417,18 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
     vscode.workspace.onDidOpenTextDocument((d) => {
       remember(d);
       const path = watched(d) ? pathOf(d.uri) : undefined;
-      if (path !== undefined) registry?.opened(path, d.getText());
+      if (path !== undefined && d.getText().length <= MAX_TRACKED_CHARS) registry?.opened(path, d.getText());
+    }),
+    // A file or folder moved in the editor keeps its session (a move outside the editor looks like one file gone and another made).
+    vscode.workspace.onDidRenameFiles((e) => {
+      for (const { oldUri, newUri } of e.files) {
+        const from = oldUri.scheme === "file" ? rel(oldUri) : undefined;
+        const to = newUri.scheme === "file" ? rel(newUri) : undefined;
+        if (from === undefined || to === undefined) continue;
+        void registry?.rename(from, to).then((moved) => {
+          if (moved) log.info(`edit session: ${from} is now ${to}`);
+        });
+      }
     }),
     vscode.workspace.onDidCloseTextDocument((d) => {
       texts.delete(d.uri.toString());
@@ -428,9 +444,14 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
       const after = e.document.getText();
       texts.set(key, after);
       const path = pathOf(e.document.uri);
-      if (before !== undefined && path !== undefined) {
-        const source = session?.edited(path, before, after);
+      if (before !== undefined && path !== undefined && after.length <= MAX_TRACKED_CHARS) {
+        // A change to a file that is not unsaved, and that is not an undo or a redo, is the editor reading it again from disk: a thread, a
+        // checkout, a tool. (The person's own typing leaves the file unsaved.)
+        const reloaded = !e.document.isDirty && e.reason === undefined;
+        const source = session?.edited(path, before, after, reloaded);
         if (source === "assistant") log.debug(`change in ${path} recorded as a suggestion taken`);
+        else if (source === "external")
+          log.debug(`change in ${path} recorded as from outside the editor (the file was read again from disk)`);
       }
       // The edit on show was for the text as it was.
       if (pending?.uri.toString() === key && pending.text !== after) clearPending();
