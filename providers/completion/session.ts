@@ -39,6 +39,17 @@ export interface EditSessionOptions {
   keep?: number | undefined;
 }
 
+/** A file joining a session or leaving it by being added or removed, and where in the ledger that was: after the change with id `after` (0: before all). */
+export interface MemberEvent {
+  path: string;
+  in: boolean;
+  at: number;
+  after: number;
+}
+
+/** What going back to a point does to each file that is not already as it was then; or why it cannot be done. */
+export type RevertPlan = { ok: true; files: { path: string; from: string; to: string }[] } | { ok: false; path: string; reason: string };
+
 export type SessionChange = "edit" | "files" | "state";
 
 export type EditSessionState = "active" | "paused" | "closed";
@@ -52,6 +63,9 @@ export class EditSession {
   readonly #keep: number;
   #state: EditSessionState = "active";
   readonly #files = new Set<string>();
+  readonly #events: MemberEvent[] = [];
+  /** Changes up to this id are not joined by a later edit: written down (`#drained`), or a file joined or left after them. */
+  #sealed = 0;
   #next = 1;
   /** The id of the last change handed out by `drain`: that one and the ones before are written down, and are not changed again. */
   #drained = 0;
@@ -67,7 +81,13 @@ export class EditSession {
 
   /** A session as it was kept: the ledger (as `ledger` gave it) and the state. The changes in it count as drained. */
   static restore(
-    kept: { id: string; state: "active" | "paused"; entries: readonly LedgerEntry[]; files: Iterable<string> },
+    kept: {
+      id: string;
+      state: "active" | "paused";
+      entries: readonly LedgerEntry[];
+      files: Iterable<string>;
+      events?: readonly MemberEvent[];
+    },
     o: EditSessionOptions = {},
   ): EditSession {
     const s = new EditSession({ ...o, id: kept.id });
@@ -75,6 +95,8 @@ export class EditSession {
     s.#entries.push(...kept.entries.slice(-s.#keep));
     s.#next = (s.#entries.at(-1)?.id ?? 0) + 1;
     s.#drained = s.#next - 1;
+    s.#sealed = s.#drained;
+    s.#events.push(...(kept.events ?? []));
     s.#state = kept.state;
     return s;
   }
@@ -88,18 +110,36 @@ export class EditSession {
     return this.#files;
   }
 
-  /** Take the changes of a file from now on. Returns whether it was not one already; nothing happens to a closed session. */
-  addFile(path: string): boolean {
+  /** When files joined and left by being added and removed, oldest first (a file that joined by being edited is not here). */
+  get events(): readonly MemberEvent[] {
+    return this.#events;
+  }
+
+  #event(path: string, joined: boolean, at: number): void {
+    const after = this.#entries.at(-1)?.id ?? 0;
+    // The changes before it are not joined by an edit after it: the timeline has them on either side.
+    this.#sealed = Math.max(this.#sealed, after);
+    this.#events.push({ path, in: joined, at, after });
+    this.#notify("files");
+  }
+
+  /** Take the changes of a file from now on (`at`: when, ms; default now). Returns whether it was not one already; nothing happens to a closed session. */
+  addFile(path: string, at: number = Date.now()): boolean {
     if (this.#state === "closed" || this.#files.has(path)) return false;
     this.#files.add(path);
-    this.#notify("files");
+    this.#event(path, true, at);
     return true;
   }
 
+  /** Take the changes of a file without it being an event: the file the session was made for. */
+  adopt(path: string): void {
+    if (this.#state !== "closed") this.#files.add(path);
+  }
+
   /** Stop taking the changes of a file (what it has done stays in the ledger). Returns whether it was one. */
-  removeFile(path: string): boolean {
+  removeFile(path: string, at: number = Date.now()): boolean {
     if (!this.#files.delete(path)) return false;
-    this.#notify("files");
+    this.#event(path, false, at);
     return true;
   }
 
@@ -162,6 +202,7 @@ export class EditSession {
   close(): void {
     this.#entries.length = 0;
     this.#files.clear();
+    this.#events.length = 0;
     this.#state = "closed";
     this.#notify("state");
   }
@@ -182,7 +223,7 @@ export class EditSession {
       last !== undefined &&
       last.path === path &&
       last.source === source &&
-      last.id > this.#drained &&
+      last.id > Math.max(this.#drained, this.#sealed) &&
       at - last.at < this.#mergeMs &&
       last.after === before
     ) {
@@ -214,6 +255,37 @@ export class EditSession {
     return this.#window()
       .filter((e) => now - e.at <= this.#maxAgeMs)
       .map((e) => ({ ...recentChangeOf(e.path, e.before, e.after), source: e.source }));
+  }
+
+  /** The ids of the changes in the window as of `now`: what a prompt is made from. */
+  windowIds(now: number): Set<number> {
+    return new Set(
+      this.#window()
+        .filter((e) => now - e.at <= this.#maxAgeMs)
+        .map((e) => e.id),
+    );
+  }
+
+  /**
+   * What going back to just after the change `point` (0: before them all) takes: each file of the session that changed since goes back to its
+   * text then, by undoing its changes from the newest. `texts` has the text each file has now. A file that is not as the ledger left it (a change the session did
+   * not see) cannot be taken back safely, and nothing is planned.
+   */
+  revertPlan(point: number, texts: ReadonlyMap<string, string>): RevertPlan {
+    const files: { path: string; from: string; to: string }[] = [];
+    for (const path of this.#files) {
+      const later = this.#entries.filter((e) => e.path === path && e.id > point);
+      if (later.length === 0) continue;
+      const from = texts.get(path);
+      if (from === undefined) return { ok: false, path, reason: `the text of ${path} is not known` };
+      let text = from;
+      for (const e of later.toReversed()) {
+        if (text !== e.after) return { ok: false, path, reason: `${path} is not as the session last saw it` };
+        text = e.before;
+      }
+      if (text !== from) files.push({ path, from, to: text });
+    }
+    return { ok: true, files };
   }
 
   /** The text of the file as it was before the latest change in it that the window holds, for a format that is shown both. */

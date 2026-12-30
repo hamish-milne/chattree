@@ -25,6 +25,7 @@ import {
   type EditSessionOptions,
   type InstructChange,
   type LedgerEntry,
+  type MemberEvent,
 } from "../providers/completion/index.ts";
 import type { Host } from "../src/host.ts";
 import { JsonlWriter, readJsonl } from "../src/jsonl.ts";
@@ -36,7 +37,7 @@ type Line =
   | { t: "session"; v: 1; id: string; created: number }
   | { t: "file"; path: string; text: string }
   | { t: "change"; id: number; path: string; at: number; source: Source; line: number; del: string[]; ins: string[] }
-  | { t: "member"; path: string; in: boolean }
+  | { t: "member"; path: string; in: boolean; at?: number; after?: number }
   | { t: "state"; state: "active" | "paused" };
 
 const lineSchema = Type.Unsafe<Line>(
@@ -48,12 +49,24 @@ const lineSchema = Type.Unsafe<Line>(
       id: Type.Number(),
       path: Type.String(),
       at: Type.Number(),
-      source: Type.Union([Type.Literal("user"), Type.Literal("assistant"), Type.Literal("external"), Type.Literal("rejected")]),
+      source: Type.Union([
+        Type.Literal("user"),
+        Type.Literal("assistant"),
+        Type.Literal("external"),
+        Type.Literal("revert"),
+        Type.Literal("rejected"),
+      ]),
       line: Type.Number(),
       del: Type.Array(Type.String()),
       ins: Type.Array(Type.String()),
     }),
-    Type.Object({ t: Type.Literal("member"), path: Type.String(), in: Type.Boolean() }),
+    Type.Object({
+      t: Type.Literal("member"),
+      path: Type.String(),
+      in: Type.Boolean(),
+      at: Type.Optional(Type.Number()),
+      after: Type.Optional(Type.Number()),
+    }),
     Type.Object({ t: Type.Literal("state"), state: Type.Union([Type.Literal("active"), Type.Literal("paused")]) }),
   ]),
 );
@@ -145,8 +158,16 @@ export class SessionStore {
         written.add(e.path);
       }
     };
+    /** How many of the session's joins and leaves (by being added and removed) are written. */
+    let eventsWritten = kept === undefined ? 0 : session.events.length;
     /** The joins and leaves since the last: after the changes made before them, which a leave must come after. */
     const members = (): void => {
+      for (const e of session.events.slice(eventsWritten)) {
+        writer.write({ t: "member", path: e.path, in: e.in, at: e.at, after: e.after } satisfies Line);
+        if (e.in) written.add(e.path);
+        else written.delete(e.path);
+      }
+      eventsWritten = session.events.length;
       for (const p of session.files)
         if (!written.has(p)) {
           written.add(p);
@@ -228,6 +249,7 @@ export class SessionStore {
     const texts = new Map<string, string>();
     const files = new Set<string>();
     const entries: LedgerEntry[] = [];
+    const events: MemberEvent[] = [];
     let state: "active" | "paused" = "active";
     for (const r of rest) {
       if (r.t === "file") texts.set(r.path, r.text);
@@ -235,6 +257,7 @@ export class SessionStore {
       else if (r.t === "member") {
         if (r.in) files.add(r.path);
         else files.delete(r.path);
+        if (r.at !== undefined && r.after !== undefined) events.push({ path: r.path, in: r.in, at: r.at, after: r.after });
       } else if (r.t === "change") {
         const before = texts.get(r.path);
         const after = before === undefined ? undefined : applyLineHunk(before, r);
@@ -244,7 +267,7 @@ export class SessionStore {
         files.add(r.path);
       }
     }
-    const session = EditSession.restore({ id, state, entries, files }, o);
+    const session = EditSession.restore({ id, state, entries, files, events }, o);
     // The file again, from the base of what the session kept: one `file` for each path, then the changes in order.
     const lines: Line[] = [{ t: "session", v: 1, id, created: first.created }];
     const running = new Map<string, string>();
@@ -253,8 +276,16 @@ export class SessionStore {
       lines.push({ t: "change", id: e.id, path: e.path, at: e.at, source: sourceOf(e), ...lineHunk(e.before, e.after) });
       running.set(e.path, e.after);
     }
-    // Who is a member: those that are, and those that have changes in the ledger and are not (a leave comes after the changes).
-    for (const p of new Set([...session.files, ...running.keys()])) lines.push({ t: "member", path: p, in: session.files.has(p) });
+    // Who is a member. Everyone with changes or in the session joined, whether or not it was by being added (an edit is a join); then the joins
+    // and leaves by being added and removed, in order; then any file the session has a different answer for than those leave it with.
+    const paths = new Set([...session.files, ...running.keys(), ...session.events.map((e) => e.path)]);
+    for (const p of paths) lines.push({ t: "member", path: p, in: true });
+    const now = new Map([...paths].map((p) => [p, true]));
+    for (const e of session.events) {
+      lines.push({ t: "member", path: e.path, in: e.in, at: e.at, after: e.after });
+      now.set(e.path, e.in);
+    }
+    for (const [p, in_] of now) if (in_ !== session.files.has(p)) lines.push({ t: "member", path: p, in: session.files.has(p) });
     if (state === "paused") lines.push({ t: "state", state });
     await this.#host.fs.writeAtomic(this.#file(id), new TextEncoder().encode(lines.map((l) => `${JSON.stringify(l)}\n`).join("")));
     return { session, follow: this.attach(session, { texts: running }) };

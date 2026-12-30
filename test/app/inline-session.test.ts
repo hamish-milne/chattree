@@ -67,6 +67,23 @@ describe("InlineSession", () => {
     );
   });
 
+  it("records a part of a suggestion taken as the suggestion's, typing a character as the person's, and keeps the rest on show", async () => {
+    const f = fake([{ start: 2, end: 2, text: "oo bar baz" }]);
+    const s = new InlineSession(f.service, { now: () => 0 });
+    await s.suggest({ path: "a.ts", text: "f(", cursor: 2 }, "auto");
+    // One character typed along: the person's.
+    assert.equal(s.edited("a.ts", "f(", "f(o"), "user");
+    // A word taken (the editor takes a word at a time): the suggestion's.
+    assert.equal(s.edited("a.ts", "f(o", "f(oo bar"), "assistant");
+    // What is left is still the suggestion on show, so the rest is the suggestion's too.
+    assert.equal(s.edited("a.ts", "f(oo bar", "f(oo bar baz"), "assistant");
+    // Nothing is left on show.
+    assert.equal(s.edited("a.ts", "f(oo bar baz", "f(oo bar baz!"), "user");
+    // Something that is not the suggestion's start is the person's.
+    await s.suggest({ path: "a.ts", text: "g(", cursor: 2 }, "auto");
+    assert.equal(s.edited("a.ts", "g(", "g(zzz"), "user");
+  });
+
   it("does not answer a request the person asked for from a pause's suggestion", async () => {
     const f = fake([{ start: 2, end: 2, text: "oo" }]);
     const s = new InlineSession(f.service);

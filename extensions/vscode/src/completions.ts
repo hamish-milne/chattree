@@ -7,6 +7,7 @@
 import * as vscode from "vscode";
 import { registerEnableInlineEdits } from "./inline-edits.ts";
 import { registerSessions } from "./sessions.ts";
+import { registerSessionsPanel } from "./sessions-panel.ts";
 import { nodeHost } from "chattree/hosts/node";
 import { createCompletionService, type CompletionService } from "chattree/app/completions";
 import { InlineSession, type DocState } from "chattree/app/inline-session";
@@ -64,6 +65,12 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
     multiFile: () => service?.multiFile() ?? { ok: false, reason: "completions are not set up" },
     pathOf,
   });
+  const panel = registerSessionsPanel(context, log, {
+    inline: () => session,
+    multiFile: () => service?.multiFile() ?? { ok: false, reason: "completions are not set up" },
+    pathOf,
+    sessions: sessionsUi,
+  });
 
   const enabled = (): boolean => vscode.workspace.getConfiguration("chattree").get<boolean>("completions.enabled", true);
 
@@ -114,6 +121,7 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
         if (path !== undefined) sessions.opened(path, d.getText());
       }
       sessionsUi.watch();
+      panel.watch();
       if (__PROPOSED__ && !inlineEdits) {
         // VS Code takes `enabledApiProposals` out of an extension it has not been told to allow (the dev host of a stable release does not).
         log.warn(
@@ -420,7 +428,10 @@ export function registerCompletions(context: vscode.ExtensionContext, log: vscod
       const after = e.document.getText();
       texts.set(key, after);
       const path = pathOf(e.document.uri);
-      if (before !== undefined && path !== undefined) session?.edited(path, before, after);
+      if (before !== undefined && path !== undefined) {
+        const source = session?.edited(path, before, after);
+        if (source === "assistant") log.debug(`change in ${path} recorded as a suggestion taken`);
+      }
       // The edit on show was for the text as it was.
       if (pending?.uri.toString() === key && pending.text !== after) clearPending();
     }),

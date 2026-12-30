@@ -1,13 +1,13 @@
 /**
  * Edit sessions in the editor: the command to put a file in another file's session, to take it out, to forget a session and to look at what
- * one holds, a status bar item that says how much the file in front has, and the text of a session's other files for a request. What a session
+ * one holds, a status bar item that says how much the file in front has (it opens the panel, `sessions-panel.ts`), and the text of a session's other files for a request. What a session
  * is, which files are in which, and what is kept on disk is in `app/sessions.ts`; this turns the person's choices into calls on it.
  */
 import * as vscode from "vscode";
 import type { MultiFileSupport } from "chattree/app/completions";
 import type { InlineSession } from "chattree/app/inline-session";
 import type { SessionRegistry } from "chattree/app/sessions";
-import { recentChangeOf, type ContextFile, type EditSession } from "chattree/providers/completion";
+import type { ContextFile, EditSession } from "chattree/providers/completion";
 
 /** What the commands need from the completions that are set up (they are not, until the settings have been read). */
 export interface SessionsDeps {
@@ -23,13 +23,6 @@ const FILE_CHARS = 16_000;
 const TOTAL_CHARS = 64_000;
 
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
-
-const ago = (ms: number): string => {
-  const s = Math.max(0, Math.round(ms / 1000));
-  if (s < 90) return `${s} s ago`;
-  if (s < 5400) return `${Math.round(s / 60)} min ago`;
-  return `${Math.round(s / 3600)} h ago`;
-};
 
 export function registerSessions(context: vscode.ExtensionContext, log: vscode.LogOutputChannel, deps: SessionsDeps) {
   const registry = (): SessionRegistry | undefined => deps.inline()?.sessions;
@@ -89,58 +82,52 @@ export function registerSessions(context: vscode.ExtensionContext, log: vscode.L
     refresh();
   };
 
-  // ---- the commands ---------------------------------------------------------------------------------------------------------------
+  // ---- what the person can do to a session, by file (the commands do it to the file in front, the panel to any) ----------------------
 
-  const needSession = (): { r: SessionRegistry; inline: InlineSession; path: string } | undefined => {
+  const need = (): { r: SessionRegistry; inline: InlineSession } | undefined => {
     const inline = deps.inline();
-    const a = activePath();
-    if (inline === undefined || a === undefined) {
-      void vscode.window.showInformationMessage("chattree: open a file, with completions set up, to use edit sessions.");
+    if (inline === undefined) {
+      void vscode.window.showInformationMessage("chattree: set up completions to use edit sessions.");
       return undefined;
     }
-    return { r: inline.sessions, inline, path: a.path };
+    return { r: inline.sessions, inline };
   };
 
-  const add = async (): Promise<void> => {
-    const c = needSession();
-    if (c === undefined) return;
+  /** The file's URI: an open file's own, else the file in the workspace folder that the path is relative to. */
+  const uriOf = (path: string): vscode.Uri | undefined => {
+    const open = vscode.workspace.textDocuments.find((d) => deps.pathOf(d.uri) === path);
+    const base = root();
+    return open?.uri ?? (base === undefined ? undefined : vscode.Uri.joinPath(base, path));
+  };
+
+  /** Put a file in a session, after asking if that deletes a session of its own that has changes. Returns whether it was done. */
+  const moveInto = async (path: string, target: EditSession): Promise<boolean> => {
+    const c = need();
+    if (c === undefined) return false;
     const support = deps.multiFile();
     if (!support.ok) {
       void vscode.window.showWarningMessage(`chattree: an edit session of several files needs a model that takes them: ${support.reason}.`);
-      return;
+      return false;
     }
-    const targets = c.r.sessions().filter((s) => !s.files.has(c.path));
-    if (targets.length === 0) {
-      void vscode.window.showInformationMessage("chattree: there is no other session to add this file to: edit another file first.");
-      return;
-    }
-    const picked = await vscode.window.showQuickPick(
-      targets.map((s) => ({ label: label(s), description: plural(s.ledger.length, "change"), session: s })),
-      { title: `Add ${c.path} to which edit session?`, placeHolder: "the files of the session" },
-    );
-    if (picked === undefined) return;
-    const own = c.r.onlyFileOf(c.path);
-    if (own !== undefined && own.ledger.length > 0) {
+    const own = c.r.onlyFileOf(path);
+    if (own !== undefined && own !== target && own.ledger.length > 0) {
       const ok = await vscode.window.showWarningMessage(
-        `${c.path} has an edit session of its own (${plural(own.ledger.length, "change")}). Adding it to another deletes that one.`,
+        `${path} has an edit session of its own (${plural(own.ledger.length, "change")}). Adding it to another deletes that one.`,
         { modal: true },
         "Add",
       );
-      if (ok === undefined) return;
+      if (ok === undefined) return false;
     }
-    const { session } = await c.r.add(c.path, picked.session);
-    log.info(`edit session: added ${c.path} (now ${[...session.files].join(", ")})`);
-    void vscode.window.setStatusBarMessage(
-      `chattree: ${c.path} is in an edit session with ${plural(session.files.size - 1, "other file")}`,
-      5000,
-    );
+    const { session } = await c.r.add(path, target);
+    log.info(`edit session: added ${path} (now ${[...session.files].join(", ")})`);
+    return true;
   };
 
-  const forget = async (): Promise<void> => {
-    const c = needSession();
-    if (c === undefined) return;
-    const s = c.r.sessionOf(c.path);
-    if (s === undefined) {
+  /** Delete the session a file is in, after asking if it has changes. */
+  const forgetOf = async (path: string): Promise<void> => {
+    const c = need();
+    const s = c?.r.sessionOf(path);
+    if (c === undefined || s === undefined) {
       void vscode.window.showInformationMessage("chattree: this file has no edit session yet.");
       return;
     }
@@ -152,66 +139,65 @@ export function registerSessions(context: vscode.ExtensionContext, log: vscode.L
       );
       if (ok === undefined) return;
     }
-    await c.inline.reset(c.path);
-    log.info(`edit session: forgot the session of ${c.path}`);
+    await c.inline.reset(path);
+    log.info(`edit session: forgot the session of ${path}`);
   };
 
-  const removeFile = async (): Promise<void> => {
-    const c = needSession();
-    if (c === undefined) return;
-    const s = c.r.sessionOf(c.path);
-    if (s === undefined) return;
-    if (s.files.size === 1) return forget();
-    await c.r.remove(c.path);
-    log.info(`edit session: removed ${c.path}`);
-    void vscode.window.setStatusBarMessage(`chattree: ${c.path} is out of its edit session`, 5000);
+  /** Take a file out of its session (the last file of one deletes it, after asking). */
+  const takeOut = async (path: string): Promise<void> => {
+    const c = need();
+    const s = c?.r.sessionOf(path);
+    if (c === undefined || s === undefined) return;
+    if (s.files.size === 1) return forgetOf(path);
+    await c.r.remove(path);
+    log.info(`edit session: removed ${path}`);
   };
 
-  const show = async (): Promise<void> => {
-    const c = needSession();
-    if (c === undefined) return;
-    const s = c.r.sessionOf(c.path);
-    if (s === undefined || s.ledger.length === 0) {
-      void vscode.window.showInformationMessage("chattree: this file's edit session has no changes yet.");
+  // ---- the commands ---------------------------------------------------------------------------------------------------------------
+
+  const activeOrSay = (): string | undefined => {
+    const a = activePath();
+    if (a === undefined) void vscode.window.showInformationMessage("chattree: open a file to use edit sessions.");
+    return a?.path;
+  };
+
+  const add = async (): Promise<void> => {
+    const c = need();
+    const path = activeOrSay();
+    if (c === undefined || path === undefined) return;
+    const targets = c.r.sessions().filter((s) => !s.files.has(path));
+    if (targets.length === 0) {
+      void vscode.window.showInformationMessage("chattree: there is no other session to add this file to: edit another file first.");
       return;
     }
-    const now = Date.now();
-    const rows = [...s.ledger].reverse().map((e) => {
-      const ch = recentChangeOf(e.path, e.before, e.after);
-      const text = ch.updated === "" ? `(removed ${plural(ch.original.split("\n").length, "line")})` : (ch.updated.split("\n")[0] ?? "");
-      return {
-        label: `$(edit) ${e.path}:${ch.start}`,
-        description: `${e.source ?? "user"} · ${ago(now - e.at)}${s.files.has(e.path) ? "" : " · left the session"}`,
-        detail: text.trim().slice(0, 160),
-        entry: e,
-        line: ch.start,
-      };
-    });
-    const picked = await vscode.window.showQuickPick(rows, {
-      title: `Edit session: ${plural(s.ledger.length, "change")} in ${label(s)}`,
-      placeHolder: "newest first; choose one to go to it",
-    });
-    const base = root();
-    if (picked === undefined || base === undefined) return;
-    const at = new vscode.Position(Math.max(0, picked.line - 1), 0);
-    const editor = await vscode.window.showTextDocument(vscode.Uri.joinPath(base, picked.entry.path)).then(
-      (e) => e,
-      () => undefined,
+    const picked = await vscode.window.showQuickPick(
+      targets.map((s) => ({ label: label(s), description: plural(s.ledger.length, "change"), session: s })),
+      { title: `Add ${path} to which edit session?`, placeHolder: "the files of the session" },
     );
-    if (editor !== undefined) {
-      editor.selection = new vscode.Selection(at, at);
-      editor.revealRange(new vscode.Range(at, at), vscode.TextEditorRevealType.InCenter);
+    if (picked !== undefined && (await moveInto(path, picked.session))) {
+      const n = (c.r.sessionOf(path)?.files.size ?? 1) - 1;
+      void vscode.window.setStatusBarMessage(`chattree: ${path} is in an edit session with ${plural(n, "other file")}`, 5000);
     }
   };
+
+  const show = (): Thenable<void> => vscode.commands.executeCommand("chattree.sessions.focus");
 
   context.subscriptions.push(
     item,
     { dispose: () => unsubscribe?.() },
     vscode.commands.registerCommand("chattree.sessions.addFile", add),
-    vscode.commands.registerCommand("chattree.sessions.removeFile", removeFile),
-    vscode.commands.registerCommand("chattree.sessions.forget", forget),
+    vscode.commands.registerCommand("chattree.sessions.removeFile", async () => {
+      const path = activeOrSay();
+      if (path !== undefined) await takeOut(path);
+    }),
+    vscode.commands.registerCommand("chattree.sessions.forget", async () => {
+      const path = activeOrSay();
+      if (path !== undefined) await forgetOf(path);
+    }),
     vscode.commands.registerCommand("chattree.sessions.show", show),
     vscode.window.onDidChangeActiveTextEditor(refresh),
   );
-  return { memberFiles, watch };
+  return { memberFiles, watch, uriOf, moveInto, forgetOf, takeOut, activePath };
 }
+
+export type SessionsHandle = ReturnType<typeof registerSessions>;

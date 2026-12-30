@@ -43,6 +43,7 @@ export class InlineSession {
   readonly #sessions: SessionRegistry;
   readonly #o: InlineSessionOptions;
   /** The last suggestion made for a pause, and the document it was made for. */
+  readonly #marked = new Map<string, "revert">();
   #shown: { suggestion: Suggestion; doc: DocState } | undefined;
 
   constructor(service: Pick<CompletionService, "suggest"> & Partial<Pick<CompletionService, "multiFile">>, o: InlineSessionOptions = {}) {
@@ -65,19 +66,57 @@ export class InlineSession {
   readonly #now = (): number => (this.#o.now ?? Date.now)();
 
   /**
-   * A file changed: `before` and `after` are its whole text. A change that is the suggestion on show being taken is recorded as the suggestion's.
-   * Whatever else it is, what was on show is not any longer.
+   * A file changed: `before` and `after` are its whole text. Returns who the change is recorded as. A change that is the suggestion on show
+   * taken (all of it, or a part: the editor takes a word at a time) is the suggestion's, and what is left of it stays on show; one character
+   * of it typed is the person's, and it stays on show too (the editor shrinks the ghost text). Whatever else it is, what was on show is not
+   * any longer.
    */
-  edited(path: string, before: string, after: string): void {
+  edited(path: string, before: string, after: string): "user" | "assistant" | "revert" {
     const shown = this.#shown;
     this.#shown = undefined;
-    const taken =
-      shown !== undefined &&
-      shown.doc.path === path &&
-      shown.doc.text === before &&
-      shown.suggestion.edits.length > 0 &&
-      applyEdits(before, shown.suggestion.edits) === after;
-    this.#sessions.edited(path, before, after, taken ? "assistant" : "user");
+    const marked = this.#marked.get(path);
+    if (marked !== undefined) {
+      this.#marked.delete(path);
+      this.#sessions.edited(path, before, after, marked);
+      return marked;
+    }
+    let source: "user" | "assistant" = "user";
+    if (shown !== undefined && shown.doc.path === path && shown.doc.text === before && shown.suggestion.edits.length > 0) {
+      const [only] = shown.suggestion.edits;
+      if (applyEdits(before, shown.suggestion.edits) === after) source = "assistant";
+      else if (shown.suggestion.edits.length === 1 && only !== undefined && only.start === only.end) {
+        const n = after.length - before.length;
+        const at = only.start;
+        const put = after.slice(at, at + n);
+        if (
+          n > 0 &&
+          after.slice(0, at) === before.slice(0, at) &&
+          after.slice(at + n) === before.slice(at) &&
+          only.text.startsWith(put) &&
+          put.length < only.text.length
+        ) {
+          if (n > 1) source = "assistant";
+          this.#shown = {
+            suggestion: { ...shown.suggestion, edits: [{ start: at + n, end: at + n, text: only.text.slice(n) }] },
+            doc: { ...shown.doc, text: after, cursor: at + n },
+          };
+        }
+      }
+    }
+    this.#sessions.edited(path, before, after, source);
+    return source;
+  }
+
+  /**
+   * The next change to `path` is the person going back to a point in the session, and is recorded as that (the editor reports it as an edit like
+   * any other). `unmark` takes it back if the change was not made.
+   */
+  mark(path: string): void {
+    this.#marked.set(path, "revert");
+  }
+
+  unmark(path: string): void {
+    this.#marked.delete(path);
   }
 
   /** A suggestion that was shown was dismissed: the next one is not to be made from a state that includes it. */

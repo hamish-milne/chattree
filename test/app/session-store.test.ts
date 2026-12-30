@@ -255,6 +255,31 @@ describe("SessionStore", () => {
     await again?.follow.stop();
   });
 
+  it("keeps when files were added and removed, through a restore and a rewrite", async () => {
+    const { store, clock } = await fresh();
+    const s = new EditSession({ id: "m3", mergeMs: 1000 });
+    const f = store.attach(s);
+    s.record("/a.ts", "a", "ab", 0);
+    s.addFile("/b.ts", 50);
+    s.record("/b.ts", "1", "12", 100);
+    s.removeFile("/b.ts", 200);
+    clock.t = 9000;
+    await f.flush();
+    await f.stop();
+    const back = await store.restore("m3");
+    const want = [
+      { path: "/b.ts", in: true, at: 50, after: 1 },
+      { path: "/b.ts", in: false, at: 200, after: 2 },
+    ];
+    assert.deepEqual(back?.session.events, want);
+    assert.deepEqual([...(back?.session.files ?? [])], ["/a.ts"]);
+    await back?.follow.stop();
+    const again = await store.restore("m3");
+    assert.deepEqual(again?.session.events, want);
+    assert.deepEqual([...(again?.session.files ?? [])], ["/a.ts"]);
+    await again?.follow.stop();
+  });
+
   it("writes a leave that happens before the file's last change settled after that change", async () => {
     const { store, clock } = await fresh();
     const s = new EditSession({ id: "m2", mergeMs: 1000 });

@@ -1,0 +1,365 @@
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  color: var(--vscode-sideBar-foreground, var(--vscode-foreground));
+  background: var(--vscode-sideBar-background);
+  user-select: none;
+}
+.panel_dropping {
+  outline: 2px dashed var(--vscode-focusBorder);
+  outline-offset: -3px;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--vscode-widget-border, transparent);
+}
+.title {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sub {
+  flex: 1;
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+}
+.head_button,
+.revert,
+.chip_x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.head_button:hover,
+.revert:hover,
+.chip_x:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+.empty {
+  padding: 16px;
+  color: var(--vscode-descriptionForeground);
+}
+.empty p {
+  margin: 0 0 8px;
+}
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 0;
+}
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row: the line and dot of the timeline, what the row is, and (on hover) the button to go back to it. */
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: stretch;
+}
+.row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 12px;
+  width: 2px;
+  background: var(--vscode-editorIndentGuide-background1, var(--vscode-widget-border, currentColor));
+}
+.row_first::before {
+  top: 50%;
+}
+.row_last::before {
+  bottom: 50%;
+}
+.row_gone {
+  opacity: 0.55;
+}
+.row:hover,
+.row:focus-within {
+  background: var(--vscode-list-hoverBackground);
+}
+.dot {
+  position: absolute;
+  top: 50%;
+  left: 13px;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--vscode-charts-blue);
+  box-shadow: 0 0 0 2px var(--vscode-sideBar-background);
+}
+.dot_user {
+  background: var(--vscode-charts-blue);
+}
+.dot_assistant {
+  background: var(--vscode-charts-purple);
+}
+.dot_external {
+  background: var(--vscode-charts-orange);
+}
+.dot_revert {
+  background: var(--vscode-charts-yellow);
+}
+/* Files joining and leaving are squares, so that they differ by shape too. */
+.dot_join {
+  border-radius: 2px;
+  background: var(--vscode-charts-green);
+}
+.dot_leave {
+  border-radius: 2px;
+  background: var(--vscode-charts-red);
+}
+.dot_start {
+  background: var(--vscode-sideBar-background);
+  box-shadow: 0 0 0 2px var(--vscode-descriptionForeground);
+}
+.row_main {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 3px 4px 3px 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.row_head {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  min-width: 0;
+}
+.kind {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.kind_user {
+  color: var(--vscode-charts-blue);
+}
+.kind_assistant {
+  color: var(--vscode-charts-purple);
+}
+.kind_external {
+  color: var(--vscode-charts-orange);
+}
+.kind_revert {
+  color: var(--vscode-charts-yellow);
+}
+.kind_join {
+  color: var(--vscode-charts-green);
+}
+.kind_leave {
+  color: var(--vscode-charts-red);
+}
+.kind_start {
+  color: var(--vscode-descriptionForeground);
+  font-weight: 400;
+}
+.file {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.when {
+  margin-left: auto;
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+}
+.row_text {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  color: var(--vscode-descriptionForeground);
+}
+.added {
+  color: var(--vscode-gitDecoration-addedResourceForeground, var(--vscode-charts-green));
+}
+.removed {
+  color: var(--vscode-gitDecoration-deletedResourceForeground, var(--vscode-charts-red));
+}
+.snippet {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--vscode-editor-font-family);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.revert {
+  grid-column: 3;
+  align-self: center;
+  margin-right: 6px;
+  opacity: 0;
+}
+.row:hover .revert,
+.row:focus-within .revert,
+.revert:focus-visible {
+  opacity: 1;
+}
+
+/* The box round the rows a prompt is made from: drawn over them, so the rows keep their place. */
+.window_item {
+  position: relative;
+}
+.window {
+  position: relative;
+}
+.window::after {
+  content: "";
+  position: absolute;
+  inset: 0 3px;
+  border: 1px solid var(--vscode-focusBorder);
+  border-radius: 4px;
+  pointer-events: none;
+}
+.window_label {
+  position: relative;
+  display: block;
+  padding: 1px 10px 1px 30px;
+  color: var(--vscode-focusBorder);
+  font-size: 0.8em;
+  pointer-events: none;
+}
+.window_label::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 12px;
+  width: 2px;
+  background: var(--vscode-editorIndentGuide-background1, var(--vscode-widget-border, currentColor));
+}
+.window_label_first::before {
+  top: 50%;
+}
+.more {
+  margin: 6px 10px;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* The files of the session, and adding one. */
+.foot {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--vscode-widget-border, transparent);
+}
+.chips {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 1px 2px 1px 6px;
+  border-radius: 10px;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+}
+.chip_closed {
+  opacity: 0.75;
+}
+.chip_name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.add {
+  position: relative;
+}
+.add_button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 3px;
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  font: inherit;
+  cursor: pointer;
+}
+.add_button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.menu {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  z-index: 10;
+  min-width: 200px;
+  max-height: 240px;
+  margin-bottom: 4px;
+  padding: 4px 0;
+  overflow: auto;
+  border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border));
+  border-radius: 4px;
+  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow);
+}
+.menu_item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 3px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.menu_item:hover,
+.menu_item:focus-visible {
+  background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground));
+  color: var(--vscode-menu-selectionForeground, inherit);
+}
+.menu_path {
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--vscode-descriptionForeground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.9em;
+}

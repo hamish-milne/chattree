@@ -109,7 +109,7 @@ export class SessionRegistry {
     let h = this.#owner.get(path);
     if (h === undefined) {
       h = this.#make(path);
-      h.session.addFile(path);
+      h.session.adopt(path);
       this.#owner.set(path, h);
     }
     // An edit is the file being open, whatever the editor said.
@@ -153,8 +153,8 @@ export class SessionRegistry {
     if (target === undefined) throw new Error("that session is closed");
     const from = this.#owner.get(path);
     if (from === target) return { session: target.session, closed: undefined };
-    from?.session.removeFile(path);
-    target.session.addFile(path);
+    from?.session.removeFile(path, this.#now());
+    target.session.addFile(path, this.#now());
     this.#owner.set(path, target);
     if (this.#open.has(path)) target.session.resume();
     let closed: EditSession | undefined;
@@ -169,7 +169,7 @@ export class SessionRegistry {
   async remove(path: string): Promise<{ closed: EditSession | undefined }> {
     const from = this.#owner.get(path);
     if (from === undefined) return { closed: undefined };
-    from.session.removeFile(path);
+    from.session.removeFile(path, this.#now());
     this.#owner.delete(path);
     if (from.session.files.size > 0) return { closed: undefined };
     await this.close(from.session);

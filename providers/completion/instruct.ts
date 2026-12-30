@@ -28,10 +28,11 @@ export type InstructKind = "auto" | "complete" | "next_edit" | "rewrite";
 export interface InstructChange extends RecentChange {
   /**
    * Who made the change: the person (`user`, the default), a suggestion they took (`assistant`), something outside the editor (`external`:
-   * a file changed on disk while it was closed), or a suggestion they turned down (`rejected`). The prompt calls an assistant's change a
-   * "suggestion", as it was measured with, and an external one the person's.
+   * a file changed on disk while it was closed), the person going back to an earlier point in the session (`revert`), or a suggestion they
+   * turned down (`rejected`). The prompt calls an assistant's change a "suggestion", as it was measured with, and an external or a revert
+   * the person's.
    */
-  source?: "user" | "assistant" | "external" | "rejected" | undefined;
+  source?: "user" | "assistant" | "external" | "revert" | "rejected" | undefined;
 }
 
 export interface InstructRequest {
@@ -173,7 +174,7 @@ function lineOf(starts: readonly number[], offset: number): number {
 // ---- the prompt ---------------------------------------------------------------------------------------------------
 
 const sourceWord = (s: InstructChange["source"]): string =>
-  s === "assistant" ? "suggestion" : s === "external" || s === undefined ? "user" : s;
+  s === "assistant" ? "suggestion" : s === "external" || s === "revert" || s === undefined ? "user" : s;
 
 const diffBlock = (c: InstructChange): string => {
   const side = (text: string, mark: string, from: number): string =>

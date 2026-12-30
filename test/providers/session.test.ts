@@ -232,4 +232,57 @@ describe("EditSession: files", () => {
     assert.deepEqual([...h.files], []);
     assert.equal(h.addFile("b.ts"), false);
   });
+
+  it("records joins and leaves by being added and removed, where in the ledger they were, and not the file a session began with", () => {
+    const h = new EditSession();
+    h.adopt("a.ts");
+    h.record("a.ts", "a", "ab", 10);
+    h.addFile("b.ts", 20);
+    h.record("b.ts", "1", "12", 30);
+    h.removeFile("b.ts", 40);
+    assert.deepEqual(h.events, [
+      { path: "b.ts", in: true, at: 20, after: 1 },
+      { path: "b.ts", in: false, at: 40, after: 2 },
+    ]);
+  });
+
+  it("does not let an edit join a change that a file joined or left after", () => {
+    const h = new EditSession({ mergeMs: 1000 });
+    h.record("a.ts", "a", "ab", 0);
+    h.addFile("b.ts", 1);
+    h.record("a.ts", "ab", "abc", 2);
+    assert.equal(h.ledger.length, 2);
+  });
+
+  it("says which changes the window holds", () => {
+    const h = new EditSession({ max: 2, maxAgeMs: 1000 });
+    h.record("a.ts", "a", "ab", 0);
+    h.record("a.ts", "ab", "abc", 5000);
+    h.record("a.ts", "abc", "abcd", 10_000);
+    assert.deepEqual([...h.windowIds(10_500)], [3]);
+    assert.deepEqual([...h.windowIds(12_000)], [], "a change that is too old is not in it");
+  });
+
+  it("plans going back to a point by undoing from the newest, and refuses a file that is not as the ledger left it", () => {
+    const h = new EditSession({ mergeMs: 0 });
+    h.record("a.ts", "a", "ab", 0);
+    h.record("b.ts", "1", "12", 10);
+    h.record("a.ts", "ab", "abc", 20);
+    const now = new Map([
+      ["a.ts", "abc"],
+      ["b.ts", "12"],
+    ]);
+    assert.deepEqual(h.revertPlan(2, now), { ok: true, files: [{ path: "a.ts", from: "abc", to: "ab" }] });
+    assert.deepEqual(h.revertPlan(0, now), {
+      ok: true,
+      files: [
+        { path: "a.ts", from: "abc", to: "a" },
+        { path: "b.ts", from: "12", to: "1" },
+      ],
+    });
+    assert.deepEqual(h.revertPlan(3, now), { ok: true, files: [] });
+    const drifted = h.revertPlan(0, new Map([...now, ["a.ts", "abcX"]]));
+    assert.equal(drifted.ok, false);
+    assert.equal(h.revertPlan(0, new Map([["b.ts", "12"]])).ok, false);
+  });
 });

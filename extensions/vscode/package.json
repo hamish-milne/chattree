@@ -92,6 +92,11 @@
           "type": "webview",
           "id": "chattree.graph",
           "name": "Threads"
+        },
+        {
+          "type": "webview",
+          "id": "chattree.sessions",
+          "name": "Edit session"
         }
       ],
       "chattreePanel": [
@@ -157,7 +162,7 @@
       },
       {
         "command": "chattree.sessions.show",
-        "title": "chattree: Show this file's edit session"
+        "title": "chattree: Show the edit session panel"
       }
     ],
     "keybindings": [

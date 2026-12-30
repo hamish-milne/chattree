@@ -2,7 +2,13 @@
 
 const escape = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export function webviewHtml(i: { view: "graph" | "chat"; script: string; style: string; cspSource: string; nonce: string }): string {
+export function webviewHtml(i: {
+  view: "graph" | "chat" | "sessions";
+  script: string;
+  style: string;
+  cspSource: string;
+  nonce: string;
+}): string {
   // Scripts only by nonce; styles from the extension, and inline style attributes (the views size things with them).
   const csp = `default-src 'none'; style-src ${i.cspSource} 'unsafe-inline'; script-src 'nonce-${i.nonce}'; font-src ${i.cspSource};`;
   return `<!doctype html>
