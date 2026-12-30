@@ -5,20 +5,44 @@
  */
 import type { RecentChange, TextEdit } from "./format.ts";
 
-/** The change between two texts: the lines that differ, numbered from 1 in the new text. */
-export function recentChangeOf(path: string, before: string, after: string): RecentChange {
+/** The lines that differ between two texts, exactly: `line` lines (from 0) are the same at the start, `del` are the lines of `before` after them that are not in `after`, `ins` those that are. */
+export interface LineHunk {
+  line: number;
+  del: string[];
+  ins: string[];
+}
+
+/** The hunk that makes `after` of `before`; `applyLineHunk(before, lineHunk(before, after)) === after` for any two texts. */
+export function lineHunk(before: string, after: string): LineHunk {
   const a = before.split("\n");
   const b = after.split("\n");
   let head = 0;
   while (head < a.length && head < b.length && a[head] === b[head]) head++;
   let tail = 0;
   while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+  return { line: head, del: a.slice(head, a.length - tail), ins: b.slice(head, b.length - tail) };
+}
+
+/** `text` with the hunk made; undefined if the lines it takes out are not there. */
+export function applyLineHunk(text: string, h: LineHunk): string | undefined {
+  const lines = text.split("\n");
+  const there = lines.slice(h.line, h.line + h.del.length);
+  if (there.length !== h.del.length || there.some((l, i) => l !== h.del[i])) return undefined;
+  return [...lines.slice(0, h.line), ...h.ins, ...lines.slice(h.line + h.del.length)].join("\n");
+}
+
+/** The hunk that undoes `h`, for the text it made. */
+export const invertLineHunk = (h: LineHunk): LineHunk => ({ line: h.line, del: h.ins, ins: h.del });
+
+/** The change between two texts: the lines that differ, numbered from 1 in the new text. */
+export function recentChangeOf(path: string, before: string, after: string): RecentChange {
+  const h = lineHunk(before, after);
   return {
     path,
-    start: head + 1,
-    end: Math.max(head + 1, b.length - tail),
-    original: a.slice(head, a.length - tail).join("\n"),
-    updated: b.slice(head, b.length - tail).join("\n"),
+    start: h.line + 1,
+    end: Math.max(h.line + 1, h.line + h.ins.length),
+    original: h.del.join("\n"),
+    updated: h.ins.join("\n"),
   };
 }
 

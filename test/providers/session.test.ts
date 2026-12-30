@@ -123,12 +123,60 @@ describe("EditSession: pausing and closing", () => {
     h.pause();
     assert.equal(h.state, "closed");
   });
+});
 
-  it("forgets everything but stays active on clear", () => {
+describe("EditSession: following and keeping", () => {
+  it("tells a listener of every change, until it stops listening", () => {
     const h = new EditSession();
+    let n = 0;
+    const stop = h.subscribe(() => n++);
     h.record("a.ts", "a", "ab", 0);
-    h.clear();
-    assert.equal(h.state, "active");
-    assert.deepEqual(h.changes(0), []);
+    h.pause();
+    h.resume();
+    assert.equal(n, 3);
+    stop();
+    h.close();
+    assert.equal(n, 3);
+  });
+
+  it("drains the changes that are settled, and not the latest while another edit may still join it", () => {
+    const h = new EditSession({ mergeMs: 1000 });
+    h.record("a.ts", "a", "ab", 0);
+    h.record("b.ts", "x", "xy", 100);
+    assert.deepEqual(
+      h.drain(500).map((e) => e.path),
+      ["a.ts"],
+    );
+    assert.deepEqual(h.drain(500), [], "given once");
+    assert.deepEqual(
+      h.drain(1100).map((e) => e.path),
+      ["b.ts"],
+      "settled once mergeMs has passed since its last edit",
+    );
+  });
+
+  it("does not change a change that was drained, so what was written is what is kept", () => {
+    const h = new EditSession({ mergeMs: 1000 });
+    h.record("a.ts", "a", "ab", 0);
+    assert.equal(h.drain(10, true).length, 1);
+    h.record("a.ts", "ab", "abc", 20);
+    assert.equal(h.ledger.length, 2, "typing on is a new change");
+    assert.deepEqual(
+      h.drain(2000).map((e) => [e.id, e.after]),
+      [[2, "abc"]],
+    );
+  });
+
+  it("is restored as it was kept, with its ids going on and nothing to drain", () => {
+    const h = new EditSession({ id: "s", mergeMs: 1000 });
+    h.record("a.ts", "a", "ab", 0);
+    h.record("a.ts", "ab", "abc", 5000);
+    const r = EditSession.restore({ id: "s", state: "paused", entries: h.ledger }, { mergeMs: 1000 });
+    assert.equal(r.state, "paused");
+    assert.deepEqual(r.ledger, h.ledger);
+    assert.deepEqual(r.drain(9e9, true), []);
+    r.resume();
+    r.record("a.ts", "abc", "abcd", 20_000);
+    assert.equal(r.ledger.at(-1)?.id, 3);
   });
 });

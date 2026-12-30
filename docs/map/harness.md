@@ -22,7 +22,7 @@ How the pieces fit: a `Conversation` (one thread, one branch, one `chat.yml`) is
 | `external.ts` | Code attached from outside the project: `relinkExternal` makes a link in the project folder to a code repository, lists it in `chattree.external` and in `info/exclude`; `detachExternal`; `externalTarget`. A moved repository is found by linking again. `Conversation.linkExternal` also records the state at once. The rest of the attached code treats a listed link as a submodule that has no gitlink. |
 | `attached-note.ts` | The `attached-repos` injection: which repositories are attached, the scratch/production guidance, and how a fork's or subagent's code is meant to come back (`integrate`). Told once, and again only when the text would change (ADR 38). |
 | `blob-store.ts` | Blobs as content-addressed files in the worktree; recording store for direct-to-git commits. |
-| `journal.ts` | The journal of a request in flight, beside the repository, so `open` can recover paid output (ADR 18). |
+| `journal.ts` | The journal of a request in flight (its lines are written and read with `src/jsonl.ts`), beside the repository, so `open` can recover paid output (ADR 18). |
 | `index-cache.ts` | Optional on-disk cache of a branch's entry index; never trusted without checks. |
 | `verify.ts` | `verifyHistory`: read-only audit of the history against the format's promises; returns problems, never throws. |
 | `graph.ts` | The history as a graph (commit, owning branch, time, tool calls, branch kind) and as a Mermaid `gitGraph` for inspection. |

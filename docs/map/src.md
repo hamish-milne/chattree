@@ -37,6 +37,7 @@ A transcript is an append-only file of tagged entries in a strict YAML subset wi
 |---|---|
 | `host.ts` | `Host`: `exec(argv, ...)`, optional streaming `spawn`, an `Fs`, path helpers. Git commands and file changes must use the same host. ADR 2. |
 | `lock.ts` | Cross-process lock files over `Fs.createExclusive`, with heartbeat and stale takeover (a lock file that cannot be parsed is given a short grace to finish being written before it counts as stale). Advisory: only helps where every writer takes it. |
+| `jsonl.ts` | Append-only JSON-lines files: `JsonlWriter` (lines queued and written together, a stop, an ownership check, errors told) and `readJsonl` (ignores a torn last line, trusts nothing after a bad one). What the request journal and the edit-session store share. |
 | `git/git.ts` | `Git`: a typed wrapper over the git command line (`-z`, porcelain v2, `LC_ALL=C`; prompts, hooks, signing, auto-gc and autocrlf off), including `switchBranch`, `detach` and `ignoredTopLevel` for swapping branches between worktrees. ADR 1. |
 | `git/cat-file.ts` | A long-running `git cat-file --batch-command` session that answers many object questions with one process. |
 | `git/version.ts` | Parsing `git version`; the minimum is 2.40 (ADR 39). |

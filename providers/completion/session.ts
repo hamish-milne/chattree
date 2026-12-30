@@ -7,7 +7,8 @@
  * Typing in one place is one change, not one for every key; an edit that undoes the last is no change; a change a suggestion made says so
  * (`source`), because a format treats it differently from a direction the person gave. A session is `active` (it takes the edits it is told of),
  * `paused` (it keeps what it has and takes no more: its files are not open) or `closed` (finished: it has nothing and takes nothing, and a closed
- * session is a deleted one). Nothing here knows the editor, the disk or which files belong to which session.
+ * session is a deleted one). Nothing here knows the editor, the disk or which files belong to which session; what writes a session to disk
+ * (`app/session-store.ts`) follows it through `subscribe` and takes the changes that can no longer change with `drain`.
  */
 import { recentChangeOf } from "./history.ts";
 import type { InstructChange } from "./instruct.ts";
@@ -48,6 +49,9 @@ export class EditSession {
   readonly #keep: number;
   #state: EditSessionState = "active";
   #next = 1;
+  /** The id of the last change handed out by `drain`: that one and the ones before are written down, and are not changed again. */
+  #drained = 0;
+  readonly #listeners = new Set<() => void>();
 
   constructor(o: EditSessionOptions = {}) {
     this.id = o.id ?? crypto.randomUUID();
@@ -57,24 +61,80 @@ export class EditSession {
     this.#keep = o.keep ?? 10_000;
   }
 
+  /** A session as it was kept: the ledger (as `ledger` gave it) and the state. The changes in it count as drained. */
+  static restore(
+    kept: { id: string; state: "active" | "paused"; entries: readonly LedgerEntry[] },
+    o: EditSessionOptions = {},
+  ): EditSession {
+    const s = new EditSession({ ...o, id: kept.id });
+    s.#entries.push(...kept.entries.slice(-s.#keep));
+    s.#next = (s.#entries.at(-1)?.id ?? 0) + 1;
+    s.#drained = s.#next - 1;
+    s.#state = kept.state;
+    return s;
+  }
+
   get state(): EditSessionState {
     return this.#state;
   }
 
+  /** How long after its last edit a change can still take another: until then it is not settled. */
+  get mergeMs(): number {
+    return this.#mergeMs;
+  }
+
+  /** Whether there are changes `drain` has not given yet. */
+  get undrained(): boolean {
+    return (this.#entries.at(-1)?.id ?? 0) > this.#drained;
+  }
+
+  /** Call `listener` (with no arguments) after every change to the session, until the function returned is called. */
+  subscribe(listener: () => void): () => void {
+    this.#listeners.add(listener);
+    return () => void this.#listeners.delete(listener);
+  }
+
+  #notify(): void {
+    for (const l of [...this.#listeners]) {
+      try {
+        l();
+      } catch {
+        /* a listener must not break the session */
+      }
+    }
+  }
+
+  /**
+   * The changes not yet given by an earlier `drain`, oldest first, that can no longer change: all but the latest, which another edit may still
+   * join until `mergeMs` after its last edit; with `force`, that one too. A change given here is never changed again.
+   */
+  drain(now: number, force = false): LedgerEntry[] {
+    const last = this.#entries.at(-1);
+    const out = this.#entries.filter((e) => e.id > this.#drained && (force || e !== last || now - e.at >= this.#mergeMs));
+    const top = out.at(-1);
+    if (top !== undefined) this.#drained = top.id;
+    return out;
+  }
+
   /** Stop taking edits, keeping what there is. Has no effect on a closed session. */
   pause(): void {
-    if (this.#state === "active") this.#state = "paused";
+    if (this.#state !== "active") return;
+    this.#state = "paused";
+    this.#notify();
   }
 
   /** Take edits again. Has no effect on a closed session. */
   resume(): void {
-    if (this.#state === "paused") this.#state = "active";
+    if (this.#state !== "paused") return;
+    this.#state = "active";
+    this.#notify();
   }
 
   /** Finish: the ledger is emptied and nothing more is taken. */
   close(): void {
     this.#entries.length = 0;
     this.#state = "closed";
+    this.#notify();
   }
 
   /** Everything the session kept, oldest first. */
@@ -89,7 +149,14 @@ export class EditSession {
   record(path: string, before: string, after: string, at: number, source: InstructChange["source"] = "user"): boolean {
     if (this.#state !== "active" || before === after) return false;
     const last = this.#entries.at(-1);
-    if (last !== undefined && last.path === path && last.source === source && at - last.at < this.#mergeMs && last.after === before) {
+    if (
+      last !== undefined &&
+      last.path === path &&
+      last.source === source &&
+      last.id > this.#drained &&
+      at - last.at < this.#mergeMs &&
+      last.after === before
+    ) {
       const was = recentChangeOf(path, last.before, last.after);
       const step = recentChangeOf(path, before, after);
       // The edit is a continuation if it is in, or next to, the lines the last change left: typing on, and not an edit elsewhere.
@@ -97,11 +164,13 @@ export class EditSession {
       if (near) {
         if (last.before === after) this.#entries.pop();
         else this.#entries[this.#entries.length - 1] = { ...last, after, at };
+        this.#notify();
         return true;
       }
     }
     this.#entries.push({ id: this.#next++, path, before, after, at, source });
     while (this.#entries.length > this.#keep) this.#entries.shift();
+    this.#notify();
     return true;
   }
 
@@ -116,10 +185,5 @@ export class EditSession {
   /** The text of the file as it was before the latest change in it that the window holds, for a format that is shown both. */
   before(path: string): string | undefined {
     return this.#entries.slice(-this.#max).findLast((e) => e.path === path)?.before;
-  }
-
-  /** Forget the window and everything before it, and keep taking edits: the session as if it had just begun. */
-  clear(): void {
-    this.#entries.length = 0;
   }
 }

@@ -1,5 +1,6 @@
 import { Type } from "typebox";
 import type { Host } from "../src/host.ts";
+import { JsonlWriter, readJsonl } from "../src/jsonl.ts";
 import { safeParse } from "../src/validate.ts";
 import type { Completed, StreamEvent } from "../providers/types.ts";
 
@@ -112,25 +113,25 @@ const dec = new TextDecoder();
 export class Journal {
   readonly #host: Host;
   readonly #path: string;
-  readonly #opts: JournalOptions;
   /** The bytes of our start line: the file is ours while it begins with exactly these. */
   readonly #head: Uint8Array;
   /** This request's nonce, which an abort request must quote. */
   readonly nonce: string;
-  #buffer: string[] = [];
-  #size = 0;
-  #timer: ReturnType<typeof setTimeout> | undefined;
+  readonly #writer: JsonlWriter;
   #beat: ReturnType<typeof setInterval> | undefined;
-  #chain: Promise<void> = Promise.resolve();
-  #failed = false;
-  #closed = false;
 
   private constructor(host: Host, path: string, opts: JournalOptions, head: Uint8Array, nonce: string) {
     this.nonce = nonce;
     this.#host = host;
     this.#path = path;
-    this.#opts = opts;
     this.#head = head;
+    // Never write into a file that is no longer ours: append would recreate a journal that recovery deleted, or extend another request's.
+    this.#writer = new JsonlWriter(host, path, {
+      flushMs: opts.flushMs,
+      maxBuffer: opts.maxBuffer,
+      onError: opts.onError,
+      owned: () => this.owned(),
+    });
   }
 
   /** Start a journal. Fails with `JournalBusy` if one exists: two requests on one branch would interleave. */
@@ -154,12 +155,7 @@ export class Journal {
 
   /** Queue a record; it reaches the file within `flushMs`. */
   write(rec: JournalRecord): void {
-    if (this.#failed || this.#closed) return;
-    const line = `${JSON.stringify(rec)}\n`;
-    this.#buffer.push(line);
-    this.#size += line.length;
-    if (this.#size >= (this.#opts.maxBuffer ?? 65_536)) void this.flush();
-    else this.#timer ??= setTimeout(() => void this.flush(), this.#opts.flushMs ?? 250);
+    this.#writer.write(rec);
   }
 
   /** Whether the file at the journal's path is still the one this request created (not deleted, not replaced by a recovery and a new request). */
@@ -187,38 +183,14 @@ export class Journal {
 
   /** Write what is queued and wait until it is on disk. */
   flush(): Promise<void> {
-    if (this.#timer !== undefined) clearTimeout(this.#timer);
-    this.#timer = undefined;
-    const text = this.#buffer.join("");
-    this.#buffer = [];
-    this.#size = 0;
-    if (text === "" || this.#failed) return this.#chain;
-    this.#chain = this.#chain.then(async () => {
-      try {
-        // Never write into a file that is no longer ours: append would recreate a journal that recovery deleted, or extend another request's.
-        if (!(await this.owned())) {
-          this.#failed = true;
-          return;
-        }
-        await this.#host.fs.append(this.#path, enc.encode(text));
-      } catch (e) {
-        this.#failed = true;
-        try {
-          this.#opts.onError?.(e);
-        } catch {
-          /* the handler must not break the request */
-        }
-      }
-    });
-    return this.#chain;
+    return this.#writer.flush();
   }
 
   /** Stop the timers and write the last of the queue, leaving the file for recovery (the commit failed, so the journal is all there is). */
   async abandon(): Promise<void> {
-    this.#closed = true;
     if (this.#beat !== undefined) clearInterval(this.#beat);
     this.#beat = undefined;
-    await this.flush();
+    await this.#writer.stop();
   }
 
   /** `abandon`, then delete the file: the request is recorded (or deliberately dropped). Does nothing to a file that is not ours. */
@@ -228,7 +200,7 @@ export class Journal {
   }
 
   get failed(): boolean {
-    return this.#failed;
+    return this.#writer.failed;
   }
 }
 
@@ -264,30 +236,19 @@ export async function journalIsLive(host: Host, path: string, staleMs: number, n
 
 /** Read a journal, tolerating a torn last line. Undefined if there is none, or its first line is not a start record. */
 export async function readJournal(host: Host, path: string): Promise<JournalContents | undefined> {
-  if ((await host.fs.stat(path)) === undefined) return undefined;
-  const lines = dec.decode(await host.fs.read(path)).split("\n");
-  const endsClean = lines.at(-1) === "";
-  if (endsClean) lines.pop();
-  let start: JournalStart | undefined;
+  const read = await readJsonl(host, path, (value) => {
+    const r = safeParse(journalRecord, value);
+    return r.ok ? r.value : undefined;
+  });
+  if (read === undefined) return undefined;
+  const [first, ...rest] = read.records;
+  if (first?.t !== "start") return undefined;
+  const { t: _t, v: _v, ...start } = first;
   const events: StreamEvent[] = [];
   let done: Completed | undefined;
-  let torn = !endsClean;
-  for (const [i, line] of lines.entries()) {
-    let rec: JournalRecord;
-    try {
-      const r = safeParse(journalRecord, JSON.parse(line));
-      if (!r.ok) throw new SyntaxError("not a journal record");
-      rec = r.value;
-    } catch {
-      torn = true;
-      break; // only the last line can be torn; anything after a bad line is not trusted
-    }
-    if (i === 0) {
-      if (rec.t !== "start") return undefined;
-      const { t: _t, v: _v, ...rest } = rec;
-      start = rest;
-    } else if (rec.t === "event") events.push(rec.e);
+  for (const rec of rest) {
+    if (rec.t === "event") events.push(rec.e);
     else if (rec.t === "done") done = rec.completed;
   }
-  return start === undefined ? undefined : { start, events, done, torn };
+  return { start, events, done, torn: read.torn };
 }
