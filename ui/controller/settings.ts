@@ -127,6 +127,8 @@ export async function checkProvider(
   if (missing.length > 0) return fail(`${missing.join(", ")} ${missing.length === 1 ? "is" : "are"} not set in the environment`);
   const started = o.now();
   const known = knownModels(found.def, found.config);
+  if (raw["$tag"] === "local-models" && known.length === 0)
+    return fail("the user settings file has no local_models, so there are no models to offer (run `chattree settings edit`)");
   const base = raw["base_url"];
   if (raw["$tag"] !== "openai-compatible" || typeof base !== "string") {
     return {

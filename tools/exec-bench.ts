@@ -14,7 +14,7 @@
  * --model NAME=FORMAT (repeatable), --server URL and --yes are as for `tools/completion-bench.ts`. --arms completion,infill (fill-in-the-middle
  * formats only; default both), `edit` for the edit tasks. The others: `completion+files` and `infill+files` (the other files of a cross-file task in the
  * prompt), `completion+notes`, `completion+notes-file` and `completion+notes-near` (the note at the top of the file, as a pseudo-file, and as a
- * comment above the line being written), and for a next-edit format `edit-no-history` (the edit tasks without the recent change) and
+ * comment above the line being written), and for a next-edit format `edit-no-history` (the edit tasks without the recent change), `edit+files` (the cross-file edit tasks with the other file's text and no history) and
  * `edit-as-completion`, `edit-as-completion+files`, `edit-as-completion+notes-near` (the fill-in tasks as a file with a gap and the cursor in it). A
  * model is only given the arms its format has. A chat model has two instruct formats, `instruct` (it answers in blocks of ours, through the chat
  * endpoint) and `instruct-tools` (it answers by calling tools, in its dialect's syntax through `/completion`, or its server's template if it has no
@@ -82,6 +82,7 @@ export type ExecArm =
   | "completion+notes-near"
   | "edit"
   | "edit-no-history"
+  | "edit+files"
   | "edit-as-completion"
   | "edit-as-completion+files"
   | "edit-as-completion+notes-near"
@@ -96,7 +97,7 @@ export type ExecArm =
   | "instruct-next-edit"
   | "instruct-edit-think"
   | "instruct-next-edit-think";
-export type ExecTaskKind = ExecKind | "rename" | "call-site";
+export type ExecTaskKind = ExecKind | "rename" | "call-site" | "cross-file";
 /** A row of the summary can also be a part of the suite. */
 export type ExecRowKind = ExecTaskKind | "all" | `set:${string}`;
 export const FIM_ARMS: readonly ExecArm[] = [
@@ -110,12 +111,14 @@ export const FIM_ARMS: readonly ExecArm[] = [
 ];
 /**
  * The arms for a next-edit format. `edit` is the edit tasks as they are made; `edit-no-history` the same without the recent change, to
- * see what the history is worth; `edit-as-completion*` give the fill-in tasks to an edit model as a file with a gap and the cursor in
+ * see what the history is worth; `edit+files` the same without it too but with the other files of a cross-file task as they are now (the whole text,
+ * not the change), to see whether the change to the other file or the file itself is what a model needs; `edit-as-completion*` give the fill-in tasks to an edit model as a file with a gap and the cursor in
  * it, apply what it proposes and run the result, which is what a next-edit model as a completion model would do.
  */
 export const EDIT_ARMS: readonly ExecArm[] = [
   "edit",
   "edit-no-history",
+  "edit+files",
   "edit-as-completion",
   "edit-as-completion+files",
   "edit-as-completion+notes-near",
@@ -178,6 +181,8 @@ export function instructEditRequestFor(task: ExecEditTask, arm: ExecArm): Instru
   };
 }
 const isEditArm = (arm: ExecArm): boolean => EDIT_ARMS.includes(arm);
+/** The arms that are given the edit tasks (the others of `EDIT_ARMS` are given the fill-in tasks). */
+const isEditTaskArm = (arm: ExecArm): boolean => arm === "edit" || arm === "edit-no-history" || arm === "edit+files";
 
 /** A fill-in task as a request to a next-edit format: the file with the gap empty, the cursor in the gap, nothing recent. */
 export function editRequestFor(task: ExecFimTask, arm: ExecArm): EditRequest | undefined {
@@ -231,6 +236,7 @@ export function requestFor(task: ExecFimTask, arm: ExecArm): FimRequest | undefi
       return task.notes === undefined ? undefined : { ...req, files: [{ path: "NOTES.md", text: task.notes }] };
     case "edit":
     case "edit-no-history":
+    case "edit+files":
     case "edit-as-completion":
     case "edit-as-completion+files":
     case "edit-as-completion+notes-near":
@@ -471,17 +477,21 @@ export async function runExecSamples(
       const format = completionFormat(target.format);
       if (format.kind !== "edit") continue;
       for (const arm of plan.arms.filter(isEditArm)) {
-        const items: readonly (ExecEditTask | ExecFimTask)[] = arm === "edit" || arm === "edit-no-history" ? plan.edits : plan.fim;
+        const items: readonly (ExecEditTask | ExecFimTask)[] = isEditTaskArm(arm) ? plan.edits : plan.fim;
         for (const task of items) {
           let input: SuggestInput;
           if ("recent" in task) {
+            // A change to another file is shown only to a format that says it reads the changes of several files; the editor never gives one to the others.
+            if (arm === "edit" && task.kind === "cross-file" && format.multiFile !== true) continue;
+            if (arm === "edit+files" && task.context.length === 0) continue;
             input = {
               mode: arm === "edit" ? "next_edit" : "auto",
               path: task.path,
               text: task.stale,
-              before: spec(task.spec).reference,
+              before: task.before,
               cursor: task.cursor,
               changes: arm === "edit" ? [{ ...task.recent, source: "user" as const }] : [],
+              ...(arm === "edit+files" ? { files: task.context } : {}),
             };
           } else {
             const request = editRequestFor(task, arm);
@@ -851,8 +861,7 @@ async function main(): Promise<void> {
     (kinds.has("edit") && asCompletion) ||
     (kinds.has("instruct") && o.arms.some((a) => isInstructArm(a) && !isInstructEditArm(a)));
   const wantsEdit =
-    (kinds.has("edit") && o.arms.some((a) => a === "edit" || a === "edit-no-history")) ||
-    (kinds.has("instruct") && o.arms.some((a) => isInstructEditArm(a)));
+    (kinds.has("edit") && o.arms.some(isEditTaskArm)) || (kinds.has("instruct") && o.arms.some((a) => isInstructEditArm(a)));
   const plan0 = { fim: wantsFim ? fim : [], edits: wantsEdit ? edits : [] };
   if (plan0.fim.length + plan0.edits.length === 0) throw new Error("no tasks match");
   let baseUrl = o.server;

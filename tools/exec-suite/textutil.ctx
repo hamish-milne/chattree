@@ -1,0 +1,3 @@
+// textutil.js: small string helpers.
+const squish = (s) => s.trim().replace(/\s+/g, " ");
+const shout = (s) => s.toUpperCase() + "!";

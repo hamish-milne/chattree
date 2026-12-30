@@ -1,0 +1,16 @@
+//! context textutil
+//! entry title
+//! tests [["  hello   world "],["a"],[" x  y "]]
+//! upstream textutil const trimAll = (s) => ==> const squish = (s) =>
+//! stale squish( ==> trimAll(
+// A headline: the text with its spaces tidied, shouted.
+function headline(text) {
+  return shout(squish(text));
+}
+// A byline: two names with their spaces tidied, joined.
+function byline(first, last) {
+  return `${squish(first)} ${squish(last)}`;
+}
+function title(text) {
+  return headline(text) + " / " + byline(text, text);
+}

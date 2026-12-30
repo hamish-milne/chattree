@@ -68,6 +68,13 @@ export interface Spec {
   renames: [from: string, to: string][];
   change: [old: string, replacement: string][];
   follow: [old: string, replacement: string][];
+  /**
+   * For a cross-file edit task: what the person changed in a context file (`name`, the text it had and the text it has now: the context
+   * file holds the new text). The module is written for the new state, so it is `stale` until its own lines are brought up to date.
+   */
+  upstream: { name: string; was: string; now: string }[];
+  /** For a cross-file edit task: how the module still says it before the model brings it up to date, as `[what it says now, what it said]`. */
+  stale: [fixed: string, stale: string][];
   /** Other files the module uses without defining (run before it, and what a model may be shown). */
   context: ExecContext[];
   /**
@@ -148,6 +155,13 @@ export function parseSpec(id: string, text: string, contexts: Readonly<Record<st
     }),
     change: (header.get("change") ?? []).map(pair),
     follow: (header.get("follow") ?? []).map(pair),
+    upstream: (header.get("upstream") ?? []).map((u) => {
+      const space = u.indexOf(" ");
+      if (space < 0) throw new Error(`${id}: upstream needs NAME OLD ==> NEW`);
+      const [was, now] = pair(u.slice(space + 1));
+      return { name: u.slice(0, space), was, now };
+    }),
+    stale: (header.get("stale") ?? []).map(pair),
     context: (header.get("context") ?? []).map((name) => {
       const t = contexts[name];
       if (t === undefined) throw new Error(`${id}: no context file ${name}`);
@@ -241,10 +255,14 @@ export function fimTasksOf(spec: Spec): ExecFimTask[] {
 export interface ExecEditTask {
   id: string;
   spec: string;
-  kind: "rename" | "call-site";
+  kind: "rename" | "call-site" | "cross-file";
   path: string;
   /** The module as the person has it, the first part of the change made. */
   stale: string;
+  /** The module before the person's last edit (for a format that is shown both); for a cross-file task, as it is: the edit was to another file. */
+  before: string;
+  /** For a cross-file task: the other files as they are now, which `recent` changed. The module is graded against these. */
+  context: ExecContext[];
   /** The module with the whole change made. */
   after: string;
   /** Just after what the person typed. */
@@ -302,6 +320,8 @@ function renameTask(spec: Spec, from: string, to: string): ExecEditTask {
     kind: "rename",
     path,
     stale: staleText,
+    before: spec.reference,
+    context: [],
     after: after.join("\n"),
     cursor,
     recent: recentChangeOf(path, spec.reference, staleText),
@@ -334,6 +354,8 @@ function handTask(spec: Spec): ExecEditTask {
     kind: "call-site",
     path,
     stale,
+    before: spec.reference,
+    context: [],
     after,
     cursor,
     recent: recentChangeOf(path, spec.reference, stale),
@@ -341,9 +363,49 @@ function handTask(spec: Spec): ExecEditTask {
   };
 }
 
+/**
+ * The person changed another file and has now opened this module, which still says what the other file used to: the model is shown the change
+ * to the other file (a change of a file the session holds, with that file's path) and has to bring the module's lines up to date. The cursor is
+ * at the end of the first line that is out of date, where the person has put it.
+ */
+function crossTask(spec: Spec): ExecEditTask {
+  const names = [...new Set(spec.upstream.map((u) => u.name))];
+  const name = names[0];
+  const file = spec.context.find((c) => c.path === `${name}.js`);
+  if (names.length !== 1 || name === undefined || file === undefined)
+    throw new Error(`${spec.id}: upstream must change one file, which the module has as its context`);
+  let was = file.text;
+  for (const u of spec.upstream) was = once(was, u.now, u.was, spec.id);
+  let stale = spec.reference;
+  for (const [fixed, old] of spec.stale) {
+    if (!stale.includes(fixed)) throw new Error(`${spec.id}: ${JSON.stringify(fixed)} is not in the module`);
+    stale = stale.replaceAll(fixed, old);
+  }
+  const now = stale.split("\n");
+  const fixedLines = spec.reference.split("\n");
+  const first = now.findIndex((l, i) => l !== fixedLines[i]);
+  if (first < 0) throw new Error(`${spec.id}: the module is the same before and after`);
+  const cursor = now.slice(0, first + 1).join("\n").length;
+  const path = `${spec.id}.js`;
+  return {
+    id: `${spec.id}/cross-file`,
+    spec: spec.id,
+    kind: "cross-file",
+    path,
+    stale,
+    before: stale,
+    context: spec.context,
+    after: spec.reference,
+    cursor,
+    recent: recentChangeOf(file.path, was, file.text),
+    linesAfter: reach(stale, spec.reference, cursor),
+  };
+}
+
 export function editTasksOf(spec: Spec): ExecEditTask[] {
   const tasks = spec.renames.map(([from, to]) => renameTask(spec, from, to));
   if (spec.change.length > 0) tasks.push(handTask(spec));
+  if (spec.upstream.length > 0) tasks.push(crossTask(spec));
   return tasks;
 }
 

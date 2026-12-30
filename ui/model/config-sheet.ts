@@ -87,7 +87,7 @@ export interface Adapter {
   base?: string;
 }
 
-/** The adapters a person can pick, in the order they are offered. `local-models` is run by the harness, not set up here. */
+/** The adapters a person can pick, in the order they are offered. */
 export const ADAPTERS: readonly Adapter[] = [
   {
     tag: "anthropic",
@@ -117,6 +117,13 @@ export const ADAPTERS: readonly Adapter[] = [
     key: false,
     address: true,
     base: "http://localhost:8080/v1",
+  },
+  {
+    tag: "local-models",
+    label: "Local models",
+    hint: "Models chattree runs on this machine; they are listed in the user settings file (local_models)",
+    key: false,
+    address: false,
   },
   {
     tag: "opencode-go",

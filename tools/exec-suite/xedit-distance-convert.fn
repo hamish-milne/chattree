@@ -1,0 +1,13 @@
+//! context distance
+//! entry trip
+//! tests [[10,"mi"],[5,"km"],[800,"m"]]
+//! upstream distance // distance.js: miles and kilometres. ==> // distance.js: one function converts between units ("mi", "km", "m").
+//! upstream distance const milesToKm = (x) => x / 0.621371;\nconst kmToMiles = (x) => x * 0.621371; ==> const PER_KM = { km: 1, mi: 0.621371, m: 1000 };\nconst convertDistance = (x, from, to) => (x / PER_KM[from]) * PER_KM[to];
+//! stale convertDistance(distance, unit, "km") ==> (unit === "mi" ? milesToKm(distance) : distance)
+//! stale convertDistance(km, "km", "mi") ==> kmToMiles(km)
+// A trip's length in kilometres and in miles, for a distance given in any unit.
+function trip(distance, unit) {
+  const km = convertDistance(distance, unit, "km");
+  const mi = convertDistance(km, "km", "mi");
+  return { km: Math.round(km * 10) / 10, mi: Math.round(mi * 10) / 10 };
+}

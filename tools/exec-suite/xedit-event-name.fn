@@ -1,0 +1,15 @@
+//! context store
+//! entry tally
+//! tests [[[["a",1],["b",2],["a",3]]],[[]],[[["x",0]]]]
+//! upstream store name === "changed" ==> name === "update"
+//! stale store.on("update" ==> store.on("changed"
+// Count how many times each key is set, and give the counts after a series of sets.
+function tally(sets) {
+  const store = createStore();
+  const counts = {};
+  store.on("update", (key) => {
+    counts[key] = (counts[key] ?? 0) + 1;
+  });
+  for (const [key, value] of sets) store.set(key, value);
+  return counts;
+}

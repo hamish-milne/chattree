@@ -1,0 +1,4 @@
+// pricing.js: prices are numbers of dollars.
+function formatPrice(amount, { currency = "$", decimals = 2 } = {}) {
+  return currency + amount.toFixed(decimals);
+}

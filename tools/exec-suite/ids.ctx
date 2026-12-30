@@ -1,0 +1,2 @@
+// ids.js: ids are the prefix and a counter.
+const makeId = (prefix, counter) => `${prefix}-${String(counter).padStart(3, "0")}`;

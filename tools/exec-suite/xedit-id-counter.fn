@@ -1,0 +1,14 @@
+//! context ids
+//! entry batch
+//! tests [[2,1],[0,3],[1,0]]
+//! upstream ids // ids.js: ids are the prefix and a random number. ==> // ids.js: ids are the prefix and a counter.
+//! upstream ids const makeId = (prefix) => `${prefix}-${String(Math.floor(Math.random() * 1000)).padStart(3, "0")}`; ==> const makeId = (prefix, counter) => `${prefix}-${String(counter).padStart(3, "0")}`;
+//! stale makeId("ord", i) ==> makeId("ord")
+//! stale makeId("ref", i) ==> makeId("ref")
+// Make ids for a batch of orders and their refunds, numbering each kind from 1.
+function batch(orders, refunds) {
+  const ids = [];
+  for (let i = 1; i <= orders; i++) ids.push(makeId("ord", i));
+  for (let i = 1; i <= refunds; i++) ids.push(makeId("ref", i));
+  return ids;
+}

@@ -1,0 +1,5 @@
+// ranges.js: parseRange("3-7") gives { lo: 3, hi: 7 }.
+function parseRange(text) {
+  const [a, b] = text.split("-").map(Number);
+  return { lo: Math.min(a, b), hi: Math.max(a, b) };
+}

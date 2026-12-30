@@ -48,12 +48,20 @@ export function entryDialect(
 
 /** The local models as a provider sees them: the catalog from the settings, the address from the running host. */
 export function localRuntime(io: Pick<AppEnv, "host" | "env" | "settings">): LocalModelsRuntime {
-  const config = io.settings?.local_models;
+  // Read at each call, not once: an editor loads the settings after it starts and again when the file changes.
+  const configNow = () => io.settings?.local_models;
   return {
-    catalog: () => (config === undefined ? {} : catalog(config)),
-    resolve: (id) => (config === undefined ? id : resolveName(config, id)),
-    dialectOf: (id) => entryDialect(config, id),
+    catalog: () => {
+      const config = configNow();
+      return config === undefined ? {} : catalog(config);
+    },
+    resolve: (id) => {
+      const config = configNow();
+      return config === undefined ? id : resolveName(config, id);
+    },
+    dialectOf: (id) => entryDialect(configNow(), id),
     async connect(signal) {
+      const config = configNow();
       if (config === undefined)
         throw new Error("the settings file has no local_models section, so there are no local models (`chattree settings edit`)");
       const data = dataDir(io.host, io.env, io.settings?.data_dir);
@@ -90,6 +98,14 @@ export function localRuntime(io: Pick<AppEnv, "host" | "env" | "settings">): Loc
 /** The adapters that ship with chattree, and `local-models`, which needs this machine's settings and host. */
 export function providerRegistry(io: Pick<AppEnv, "host" | "env" | "settings">): AdapterRegistry {
   return defaultRegistry().register(localModelsDefinition(localRuntime(io)));
+}
+
+/** The registry as the settings form sees it: every adapter's schema, with `local-models` that has no settings or host behind it. */
+export function schemaRegistry(): AdapterRegistry {
+  const none = (): never => {
+    throw new Error("a registry for its schema cannot run models");
+  };
+  return defaultRegistry().register(localModelsDefinition({ connect: none, catalog: () => ({}), resolve: (id) => id }));
 }
 
 /**

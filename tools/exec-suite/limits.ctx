@@ -1,0 +1,2 @@
+// limits.js: keep a number inside a range. The range comes first.
+const clampTo = (lo, hi, value) => Math.min(hi, Math.max(lo, value));

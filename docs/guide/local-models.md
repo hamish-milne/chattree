@@ -39,7 +39,7 @@ A model gives exactly one of `hf` (with an optional `file` to name the exact fil
 
 ## Using a model
 
-Add a `local-models` provider to `harness.yml` and name a model from your settings. In the history a model is recorded as `name@hash8`, the first eight hex digits of its file's SHA-256, so a changed file under the same name shows up as a model change.
+In the editor's settings, *Providers* has an **Add a provider** button for **Local models**; in a file, add a `local-models` provider to `harness.yml` (`{ $tag: local-models }`). Either way, name a model from your settings. The provider has no address of its own: its models are the ones in the `local_models` section of your settings file, which the editor reads when it starts and again when the file changes. With none there, the provider shows an error, not an empty list. In the history a model is recorded as `name@hash8`, the first eight hex digits of its file's SHA-256, so a changed file under the same name shows up as a model change.
 
 Sampling (temperature, top-p, and so on) comes from your settings, and where you give none, from the model's own metadata. It is copied into the thread's setup when the model is chosen, so the history records what was used.
 

@@ -1,0 +1,11 @@
+//! context ranges
+//! entry coverage
+//! tests [["3-7",5],["9-2",10],["4-4",4]]
+//! upstream ranges // ranges.js: parseRange("3-7") gives [3, 7]. ==> // ranges.js: parseRange("3-7") gives { lo: 3, hi: 7 }.
+//! upstream ranges return [Math.min(a, b), Math.max(a, b)]; ==> return { lo: Math.min(a, b), hi: Math.max(a, b) };
+//! stale const { lo, hi } = parseRange(text); ==> const [lo, hi] = parseRange(text);
+// How many whole numbers a range like "3-7" covers, and whether a value falls in it.
+function coverage(text, value) {
+  const { lo, hi } = parseRange(text);
+  return { count: hi - lo + 1, inside: value >= lo && value <= hi };
+}

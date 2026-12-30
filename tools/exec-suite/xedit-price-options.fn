@@ -1,0 +1,11 @@
+//! context pricing
+//! entry line
+//! tests [["tea",3.5],["lamp",120],["bun",0.99]]
+//! upstream pricing function formatPrice(amount, currency = "$", decimals = 2) { ==> function formatPrice(amount, { currency = "$", decimals = 2 } = {}) {
+//! stale formatPrice(price, { currency: "EUR ", decimals: 0 }) ==> formatPrice(price, "EUR ", 0)
+//! stale formatPrice(price, { currency: "EUR " }) ==> formatPrice(price, "EUR ")
+// A receipt line: the item's name and its price, in whole units for large amounts.
+function line(name, price) {
+  const text = price >= 100 ? formatPrice(price, { currency: "EUR ", decimals: 0 }) : formatPrice(price, { currency: "EUR " });
+  return `${name}: ${text}`;
+}

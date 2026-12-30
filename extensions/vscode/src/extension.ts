@@ -4,9 +4,11 @@
  * is reached through `platform.ts`.
  */
 import { randomBytes } from "node:crypto";
-import { resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import * as vscode from "vscode";
 import { nodeHost } from "chattree/hosts/node";
+import type { AppEnv } from "chattree/app/env";
+import { loadSettings, settingsPath } from "chattree/app/settings";
 import { Controller } from "chattree/ui/controller/controller";
 import type { UiEvent } from "chattree/ui/model/protocol";
 import { Bridge } from "chattree/ui/host/bridge";
@@ -77,7 +79,31 @@ export function activate(context: vscode.ExtensionContext): void {
       typeof project === "string" && project !== "" ? [{ code: resolve(f.uri.fsPath, key), project, key }] : [],
     );
   });
-  const env = { host: nodeHost(), cwd: folders[0] ?? process.cwd(), env: process.env, now: Date.now };
+  const env: AppEnv = { host: nodeHost(), cwd: folders[0] ?? process.cwd(), env: process.env, now: Date.now };
+  // The user-level settings (the local models' catalog is in them): read now, and again when the file changes. The controller and the
+  // providers read `env.settings` when they need it, so a change shows without a restart.
+  const readSettings = (): void => {
+    loadSettings(env).then(
+      (s) => {
+        env.settings = s;
+      },
+      (e: unknown) => {
+        delete env.settings;
+        log.warn(`settings: ${e instanceof Error ? e.message : String(e)}`);
+      },
+    );
+  };
+  readSettings();
+  const settingsFile = settingsPath(env.host, env.env);
+  if (settingsFile !== undefined) {
+    const watcher = vscode.workspace.createFileSystemWatcher(
+      new vscode.RelativePattern(vscode.Uri.file(dirname(settingsFile)), basename(settingsFile)),
+    );
+    watcher.onDidChange(readSettings);
+    watcher.onDidCreate(readSettings);
+    watcher.onDidDelete(readSettings);
+    context.subscriptions.push(watcher);
+  }
   const controllers: Controller[] = [];
   const bridge = new Bridge(
     (emit) => {

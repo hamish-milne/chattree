@@ -1,0 +1,30 @@
+//! context config
+//! entry report
+//! tests [[0],[2],[5]]
+//! upstream config const MAX_RETRIES = 3; ==> const RETRY_LIMIT = 3;
+//! stale RETRY_LIMIT ==> MAX_RETRIES
+// Run a job that fails the first `fails` times, retrying up to the limit; says what happened.
+function runJob(fails) {
+  let attempts = 0;
+  const log = [];
+  while (attempts <= RETRY_LIMIT) {
+    attempts++;
+    if (attempts > fails) {
+      log.push("ok");
+      break;
+    }
+    log.push("fail");
+    if (attempts > RETRY_LIMIT) break;
+  }
+  return { attempts, log, gaveUp: attempts > RETRY_LIMIT };
+}
+// How long all the waits take if the job fails every time.
+function worstWait() {
+  let total = 0;
+  for (let i = 0; i < RETRY_LIMIT; i++) total += BACKOFF_MS * 2 ** i;
+  return total;
+}
+function report(fails) {
+  const r = runJob(fails);
+  return { ...r, worst: worstWait(), budget: RETRY_LIMIT };
+}

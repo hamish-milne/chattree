@@ -556,6 +556,261 @@ export const harnessSchema: Record<string, unknown> = {
             additionalProperties: false,
           },
           {
+            title: "local-models",
+            type: "object",
+            required: ["$tag"],
+            properties: {
+              $tag: {
+                type: "string",
+                const: "local-models",
+              },
+              include_usage: {
+                type: "boolean",
+              },
+              max_concurrent: {
+                type: "integer",
+                minimum: 1,
+              },
+              timeouts: {
+                type: "object",
+                properties: {
+                  idle_ms: {
+                    type: "integer",
+                    minimum: 1,
+                  },
+                  total_ms: {
+                    type: "integer",
+                    minimum: 1,
+                  },
+                },
+                additionalProperties: false,
+              },
+              max_attempts: {
+                type: "integer",
+                minimum: 1,
+              },
+              headers: {
+                type: "object",
+                patternProperties: {
+                  "^.*$": {
+                    anyOf: [
+                      {
+                        type: "string",
+                      },
+                      {
+                        type: "null",
+                      },
+                    ],
+                  },
+                },
+                propertyNames: {
+                  type: "string",
+                  pattern: "^[A-Za-z0-9!#$%&'*+.^_`|~-]+$",
+                  errorMessage: "not a valid header name",
+                },
+              },
+              session_header: {
+                type: "string",
+                pattern: "^[A-Za-z0-9!#$%&'*+.^_`|~-]+$",
+                errorMessage: "not a valid header name",
+              },
+              pricing: {
+                type: "object",
+                properties: {
+                  free: {
+                    type: "boolean",
+                  },
+                  models: {
+                    type: "object",
+                    patternProperties: {
+                      "^.*$": {
+                        type: "object",
+                        properties: {
+                          free: {
+                            type: "boolean",
+                            const: true,
+                          },
+                          rates: {
+                            type: "object",
+                            patternProperties: {
+                              "^.*$": {
+                                type: "object",
+                                properties: {
+                                  input: {
+                                    type: "number",
+                                    minimum: 0,
+                                  },
+                                  output: {
+                                    type: "number",
+                                    minimum: 0,
+                                  },
+                                  cache_read: {
+                                    type: "number",
+                                    minimum: 0,
+                                  },
+                                  cache_write: {
+                                    anyOf: [
+                                      {
+                                        type: "number",
+                                        minimum: 0,
+                                      },
+                                      {
+                                        type: "object",
+                                        patternProperties: {
+                                          "^.*$": {
+                                            type: "number",
+                                            minimum: 0,
+                                          },
+                                        },
+                                        propertyNames: {
+                                          type: "string",
+                                          pattern: "^[1-9]\\d*$",
+                                          errorMessage: "a whole number of minutes",
+                                        },
+                                      },
+                                    ],
+                                  },
+                                },
+                                additionalProperties: false,
+                              },
+                            },
+                            propertyNames: {
+                              type: "string",
+                              minLength: 1,
+                            },
+                          },
+                          long_context: {
+                            type: "object",
+                            required: ["above_tokens", "rates"],
+                            properties: {
+                              above_tokens: {
+                                type: "integer",
+                                minimum: 1,
+                              },
+                              rates: {
+                                type: "object",
+                                patternProperties: {
+                                  "^.*$": {
+                                    type: "object",
+                                    properties: {
+                                      input: {
+                                        type: "number",
+                                        minimum: 0,
+                                      },
+                                      output: {
+                                        type: "number",
+                                        minimum: 0,
+                                      },
+                                      cache_read: {
+                                        type: "number",
+                                        minimum: 0,
+                                      },
+                                      cache_write: {
+                                        anyOf: [
+                                          {
+                                            type: "number",
+                                            minimum: 0,
+                                          },
+                                          {
+                                            type: "object",
+                                            patternProperties: {
+                                              "^.*$": {
+                                                type: "number",
+                                                minimum: 0,
+                                              },
+                                            },
+                                            propertyNames: {
+                                              type: "string",
+                                              pattern: "^[1-9]\\d*$",
+                                              errorMessage: "a whole number of minutes",
+                                            },
+                                          },
+                                        ],
+                                      },
+                                    },
+                                    additionalProperties: false,
+                                  },
+                                },
+                                propertyNames: {
+                                  type: "string",
+                                  minLength: 1,
+                                },
+                              },
+                            },
+                            additionalProperties: false,
+                          },
+                        },
+                        additionalProperties: false,
+                      },
+                    },
+                    propertyNames: {
+                      type: "string",
+                    },
+                  },
+                },
+                additionalProperties: false,
+              },
+              models: {
+                type: "object",
+                patternProperties: {
+                  "^.*$": {
+                    type: "object",
+                    properties: {
+                      context_window: {
+                        type: "integer",
+                        minimum: 1,
+                      },
+                      max_output_tokens: {
+                        type: "integer",
+                        minimum: 1,
+                      },
+                      tool_convention: {
+                        enum: ["full", "flat"],
+                      },
+                      tool_schema: {
+                        enum: ["full", "portable"],
+                      },
+                      description: {
+                        type: "string",
+                        minLength: 1,
+                      },
+                      cost_tier: {
+                        enum: ["low", "medium", "high"],
+                      },
+                      reasoning: {
+                        type: "object",
+                        patternProperties: {
+                          "^.*$": {
+                            type: "object",
+                            patternProperties: {
+                              "^.*$": {},
+                            },
+                            propertyNames: {
+                              type: "string",
+                            },
+                          },
+                        },
+                        propertyNames: {
+                          type: "string",
+                          pattern: "^[a-z][a-z0-9_-]*$",
+                          errorMessage: "lowercase letters, digits, _ and - only",
+                        },
+                      },
+                      default_reasoning: {
+                        type: "string",
+                      },
+                    },
+                    additionalProperties: false,
+                  },
+                },
+                propertyNames: {
+                  type: "string",
+                },
+              },
+            },
+            additionalProperties: false,
+          },
+          {
             title: "openai",
             type: "object",
             required: ["$tag"],

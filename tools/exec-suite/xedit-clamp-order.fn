@@ -1,0 +1,12 @@
+//! context limits
+//! entry gauge
+//! tests [[5,0,10],[-3,0,10],[42,0,10]]
+//! upstream limits const clampTo = (value, lo, hi) => Math.min(hi, Math.max(lo, value)); ==> const clampTo = (lo, hi, value) => Math.min(hi, Math.max(lo, value));
+//! upstream limits // limits.js: keep a number inside a range. ==> // limits.js: keep a number inside a range. The range comes first.
+//! stale clampTo(lo, hi, v) ==> clampTo(v, lo, hi)
+// A gauge reading: the value kept in its range, and how far along the range it is, as a percentage.
+function gauge(v, lo, hi) {
+  const inside = clampTo(lo, hi, v);
+  const percent = Math.round(((inside - lo) / (hi - lo)) * 100);
+  return { inside, percent };
+}

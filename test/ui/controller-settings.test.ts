@@ -8,6 +8,8 @@ import { Conversation } from "../../harness/conversation.ts";
 import { nodeHost } from "../../hosts/node.ts";
 import { Controller } from "../../ui/controller/controller.ts";
 import { parseEvent, type UiEvent } from "../../ui/model/protocol.ts";
+import { localModelsSchema } from "../../localmodels/config.ts";
+import { parse } from "../../src/validate.ts";
 import { tempDir } from "../support/tmp.ts";
 
 const host = nodeHost();
@@ -54,7 +56,7 @@ async function rig(extraEnv: Record<string, string> = {}, fetcher?: typeof fetch
   const git = (...args: string[]) => execFileSync("git", args, { cwd: project, encoding: "utf8" }).trim();
   const put = (base: string, extra: Record<string, unknown> = {}) =>
     c.handle({ type: "form.edit", id: "harness", value: { ...form().value, ...provider(base, extra) } });
-  return { c, put, dir, project, events, form, notice, git };
+  return { c, put, dir, project, events, form, notice, git, env };
 }
 
 const provider = (base_url: string, extra: Record<string, unknown> = {}) => ({
@@ -129,6 +131,33 @@ describe("the controller, settings", () => {
     assert.equal(s.status.state, "error");
     assert.match(s.status.detail ?? "", /SRV_KEY is not set/);
     assert.deepEqual(asked, []);
+  });
+
+  test("local models: no catalog in the settings is an error, and the models appear once the settings are loaded", async () => {
+    const { c, form, events, env } = await rig();
+    c.handle({ type: "form.edit", id: "harness", value: { ...form().value, providers: { "local-models": { $tag: "local-models" } } } });
+    const status = () => {
+      const s = events.findLast((e) => e.type === "provider.status" && e.status.state !== "checking");
+      assert.ok(s?.type === "provider.status");
+      return s.status;
+    };
+    c.handle({ type: "provider.test", provider: "local-models" });
+    await c.idle();
+    assert.equal(status().state, "error");
+    assert.match(status().detail ?? "", /no local_models/);
+    // The editor reads the settings after it starts (and again when the file changes): the same controller sees them.
+    const config = parse(localModelsSchema, { llama_cpp: { tag: "b100" }, models: { qwen: { hf: "Qwen/Qwen3-8B-GGUF:Q4_K_M" } } });
+    Object.assign(env, { settings: { local_models: config } });
+    c.handle({ type: "provider.test", provider: "local-models" });
+    c.handle({ type: "provider.models", provider: "local-models" });
+    await c.idle();
+    assert.deepEqual([status().state, status().detail], ["ok", "1 model"]);
+    const m = events.findLast((e) => e.type === "provider.models");
+    assert.ok(m?.type === "provider.models");
+    assert.deepEqual(
+      m.list.models.map((x) => x.id),
+      ["qwen"],
+    );
   });
 
   test("with the key set the server's models are listed, authenticated", async () => {

@@ -1,0 +1,13 @@
+// store.js: a tiny key-value store that tells its listeners when a key is set.
+function createStore() {
+  const data = {};
+  const listeners = [];
+  return {
+    on: (name, fn) => listeners.push([name, fn]),
+    set(key, value) {
+      data[key] = value;
+      for (const [name, fn] of listeners) if (name === "update") fn(key, value);
+    },
+    get: (key) => data[key],
+  };
+}

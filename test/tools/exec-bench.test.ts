@@ -218,7 +218,7 @@ describe("the suite", () => {
   test("every edit task is broken as the person left it, works when finished, and the change reaches no further than the block", async () => {
     const tasks = suite.flatMap((s) => editTasksOf(s).map((t) => ({ s, t })));
     assert.ok(tasks.length >= 30);
-    assert.deepEqual(new Set(tasks.map(({ t }) => t.kind)), new Set(["rename", "call-site"]));
+    assert.deepEqual(new Set(tasks.map(({ t }) => t.kind)), new Set(["rename", "call-site", "cross-file"]));
     await each(tasks, async ({ s, t }) => {
       assert.equal(await grade(s, t.after), "pass", t.id);
       assert.notEqual(await grade(s, t.stale), "pass", `${t.id}: the half-made change should not work`);
@@ -259,6 +259,96 @@ describe("the suite", () => {
     assert.equal(applyLines("a\nb\nc\nd", 1, 3, "X\nY\n"), "a\nX\nY\nd");
     assert.equal(applyLines("a\nb\nc\nd", 1, 3, "X\nY"), "a\nX\nY\nd");
     assert.equal(applyLines("a\nb\nc", 1, 2, ""), "a\nc");
+  });
+});
+
+describe("cross-file edit tasks", () => {
+  const find = (id: string): Spec => suite.find((s) => s.id === id) as Spec;
+
+  test("the person changed another file: the change is to that file, the module is graded against the new file, and the cursor is on the first stale line", () => {
+    const spec = find("xedit-distance-convert");
+    const [t] = editTasksOf(spec);
+    assert.ok(t !== undefined);
+    assert.equal(t.kind, "cross-file");
+    assert.equal(t.recent.path, "distance.js");
+    assert.match(t.recent.original, /milesToKm/);
+    assert.match(t.recent.updated, /convertDistance/);
+    assert.deepEqual(
+      t.context.map((c) => c.path),
+      ["distance.js"],
+    );
+    assert.equal(t.before, t.stale, "the module itself was not edited");
+    assert.equal(t.after, spec.reference);
+    assert.match(t.stale.slice(t.stale.lastIndexOf("\n", t.cursor - 1) + 1, t.cursor), /milesToKm/);
+  });
+
+  test("a module that has no upstream change makes no cross-file task, and one that names a file it does not use is refused", () => {
+    assert.equal(editTasksOf(find("clamp")).filter((t) => t.kind === "cross-file").length, 0);
+    const bad = parseSpec(
+      "xedit-bad",
+      "//! entry f\n//! tests [[1]]\n//! upstream nothing a ==> b\n//! stale x ==> y\nfunction f(x) { return x; }",
+      {},
+    );
+    assert.throws(() => editTasksOf(bad), /upstream must change one file/);
+  });
+
+  /** The prompts the next-edit formats were sent, by arm, for the one cross-file task. */
+  async function prompts(format: string, arm: ExecArm): Promise<string[]> {
+    const spec = find("xedit-distance-convert");
+    const seen: string[] = [];
+    const fetcher: typeof fetch = (_url, init) => {
+      seen.push(String((JSON.parse(String(init?.body)) as { prompt?: unknown }).prompt));
+      return Promise.resolve(Response.json({ content: "", stop_type: "eos", timings: { prompt_n: 1, predicted_n: 1, predicted_ms: 1 } }));
+    };
+    const samples = await runExecSamples({
+      baseUrl: "http://bench.invalid",
+      targets: [{ label: "t", format, model: "m" }],
+      arms: [arm],
+      specs: [spec],
+      fim: [],
+      edits: editTasksOf(spec),
+      maxTokens: 64,
+      editTokens: 64,
+      thinkBudget: 64,
+      timeoutMs: 5000,
+      filters: true,
+      fetch: fetcher,
+    });
+    assert.equal(samples.length, seen.length);
+    return seen;
+  }
+
+  test("a format that reads several files' changes is shown the change to the other file, and with the files arm the file instead", async () => {
+    const [history] = await prompts("sweep-next-edit", "edit");
+    assert.ok(history?.includes("PER_KM") && history.includes("milesToKm"), "the change to the other file, old and new, is in the prompt");
+    const [none] = await prompts("sweep-next-edit", "edit-no-history");
+    assert.ok(none !== undefined && !none.includes("PER_KM"), "nothing of the other file");
+    const [files] = await prompts("sweep-next-edit", "edit+files");
+    assert.ok(files !== undefined && files.includes("PER_KM"), "the other file as it is");
+    assert.ok(!files.includes("x / 0.621371"), "and not what it was");
+  });
+
+  test("a format that is not declared to read changes of other files is not shown one, but is given the files", async () => {
+    assert.deepEqual(await prompts("zeta-2.1", "edit"), []);
+    assert.equal((await prompts("zeta-2.1", "edit+files")).length, 1);
+  });
+
+  test("the files arm skips the tasks that have no other file", async () => {
+    const samples = await runExecSamples({
+      baseUrl: "http://bench.invalid",
+      targets: [{ label: "t", format: "sweep-next-edit", model: "m" }],
+      arms: ["edit+files"],
+      specs: [find("clamp")],
+      fim: [],
+      edits: editTasksOf(find("clamp")),
+      maxTokens: 64,
+      editTokens: 64,
+      thinkBudget: 64,
+      timeoutMs: 5000,
+      filters: true,
+      fetch: () => Promise.reject(new Error("must not ask")),
+    });
+    assert.deepEqual(samples, []);
   });
 });
 
@@ -837,7 +927,7 @@ describe("the command", () => {
     const all = planTasks(suite, {});
     const some = planTasks(suite, { limit: 4 });
     assert.equal(some.fim.length, 12);
-    assert.equal(some.edits.length, 8, "four of each kind");
+    assert.equal(some.edits.length, 12, "four of each of the three kinds");
     assert.ok(all.fim.length > some.fim.length);
     assert.deepEqual(
       planTasks(suite, { only: "gcd/" }).fim.map((t) => t.id),

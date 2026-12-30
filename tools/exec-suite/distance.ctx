@@ -1,0 +1,3 @@
+// distance.js: one function converts between units ("mi", "km", "m").
+const PER_KM = { km: 1, mi: 0.621371, m: 1000 };
+const convertDistance = (x, from, to) => (x / PER_KM[from]) * PER_KM[to];
