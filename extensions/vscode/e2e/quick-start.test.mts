@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { browser, expect, $ } from "@wdio/globals";
 import { attachSetting } from "./attach-setting.mts";
+import { enterShowing, leave } from "./webviews.mts";
 
 const repo = (): string => join(process.env["CHATTREE_E2E_SCRATCH"] ?? "", "work", "code-repo");
 
@@ -10,8 +11,7 @@ describe("quick start in a git repository that has no conversation", () => {
     const workbench = await browser.getWorkbench();
     const bar = await workbench.getActivityBar();
     await (await bar.getViewControl("chattree"))?.openView();
-    const [threads] = await workbench.getAllWebviews();
-    await threads?.open();
+    await enterShowing(workbench, "Initialize in code-repo");
 
     await expect($("body")).toHaveText(expect.stringContaining("Initialize in code-repo"));
     await $("button*=Initialize in code-repo").click();
@@ -24,7 +24,7 @@ describe("quick start in a git repository that has no conversation", () => {
       timeoutMsg: "the graph never showed the conversation",
     });
     await expect($("body")).toHaveText(expect.stringContaining("main"));
-    await threads?.close();
+    await leave();
 
     // The link was written beside the code, as the setting the editor reads back.
     const file = join(repo(), ".vscode", "settings.json");

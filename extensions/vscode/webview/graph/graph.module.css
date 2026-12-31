@@ -306,18 +306,22 @@ button.chevron:focus-visible {
   color: var(--vscode-descriptionForeground);
 }
 
-/* The delete confirmation. */
+/* The delete confirmation. The view can be short (it shares the side bar with the edit session panel), so the scrim scrolls
+   and the dialog never starts far down: its buttons are always reachable. */
 .dialog_scrim {
   position: fixed;
   inset: 0;
   z-index: 30;
+  box-sizing: border-box;
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding-top: 12vh;
+  overflow-y: auto;
+  padding: min(12vh, 48px) 0 12px;
   background: rgba(0, 0, 0, 0.35);
 }
 .dialog {
+  flex: none;
   width: min(420px, calc(100% - 24px));
   padding: 14px 16px 12px;
   border-radius: 6px;

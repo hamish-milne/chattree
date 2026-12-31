@@ -63,7 +63,7 @@ jobs:
         with:
           path: extensions/vscode/.wdio-vscode-service
           key: vscode-${{ runner.os }}-${{ hashFiles('extensions/vscode/package.json') }}
-      - run: xvfb-run -a pnpm --filter chattree-vscode test:e2e
+      - run: xvfb-run -a -s "-screen 0 1280x1024x24" pnpm --filter chattree-vscode test:e2e
 
   # Timing of the views with a long conversation. Alone on its runner, as other work spoils a timing.
   perf:

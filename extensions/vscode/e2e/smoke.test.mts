@@ -1,4 +1,5 @@
 import { browser, expect } from "@wdio/globals";
+import { enterShowing, leave } from "./webviews.mts";
 
 describe("chattree in VS Code", () => {
   it("shows the thread graph in the side bar", async () => {
@@ -7,22 +8,17 @@ describe("chattree in VS Code", () => {
     const control = await bar.getViewControl("chattree");
     await control?.openView();
 
-    const [threads] = await workbench.getAllWebviews();
-    expect(threads).toBeDefined();
-    await threads?.open();
     // The trunk of the conversation `init` made.
+    await enterShowing(workbench, "main");
     await expect($("body")).toHaveText(expect.stringContaining("main"));
-    await threads?.close();
+    await leave();
   });
 
   it("shows the chat in the panel, asking for a provider", async () => {
     const workbench = await browser.getWorkbench();
     await workbench.executeCommand("chattree: Show chat");
-    const webviews = await workbench.getAllWebviews();
-    const chat = webviews.at(-1);
-    expect(chat).toBeDefined();
-    await chat?.open();
+    await enterShowing(workbench, "No provider yet");
     await expect($("body")).toHaveText(expect.stringContaining("No provider yet"));
-    await chat?.close();
+    await leave();
   });
 });
