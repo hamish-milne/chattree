@@ -1,6 +1,6 @@
 /**
  * "chattree: Enable inline edits": the editor's proposed inline-edit API is used only by an extension that is listed in `enable-proposed-api` in
- * the editor's runtime arguments (`argv.json`), whatever its own manifest says (see docs/parking-lot.md). This puts the extension there, after
+ * the editor's runtime arguments (`argv.json`), whatever its own manifest says (see docs/completion-bench.md, "The VS Code probe"). This puts the extension there, after
  * showing exactly what will be written, and asks for a restart, which the editor needs to read the file again.
  */
 import { homedir } from "node:os";

@@ -10,6 +10,7 @@ Read these before changing anything:
 Look up when relevant:
 
 - [docs/adr/](docs/adr/README.md): the decisions already made and why. Check before reversing or re-deciding something.
+- [docs/completion-bench.md](docs/completion-bench.md): the completion bench log: what was measured, how, and what it showed.
 - [docs/parking-lot.md](docs/parking-lot.md): what was deliberately left out, with a first step for each.
 - [docs/guide/](docs/guide/README.md) and [docs/extending/](docs/extending/README.md): the user and extension guides. Update them when behaviour they describe changes.
 

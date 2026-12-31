@@ -1,6 +1,6 @@
 /**
  * Code completion in the editor: ghost text for a pause in typing and for "complete here", and a preview of a next edit or a rewrite that is
- * not at the cursor (which the stable inline API cannot show: see docs/parking-lot.md, "The VS Code probe"). Everything that is not the editor
+ * not at the cursor (which the stable inline API cannot show: see docs/completion-bench.md, "The VS Code probe"). Everything that is not the editor
  * is in `app/inline-session.ts` and `app/completions.ts`; this file turns VS Code's events into their calls, and what they return into
  * what is on screen.
  */

@@ -46,3 +46,5 @@ Format: context, decision, why, notes. A record is not edited when a decision ch
 - [40](0040-quick-start.md) A quick start keeps the conversation outside the repository
 - [41](0041-transcript-stays-in-the-workspace.md) The transcript stays in the workspace the agent sees
 - [42](0042-jobs-are-approved-when-they-start.md) A background job is approved when it starts
+- [43](0043-completions-are-declared-formats-over-completion.md) Completions, next edits and rewrites are declared formats over `/completion`
+- [44](0044-edit-sessions.md) Edit sessions are a ledger of text, one for each file, kept outside the project

@@ -67,7 +67,7 @@ The completion service and the bench read it (`--model NAME` with no format uses
 
 ## Code completion setups
 
-Four setups came out of the completion bench (`tools/exec-bench.ts`; the results and what they were run on are in `docs/parking-lot.md`). All were measured on one RTX 4070 Ti Super with 16 GB, every layer on the GPU, and each model at the quantisation named below, so the latencies are comparable and a smaller card or a lower quantisation will move them. Fill-in is 63 single-file tasks and next edit is 44 edits (33 renames, 11 call-site changes), scored by whether the code runs and passes its tests.
+Four setups came out of the completion bench (`tools/exec-bench.ts`; the results and what they were run on are in `docs/completion-bench.md`). All were measured on one RTX 4070 Ti Super with 16 GB, every layer on the GPU, and each model at the quantisation named below, so the latencies are comparable and a smaller card or a lower quantisation will move them. Fill-in is 63 single-file tasks and next edit is 44 edits (33 renames, 11 call-site changes), scored by whether the code runs and passes its tests.
 
 ![Latency against the share of tasks that work: fill-in tasks (left) and next-edit tasks (right), every model with its quantisation](../images/completion-final-2026-12-01.png)
 

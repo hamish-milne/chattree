@@ -2,7 +2,7 @@
  * A probe, not a feature: an extension whose inline completion provider answers in a mode chosen by a command, and writes down everything
  * VS Code tells it (when it is asked, why, what was shown, how each item ended), so that `e2e/probe.test.mts` can see in a real editor what
  * the stable API does and what the proposed inline-edit API (`inlineCompletionsAdditions`) adds. It exists to settle the design of code
- * completions in chattree (docs/parking-lot.md); nothing else uses it.
+ * completions in chattree (docs/completion-bench.md, "The VS Code probe"); nothing else uses it.
  *
  * The properties of the proposed API are declared here by hand, from the proposal's own comments, because the typings of a proposal are
  * not part of `@types/vscode`. Whether VS Code reads them is what the probe finds out.

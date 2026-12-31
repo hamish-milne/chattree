@@ -17,6 +17,7 @@ Needs Node 22.18 or later (it runs the TypeScript directly, with no build step) 
 | Using chattree | [docs/guide/](docs/guide/README.md): what it offers, getting started, commands, configuration |
 | Adding an adapter, tool, skill or dialect | [docs/extending/](docs/extending/README.md) |
 | Working on chattree itself | [docs/map/index.md](docs/map/index.md) (where everything is), [docs/conventions.md](docs/conventions.md) (how to change it), [docs/adr/](docs/adr/README.md) (why it is this way) |
+| What the completion models measured | [docs/completion-bench.md](docs/completion-bench.md) |
 | What is deliberately not done yet | [docs/parking-lot.md](docs/parking-lot.md) |
 
 Coding agents: read [AGENTS.md](AGENTS.md).
