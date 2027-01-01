@@ -173,8 +173,8 @@ importers:
         specifier: 22.3.0
         version: 22.3.0(supports-color@8.1.1)
       typebox:
-        specifier: ^1.4.7
-        version: 1.4.7
+        specifier: ^1.4.13
+        version: 1.4.13
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
@@ -3034,8 +3034,8 @@ packages:
     resolution: {integrity: sha512-TeTSQ6H5YHvpqVwBRcnLDCBnDOHWYu7IvGbHT6N8AOymcr9PJGjc1GTtiWZTYg0NCgYwvnYWEkVChQAr9bjfwA==}
     engines: {node: '>=16'}
 
-  typebox@1.4.7:
-    resolution: {integrity: sha512-KonYdBj3gOgG/rH96TlUs/f+eaEDqiKRW7KU4/LE/tEjEnRCcfpYLofBfHfNMBAiBosmY55e4YeCPuE+NXmJtg==}
+  typebox@1.4.13:
+    resolution: {integrity: sha512-8yHx/kHpgzmk1hBFHGkx6ok2Ncsr2Y34Hm1jCxgVVw1ZsQvWT9x5bbRQN4u/YzD5qFTF9Bi64UlEEeaAljXsRQ==}
 
   typescript@7.1.2:
     resolution: {integrity: sha512-cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog==}
@@ -5974,7 +5974,7 @@ snapshots:
 
   type-fest@4.41.0: {}
 
-  typebox@1.4.7: {}
+  typebox@1.4.13: {}
 
   typescript@7.1.2:
     optionalDependencies:
