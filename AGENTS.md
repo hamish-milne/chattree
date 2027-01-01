@@ -14,4 +14,4 @@ Look up when relevant:
 - [docs/parking-lot.md](docs/parking-lot.md): what was deliberately left out, with a first step for each.
 - [docs/guide/](docs/guide/README.md) and [docs/extending/](docs/extending/README.md): the user and extension guides. Update them when behaviour they describe changes.
 
-The gates before any commit: `npm run typecheck`, `pnpm format:check`, `pnpm lint`, `npm test`.
+The gates before any commit: `npm run typecheck`, `pnpm format:check`, `pnpm lint`, `pnpm deps`, `npm test`.

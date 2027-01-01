@@ -48,3 +48,4 @@ Format: context, decision, why, notes. A record is not edited when a decision ch
 - [42](0042-jobs-are-approved-when-they-start.md) A background job is approved when it starts
 - [43](0043-completions-are-declared-formats-over-completion.md) Completions, next edits and rewrites are declared formats over `/completion`
 - [44](0044-edit-sessions.md) Edit sessions are a ledger of text, one for each file, kept outside the project
+- [45](0045-import-structure-is-enforced.md) Import structure is a tree of directories, enforced by a tool

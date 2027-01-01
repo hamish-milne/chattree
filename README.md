@@ -31,6 +31,7 @@ pnpm test:perf     # timing of the views with a long conversation (run alone; ne
 pnpm test:all      # both
 pnpm typecheck     # src is checked with no Node types; the rest with @types/node
 pnpm lint          # oxlint, type-aware
+pnpm deps          # the import rules: layering and no cycles (dependency-cruiser)
 pnpm format        # oxfmt (format:check to verify)
 ```
 

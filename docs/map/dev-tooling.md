@@ -30,5 +30,6 @@ Probes and benchmarks used to decide dialects and defaults (ADR 32, 33): `dialec
 | Path | Role |
 |---|---|
 | `scripts/catalog.ts` | `npm run catalog -- opencode-go\|gemini`: refresh the bundled model snapshots from the services' model lists (a network call; review the diff before committing). |
+| `.dependency-cruiser.mjs`, `.dependency-cruiser-known-violations.json` | `pnpm deps`: the layering and no-cycle rules (ADR 45). The known-violations list may only shrink; `pnpm deps:baseline` rewrites it. |
 | `bench/bench.ts` | `npm run bench`: strings versus bytes in the codec. |
 | `templates/` | Patched copies of a model's own chat template (`gpt-oss.jinja`), used through a model entry's `chat_template`. Its README says what was changed and why. |
