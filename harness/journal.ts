@@ -205,7 +205,7 @@ export class Journal {
 }
 
 /** Where an abort request for the request journaled at `journalPath` is left. */
-export function abortMarkerPath(journalPath: string): string {
+function abortMarkerPath(journalPath: string): string {
   return `${journalPath}.abort`;
 }
 

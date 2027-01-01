@@ -16,14 +16,14 @@ import { foldSetup, stable, type AgentSetup, type PinnedDefinition } from "./set
  * never follows a link out of the skill's directory, and skips (and reports) what it cannot make sense of instead of failing the scan.
  */
 
-export const SKILL_FILE = "SKILL.md";
+const SKILL_FILE = "SKILL.md";
 /** Limits that keep a hostile or careless skill from filling the context or the scan. */
 export const MAX_SKILL_BYTES = 64 * 1024;
-export const MAX_FRONTMATTER_BYTES = 8 * 1024;
-export const MAX_NAME = 64;
-export const MAX_DESCRIPTION = 1024;
-export const MAX_META_BYTES = 4 * 1024;
-export const MAX_SKILLS_PER_ROOT = 200;
+const MAX_FRONTMATTER_BYTES = 8 * 1024;
+const MAX_NAME = 64;
+const MAX_DESCRIPTION = 1024;
+const MAX_META_BYTES = 4 * 1024;
+const MAX_SKILLS_PER_ROOT = 200;
 /** What the catalog in the prefix shows: at most this many lines, each description cut to this many characters. */
 export const CATALOG_MAX_SKILLS = 50;
 export const CATALOG_MAX_DESCRIPTION = 200;

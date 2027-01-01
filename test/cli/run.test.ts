@@ -5,6 +5,7 @@ import { describe, test } from "node:test";
 import { main } from "../../cli/main.ts";
 import { runRunner } from "../../cli/run.ts";
 import { Engine } from "../../cli/engine.ts";
+import { defaultCommands } from "../../cli/commands/index.ts";
 import { findProject, openThread } from "../../app/project.ts";
 import { Conversation } from "../../harness/conversation.ts";
 import { FakeServer, type Reply } from "../support/fake-server.ts";
@@ -108,7 +109,7 @@ describe("chattree run", { timeout: 60_000 }, () => {
       const io = testIo(dir);
       const project = await findProject(io, dir);
       const opened = await openThread(io, project, undefined, { providers: "optional" });
-      const engine = new Engine({ io, project, opened, tools: true, confirm: async () => false });
+      const engine = new Engine({ io, commands: defaultCommands(), project, opened, tools: true, confirm: async () => false });
       await engine.pump()?.tick();
       assert.deepEqual(
         engine.ownQuestions().map((q) => [q.branch, q.callId]),

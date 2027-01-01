@@ -117,7 +117,7 @@ export interface LeaseBackend {
 }
 
 /** Leases as files, one per thread, under the repository's git directory (one machine). */
-export function fileLeaseBackend(fs: Fs, file: (branch: string) => string): LeaseBackend {
+function fileLeaseBackend(fs: Fs, file: (branch: string) => string): LeaseBackend {
   const revOf = (bytes: Uint8Array): string => dec.decode(bytes);
   return {
     async read(branch) {

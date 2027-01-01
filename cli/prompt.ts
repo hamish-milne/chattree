@@ -2,7 +2,7 @@
  * Line handling for the interactive prompt. The terminal layer hands over each Enter as a line; this decides whether it
  * extends the draft, sends it, or is a command. It keeps no terminal state of its own, so it can be tested directly.
  */
-import type { SessionState } from "./engine.ts";
+import type { SessionState } from "./session-state.ts";
 
 /** What the prompt wants done with a line the user entered. */
 export type PromptAction =

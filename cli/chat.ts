@@ -1,4 +1,6 @@
-import { Engine, hasPendingState } from "./engine.ts";
+import { Engine } from "./engine.ts";
+import { defaultCommands } from "./commands/index.ts";
+import { hasPendingState } from "./session-state.ts";
 import { CliError, type Io } from "./io.ts";
 import { ansiStyle, PlainRenderer, plainStyle, type Thinking, type ToolView } from "./output.ts";
 import { findProject, openThread } from "../app/project.ts";
@@ -93,6 +95,7 @@ export async function runChat(io: Io, start: string, o: ChatOptions): Promise<nu
   }
 
   const engine = new Engine({
+    commands: defaultCommands(),
     io,
     project,
     opened,

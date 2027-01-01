@@ -9,7 +9,7 @@ import type { Lock } from "./lock.ts";
 import { downloadList, modelsByName, resolveKey, sourceHash } from "./plan.ts";
 import { hfUrl } from "./config.ts";
 
-export interface ModelFile {
+interface ModelFile {
   file: string;
   role: "model" | "mmproj" | "draft";
   dest: string;

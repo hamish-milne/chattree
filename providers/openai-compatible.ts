@@ -400,7 +400,7 @@ function endContent(s: State, events: StreamEvent[]): void {
  * The HTTP mapper for Chat Completions. It has no `retrieve` or `countTokens`, since the API stores nothing and has no
  * counting endpoint, so a crash mid-response cannot be recovered from the provider.
  */
-export function chatMapper(baseUrl: string, request: RequestOptions): HttpMapper<State> {
+function chatMapper(baseUrl: string, request: RequestOptions): HttpMapper<State> {
   return {
     request(req: StreamRequest): HttpRequestSpec {
       return {

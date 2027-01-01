@@ -43,7 +43,7 @@ const providerConfig = strictObject({
 });
 
 /** The settings of a local model: those of any Chat Completions server, and the dialect that renders the prompt itself. */
-export const localModelsSettings = strictObject({
+const localModelsSettings = strictObject({
   ...compatibleSettings.properties,
   /** Render the prompt and read the output ourselves, through `/completion`, instead of the server's chat template. Absent: the server's template. */
   dialect: opt(Type.String({ minLength: 1 })),
@@ -57,7 +57,7 @@ export const localModelsSettings = strictObject({
 });
 
 /** What a setup change does: as for any server, and the dialect and its options change the prompt the server sees. */
-export function classifyLocal(from: AgentSetup, to: AgentSetup): Change[] {
+function classifyLocal(from: AgentSetup, to: AgentSetup): Change[] {
   const out = classifyCompatible(from, to);
   const f = from.model?.settings ?? {};
   const t = to.model?.settings ?? {};

@@ -18,6 +18,14 @@ export const FOREVER = "2999-01-01";
 /** A tool's grants as harness.yml holds them: key to expiry text. */
 export type AllowMap = Readonly<Record<string, string>>;
 
+/** Where grants live: the tool's `allow` map in harness.yml (`Conversation.grantStore`). */
+export interface GrantStore {
+  /** The tool's map as the file has it now, read fresh for each call so hand edits and `/tools` take effect at once. */
+  allow(tool: string): Promise<AllowMap | undefined>;
+  /** Add keys to the tool's map until `until`. */
+  grant(tool: string, keys: readonly string[], until: string, opts: { commit: boolean }): Promise<void>;
+}
+
 /** Milliseconds since the epoch of an expiry (a date means 00:00 UTC), or undefined if it is not one. */
 export function untilMs(until: string): number | undefined {
   const t = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(until) ? `${until}T00:00:00Z` : until);

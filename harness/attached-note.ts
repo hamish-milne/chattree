@@ -7,7 +7,7 @@ import type { Conversation } from "./conversation.ts";
 import type { InjectionContext, InjectionRule } from "./injections.ts";
 import { discoverAttached, mayHaveAttached } from "./attached.ts";
 
-export const ATTACHED_NOTE_KEY = "attached-repos";
+const ATTACHED_NOTE_KEY = "attached-repos";
 
 export interface AttachedNoteSettings {
   guidance: boolean;
@@ -15,7 +15,7 @@ export interface AttachedNoteSettings {
   prefix: string;
 }
 
-export function attachedNoteText(
+function attachedNoteText(
   paths: readonly string[],
   integrate: "share" | "thread" | "parent" | undefined,
   isSide: boolean,

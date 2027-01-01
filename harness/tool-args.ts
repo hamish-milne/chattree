@@ -21,12 +21,6 @@ export function optStringArg(args: ToolArgs, key: string): string | undefined {
   return v === undefined ? undefined : typeof v === "string" ? v : fail(key, "a string", v);
 }
 
-/** A number the call must have. */
-export function numberArg(args: ToolArgs, key: string): number {
-  const v = args[key];
-  return typeof v === "number" ? v : fail(key, "a number", v);
-}
-
 /** A number the call may leave out. */
 export function optNumberArg(args: ToolArgs, key: string): number | undefined {
   const v = args[key];

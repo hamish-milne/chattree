@@ -45,12 +45,12 @@ export async function compactionSettings(convo: Conversation): Promise<Compactio
  * With no `threshold_tokens`: this share of the context window. The rest is what lets a long tool loop finish its turn
  * after a trim.
  */
-export const DEFAULT_SHARE = 0.7;
+const DEFAULT_SHARE = 0.7;
 /**
  * Above this share of the window a request is not sent (when `auto` is on): a model that cannot see its own recent
  * output misbehaves.
  */
-export const HARD_SHARE = 0.9;
+const HARD_SHARE = 0.9;
 // A trim invalidates the provider's cache once, so without `auto: full` a trim must free at least this share of the
 // threshold (estimated at 4 bytes to a token) to be worth it.
 const WORTH = 0.1;
@@ -58,7 +58,7 @@ const WORTH = 0.1;
  * After an automatic summary, no other until this many entries have been added (a summary that did not help is not
  * repeated on every request).
  */
-export const COOLDOWN = 6;
+const COOLDOWN = 6;
 
 /** The token count at which `auto` acts: the setting, else a share of the model's window; `undefined` when neither is known. */
 export const thresholdOf = (s: CompactionSettings, contextWindow: number | undefined): number | undefined =>
@@ -159,7 +159,7 @@ export function summaryRange(
 }
 
 /** A context's turns as plain text, for a summarizer to read. */
-export function turnsAsText(ctx: ModelContext): string {
+function turnsAsText(ctx: ModelContext): string {
   const lines: string[] = [];
   for (const t of ctx.turns) {
     if (t.role === "user") {
@@ -185,7 +185,7 @@ const SUMMARY_PROMPT = (transcript: string): string =>
  * it fits the summarizer's window; otherwise `seen` is read). The request counts against the limits and its usage goes
  * into the entry, so the ledger has it. An empty summary, or one as long as its source, is refused.
  */
-export async function summariseRange(
+async function summariseRange(
   convo: Conversation,
   opts: PrepareOptions,
   range: { from: string; to: string },

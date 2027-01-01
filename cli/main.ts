@@ -152,7 +152,7 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
     const ask = verb === "trust" ? where.ask?.bind(where) : undefined;
     const confirm = async (q: string): Promise<boolean> =>
       values.yes === true || (ask !== undefined && /^y(es)?$/i.test(await ask(q, "n")));
-    const engine = new Engine({ io: where, project, opened, sessions, confirm });
+    const engine = new Engine({ io: where, commands: defaultCommands(), project, opened, sessions, confirm });
     if (values.thinking !== undefined) {
       const thinking = parseThinking(values.thinking);
       if (thinking === undefined) throw new CliError(`--thinking takes on, brief or off, not ${values.thinking}`);

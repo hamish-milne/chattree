@@ -3,6 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { Engine } from "../../cli/engine.ts";
+import { defaultCommands } from "../../cli/commands/index.ts";
 import { CliError } from "../../cli/io.ts";
 import { main } from "../../cli/main.ts";
 import { findProject, openThread } from "../../app/project.ts";
@@ -208,7 +209,7 @@ describe("a session in the engine", () => {
       await writeFile(file, "remember\n");
       const { session } = await store.open({ thread: "main" });
       const opened = await openThread(io, project, undefined, { providers: "optional" });
-      const engine = new Engine({ io, project, opened, session, sessions: store });
+      const engine = new Engine({ io, commands: defaultCommands(), project, opened, session, sessions: store });
       const run = async (line: string) => {
         const out: string[] = [];
         for await (const o of engine.submit(line)) out.push(o.type === "text" ? o.text : JSON.stringify(o));

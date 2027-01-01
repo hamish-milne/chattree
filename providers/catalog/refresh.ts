@@ -24,7 +24,7 @@ function dig(o: unknown, path: string): unknown {
 const first = (o: unknown, paths: readonly string[]): unknown => paths.map((p) => dig(o, p)).find((v) => v !== undefined);
 
 /** Where each field may be in an entry of the OpenCode list: the first path that exists wins. */
-export const FIELDS = {
+const FIELDS = {
   name: ["name"],
   api: ["api.type", "api.style", "api.name", "api.kind", "api"],
   context: ["limit.context", "limits.context", "context"],

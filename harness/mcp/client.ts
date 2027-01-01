@@ -9,7 +9,7 @@ import type { Host, HostProcess } from "../../src/host.ts";
 import { SseParser } from "../../providers/sse.ts";
 
 // The newest protocol version this client asks for; `connect` also accepts the two older versions listed there.
-export const PROTOCOL_VERSION = "2025-06-18";
+const PROTOCOL_VERSION = "2025-06-18";
 
 export class McpError extends Error {
   override name = "McpError";
@@ -47,7 +47,7 @@ export interface McpTool {
   annotations?: Record<string, unknown>;
 }
 
-export type McpContent =
+type McpContent =
   | { type: "text"; text: string }
   | { type: "image" | "audio"; data: string; mimeType: string }
   | { type: "resource"; resource: { uri: string; mimeType?: string; text?: string; blob?: string } }

@@ -46,7 +46,7 @@ export interface HttpMapper<S> {
   ): Partial<{ kind: ErrorKind; retryable: boolean; message: string; retryAfterMs: number }> | undefined;
 }
 
-export interface RetryPolicy {
+interface RetryPolicy {
   /** Total attempts including the first. Default 4. */
   maxAttempts: number;
   /** First backoff. Default 500 ms; doubles each attempt. */
@@ -59,7 +59,7 @@ export interface RetryPolicy {
   shouldRetry(this: void, error: ProviderError, attempt: number): boolean;
 }
 
-export interface Timeouts {
+interface Timeouts {
   /** No bytes for this long ends the stream. Default 60 s. */
   idleMs: number;
   /** The whole request, retries included. Default 10 minutes. */
@@ -188,7 +188,7 @@ const SENSITIVE_HEADERS = /^(authorization|x-api-key|api-key|proxy-authorization
 // Error bodies are only quoted in the error message, so reading stops after this many bytes.
 const MAX_ERROR_BODY = 64 * 1024;
 
-export const defaultRetry: RetryPolicy = {
+const defaultRetry: RetryPolicy = {
   maxAttempts: 4,
   baseMs: 500,
   maxMs: 30_000,

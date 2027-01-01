@@ -34,8 +34,8 @@ export interface HostEnvironment {
 }
 
 /** What the `environment` note says; each defaults to true (`injections.environment_details` in harness.yml). */
-export const ENVIRONMENT_PARTS = ["os", "time_zone", "date", "thread", "workspace", "commands"] as const;
-export type EnvironmentPart = (typeof ENVIRONMENT_PARTS)[number];
+const ENVIRONMENT_PARTS = ["os", "time_zone", "date", "thread", "workspace", "commands"] as const;
+type EnvironmentPart = (typeof ENVIRONMENT_PARTS)[number];
 
 export interface EnvironmentFacts extends HostEnvironment {
   /** The thread: its branch name. */

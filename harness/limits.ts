@@ -9,7 +9,7 @@ import type { Ledger } from "./ledger.ts";
 
 export type Limits = HarnessConfig["limits"];
 
-export type LimitName = "max_request_usd" | "max_turn_usd" | "max_conversation_usd" | "max_requests_per_turn" | "unknown_price";
+type LimitName = "max_request_usd" | "max_turn_usd" | "max_conversation_usd" | "max_requests_per_turn" | "unknown_price";
 
 export interface Violation {
   limit: LimitName;

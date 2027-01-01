@@ -32,9 +32,8 @@ export type Rates = Static<typeof rates>;
 
 /** Rates by service tier, named as the provider's `service_tier` setting names them. Use `standard` when there is only one. */
 const ratesByTier = record(nonEmpty, rates);
-export type RatesByTier = Static<typeof ratesByTier>;
 
-export const modelPrice = strictObject({
+const modelPrice = strictObject({
   /** Explicitly free (a local server). Overrides everything else. */
   free: opt(Type.Literal(true)),
   /** By tier. `standard` is the default; `default` and `auto` in a request's settings mean `standard`. */

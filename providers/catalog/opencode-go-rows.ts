@@ -1,4 +1,19 @@
-import type { GoRow } from "../opencode-go.ts";
+export type GoApi = "chat-completions" | "responses" | "messages" | "generate-content";
+
+/** One model of the gateway's list, as kept in the snapshot (`catalog/opencode-go-rows.ts`). Prices are per million tokens. */
+export interface GoRow {
+  id: string;
+  name: string;
+  api: GoApi;
+  context: number;
+  output: number;
+  input_limit?: number;
+  price: { input: number; output: number; cache_read?: number; cache_write?: number };
+  long?: { above_tokens: number; input: number; output: number; cache_read?: number; cache_write?: number };
+  efforts: string[];
+  images: boolean;
+  open_weights: boolean;
+}
 
 /**
  * OpenCode Go's model list as of 2026-10-30, from https://opencode.ai/inference/go/v1/models. This snapshot was read through a

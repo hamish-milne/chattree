@@ -54,7 +54,7 @@ export interface JobsOptions {
 }
 
 /** `started job j3` as the loop writes it into the result of the starting call; recovery finds jobs by it. */
-export const JOB_STARTED = /^started job (j\d+)\b/;
+const JOB_STARTED = /^started job (j\d+)\b/;
 
 /** Past a job's own time limit the lease stays held a little, as for a tool call. */
 const JOB_HEADROOM_MS = 35_000;

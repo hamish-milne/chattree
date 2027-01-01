@@ -1,4 +1,5 @@
-import type { Conversation } from "./conversation.ts";
+import type { ModelInfo } from "../providers/registry.ts";
+import type { ProviderAdapter } from "../providers/types.ts";
 import type { ToolDefinition } from "./definitions.ts";
 import { servedModelId, type ModelSetup } from "./setup.ts";
 import { checkSchema, schemaProblems } from "./tool-schema.ts";
@@ -139,8 +140,14 @@ export function projectSchema(input: unknown, level: SchemaLevel): Converted {
   return { ok: true, schema: rest, notes: [] };
 }
 
+/** What `toolSchemaLevel` asks of a conversation: the model catalog and the adapters. */
+export interface SchemaSource {
+  modelInfo(provider: string, model: string): ModelInfo | undefined;
+  readonly providers: ReadonlyMap<string, ProviderAdapter>;
+}
+
 /** What the agent's model takes of a tool's schema: the model's own info, else what its adapter says, else the portable subset. */
-export function toolSchemaLevel(convo: Pick<Conversation, "modelInfo" | "providers">, model: ModelSetup | undefined): SchemaLevel {
+export function toolSchemaLevel(convo: SchemaSource, model: ModelSetup | undefined): SchemaLevel {
   if (model === undefined) return "portable";
   return (
     convo.modelInfo(model.provider, servedModelId(model))?.tool_schema ?? convo.providers.get(model.provider)?.toolSchema ?? "portable"

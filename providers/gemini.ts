@@ -3,7 +3,8 @@ import { strictObject } from "../src/validate.ts";
 import { defineAdapter, commonProviderFields, envName, httpOptionsFor, modelsFor, pricesFor, type ModelInfo } from "./registry.ts";
 import { compatibleSettings, openaiCompatibleAdapter } from "./openai-compatible.ts";
 import type { ModelPrice, PriceTable } from "./pricing.ts";
-import { GEMINI_ROWS } from "./catalog/gemini-rows.ts";
+import { GEMINI_ROWS, type GeminiRow } from "./catalog/gemini-rows.ts";
+export type { GeminiRow };
 
 /**
  * The Gemini API through its OpenAI-compatible endpoint (https://ai.google.dev/gemini-api/docs/openai): Chat Completions with
@@ -14,19 +15,7 @@ import { GEMINI_ROWS } from "./catalog/gemini-rows.ts";
  * What it adds to `openai-compatible`: the base URL and the catalog (names, prices, and the token limits the model list reports).
  * The compatibility layer is documented as beta; `node tools/live-check.ts --flavor openai-compatible --base-url <GEMINI_BASE> --model gemini-3.8-flash --api-key-env GEMINI_API_KEY` says whether tool calls and reasoning round-trip.
  */
-export const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/openai";
-
-export interface GeminiRow {
-  id: string;
-  name: string;
-  tier: "low" | "medium" | "high";
-  /** From the model list (`inputTokenLimit`, `outputTokenLimit`); absent until the catalog has been refreshed. */
-  context?: number;
-  output?: number;
-  price: { input: number; output: number; cache_read?: number };
-  long?: { above_tokens: number; input: number; output: number; cache_read?: number };
-  free_tier: boolean;
-}
+const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/openai";
 
 /**
  * The models and price table of the Gemini rows. A row with no token limits (the catalog has not been refreshed) gets no

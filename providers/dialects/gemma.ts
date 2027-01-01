@@ -28,7 +28,7 @@ const sorted = (o: Schema): [string, unknown][] =>
 const upper = (v: unknown): string => String(v).toUpperCase();
 
 /** A value in the format's notation. `escapeKeys` quotes the keys of objects. */
-export function gemmaValue(v: unknown, escapeKeys: boolean): string {
+function gemmaValue(v: unknown, escapeKeys: boolean): string {
   if (v === null || v === undefined) return "null";
   if (typeof v === "string") return `${Q}${v}${Q}`;
   if (typeof v === "boolean") return v ? "true" : "false";
@@ -101,7 +101,7 @@ const response = (name: string, content: string): string => `<|tool_response>res
  * last thing in the context. Reasoning is replayed only in the unfinished exchange
  * (after the last user turn) and only to the model that wrote it.
  */
-export function renderGemma(input: RenderInput): { prompt: string; stop: string[] } {
+function renderGemma(input: RenderInput): { prompt: string; stop: string[] } {
   const keep = input.options["keep_reasoning"] !== false;
   const thinking = input.options["thinking"] !== false;
   const { context } = input;

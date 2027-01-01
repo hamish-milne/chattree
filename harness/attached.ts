@@ -21,8 +21,8 @@ import type { Host } from "../src/host.ts";
 
 /** The record, at the top of the thread's worktree. Generated: the harness rewrites it from the repositories' state. */
 export const ATTACHED_FILE = "attached.yml";
-export const SNAPSHOT_REFS = "refs/chattree/snapshots";
-export const UNDONE_REFS = "refs/chattree/undone";
+const SNAPSHOT_REFS = "refs/chattree/snapshots";
+const UNDONE_REFS = "refs/chattree/undone";
 
 const HEX = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 const enc = new TextEncoder();

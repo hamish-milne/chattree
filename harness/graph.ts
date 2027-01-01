@@ -10,7 +10,7 @@ import type { ChatEntry } from "./entries.ts";
 import { nth } from "../src/nth.ts";
 
 /** One commit of a conversation repository, placed on the branch that owns it. */
-export interface GraphCommit {
+interface GraphCommit {
   hash: string;
   parents: string[];
   /** The branch whose first-parent line this commit is on. */
@@ -46,7 +46,7 @@ const flat = (t: unknown): string => (typeof t === "string" ? t : "[large text]"
 
 /** A few words on what an entry contains, for labels. */
 // oxlint-disable-next-line typescript/consistent-return -- the switch covers every case; the compiler checks it
-export function summarizeEntry(e: ChatEntry | undefined, fallback: string): string {
+function summarizeEntry(e: ChatEntry | undefined, fallback: string): string {
   if (e === undefined) return fallback;
   switch (e.$tag) {
     case "user":

@@ -12,7 +12,8 @@ import { hashDefinition, pinDefinition, type ToolDefinition } from "../definitio
 import type { AgentSetup, PinnedDefinition } from "../setup.ts";
 import type { Tool, ToolOutput } from "../tools.ts";
 import { httpTransport, McpClient, McpError, stdioTransport, type McpCallResult, type McpTool, type McpTransport } from "./client.ts";
-import type { McpPool } from "./pool.ts";
+import type { ConnectedServer, McpPool, ServerStatus } from "./pool.ts";
+export type { ConnectedServer, ServerStatus };
 import { toPortableSchema } from "../schema-project.ts";
 import { schemaProblems } from "../tool-schema.ts";
 import { optString } from "../../providers/wire.ts";
@@ -121,30 +122,6 @@ function wrap(server: string, client: McpClient, t: McpTool, name: string, schem
       }
     },
   };
-}
-
-export interface ServerStatus {
-  name: string;
-  state: "accepted" | "new" | "changed";
-  /** Why it is not connected, when it is not. */
-  error?: string;
-  connected: boolean;
-  info?: { name: string; version: string };
-  instructions?: string;
-  /** The tools offered, by registry name, with the server's own name. */
-  tools: { name: string; tool: string }[];
-  /** Tools the server has that cannot be offered, and why. */
-  skipped: { tool: string; why: string }[];
-  /** What was changed to fit a tool's schema into the portable subset. */
-  notes: { tool: string; note: string }[];
-  /** The server says its tool list changed since it was read. */
-  stale: boolean;
-}
-
-export interface ConnectedServer {
-  client: McpClient;
-  tools: Tool[];
-  status: ServerStatus;
 }
 
 export interface McpDeps {

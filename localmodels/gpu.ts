@@ -15,7 +15,7 @@ export interface GpuFinding {
 export type RunProgram = (program: string, args: string[]) => Promise<string | undefined>;
 
 /** Run a program and return its output; undefined when it is not there, fails or takes too long. */
-export const runProgram: RunProgram = (program, args) =>
+const runProgram: RunProgram = (program, args) =>
   new Promise((resolve) => {
     execFile(program, args, { timeout: 5000, windowsHide: true }, (error, stdout) => resolve(error === null ? stdout : undefined));
   });

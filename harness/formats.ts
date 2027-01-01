@@ -8,7 +8,7 @@ import { trackKinds } from "./ebml.ts";
  * separate question (harness/media-spec.ts).
  */
 
-export type FormatKind = "image" | "audio" | "pdf" | "video";
+type FormatKind = "image" | "audio" | "pdf" | "video";
 
 export interface Format {
   /** The canonical media type. */

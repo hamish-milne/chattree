@@ -1,10 +1,10 @@
 /** The terminal's approval prompt: asks about a call and parses the typed answer. The tools themselves are `app/toolset.ts`. */
 import type { Approval, ApprovalRequest } from "../harness/loop.ts";
-import type { AskFn, Choice } from "./engine.ts";
+import type { AskFn, Choice } from "./session-state.ts";
 import { describeCall } from "../app/tool-lines.ts";
 
 /** The user's answer to "may this call run?", as a loop approval. */
-export function parseAnswer(answer: string, request: Pick<ApprovalRequest, "keys">): "no" | Approval {
+function parseAnswer(answer: string, request: Pick<ApprovalRequest, "keys">): "no" | Approval {
   const c = answer.trim().toLowerCase()[0] ?? "n";
   if (c === "y") return { allow: true };
   // The timed and forever answers only mean something when the request names keys to grant; otherwise they are a plain no.

@@ -19,7 +19,7 @@ export type TrimRule = Static<typeof trimRule>;
 export const outputLeftOut = (bytes: number): string =>
   `[The ${size(bytes)} of output of this call were left out to save context. Run it again if the output is needed.]`;
 /** What stands in place of a long text inside a call's arguments. */
-export const valueLeftOut = (bytes: number): string => `[${size(bytes)} left out to save context]`;
+const valueLeftOut = (bytes: number): string => `[${size(bytes)} left out to save context]`;
 
 function size(bytes: number): string {
   return bytes < 1024
@@ -34,7 +34,7 @@ export const byteLength = (s: string): number => enc.encode(s).length;
 export const textBytes = (t: string | { bytes: number }): number => (typeof t === "string" ? byteLength(t) : t.bytes);
 
 /** Both rules at once: a part applies if either does, at the smaller size. */
-export function mergeRules(a: TrimRule | undefined, b: TrimRule): TrimRule {
+function mergeRules(a: TrimRule | undefined, b: TrimRule): TrimRule {
   if (a === undefined) return b;
   const least = (x: number | undefined, y: number | undefined): number | undefined =>
     x === undefined ? y : y === undefined ? x : Math.min(x, y);
@@ -98,7 +98,7 @@ function argBytes(value: unknown, min: number): number {
 }
 
 /** Bytes a rule would leave out of an entry (by what is stored: a blob's size is known without reading it). */
-export function elidedBytes(e: ChatEntry, rule: TrimRule | undefined): number {
+function elidedBytes(e: ChatEntry, rule: TrimRule | undefined): number {
   if (rule === undefined) return 0;
   if (e.$tag === "tool_result") {
     const n = textBytes(e.content);

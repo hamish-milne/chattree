@@ -8,7 +8,7 @@ import type { LocalModels } from "./config.ts";
 import { routerArgs } from "./plan.ts";
 import { asJson, jsonList } from "../src/json.ts";
 
-export type ModelState = "unloaded" | "loading" | "loaded" | "sleeping" | "unknown";
+type ModelState = "unloaded" | "loading" | "loaded" | "sleeping" | "unknown";
 
 export interface ModelStatus {
   name: string;
@@ -45,12 +45,12 @@ export interface Engine {
   start(spec: EngineSpec): Promise<EngineProcess>;
 }
 
-export class EngineError extends Error {
+class EngineError extends Error {
   override name = "EngineError";
 }
 
 /** A started program, as much as the router engine needs of it. */
-export interface Child {
+interface Child {
   kill(): void;
   exit: Promise<{ code: number | null }>;
 }
@@ -187,7 +187,7 @@ async function post(get: (path: string, init?: RequestInit) => Promise<Response>
 }
 
 /** `GET /v1/models` of the router: `data[].id` and `data[].status.value`. */
-export function parseModels(json: unknown): ModelStatus[] {
+function parseModels(json: unknown): ModelStatus[] {
   return jsonList(asJson(json)?.["data"]).flatMap((m) => {
     if (typeof m["id"] !== "string") return [];
     const v = asJson(m["status"])?.["value"];

@@ -7,7 +7,7 @@ import { formatOf, type Format } from "./formats.ts";
  * accepted format that the converter can make is the one used.
  */
 
-export type MediaKind = "image" | "audio" | "pdf";
+type MediaKind = "image" | "audio" | "pdf";
 
 export interface MediaTarget {
   mime: string;

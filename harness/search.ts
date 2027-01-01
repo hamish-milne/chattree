@@ -56,7 +56,7 @@ interface Part {
   visible?: boolean;
 }
 
-export const BLOB_LIMIT = 2_000_000;
+const BLOB_LIMIT = 2_000_000;
 const MAX_QUERY = 300;
 
 class SearchError extends Error {
@@ -142,7 +142,7 @@ function shown(e: ChatEntry, part: Part, seen: Map<string, TrimRule | undefined>
 }
 
 /** The words and phrases of a plain query. */
-export function terms(query: string): string[] {
+function terms(query: string): string[] {
   const out: string[] = [];
   for (const m of query.matchAll(/"([^"]+)"|(\S+)/g)) out.push((m[1] ?? m[2] ?? "").toLowerCase());
   return out.filter((t) => t !== "");

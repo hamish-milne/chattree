@@ -38,7 +38,7 @@ const nonEmpty = Type.String({ minLength: 1 });
 const display = opt(Type.Enum(["summarized", "omitted"]));
 const THINKING = { title: "Thinking", "x-advanced": true };
 /** What an agent's `model.settings` may hold for this provider. Unknown keys are refused: a typo here costs money. */
-export const anthropicSettings = strictObject({
+const anthropicSettings = strictObject({
   /** Per-request cap on output, thinking included. Required: the cost limit is computed from it. */
   max_output_tokens: Type.Integer({
     minimum: 1,
@@ -275,7 +275,7 @@ function protocol(message: string): ProviderError {
   return new ProviderError({ kind: "protocol", message });
 }
 
-export function anthropicMapper(baseUrl: string, version: string, betas: readonly string[], request: RequestOptions): HttpMapper<State> {
+function anthropicMapper(baseUrl: string, version: string, betas: readonly string[], request: RequestOptions): HttpMapper<State> {
   return {
     request(req: StreamRequest): HttpRequestSpec {
       const headers: Record<string, string> = { "content-type": "application/json", "anthropic-version": version };

@@ -29,7 +29,7 @@ const usd = positiveNumber;
  * (`2999-01-01`), not a special word. YAML 1.2 reads both as plain strings.
  */
 const UNTIL_SENTENCE = "expected a date (2999-01-01) or a datetime with a zone (2026-10-27T15:00:00Z)";
-export const untilTimestamp = rules(
+const untilTimestamp = rules(
   said(UNTIL_SENTENCE, Type.String({ pattern: String.raw`^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2}))?$` })),
   [(s) => (Number.isNaN(Date.parse(s)) ? UNTIL_SENTENCE : undefined)],
 );

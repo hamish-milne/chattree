@@ -17,7 +17,7 @@ export type ModelSetup = NonNullable<AgentSetupEntry["model"]>;
 export type SetupChange = Pick<AgentSetupEntry, "model" | "tools" | "instructions" | "files" | "skills" | "mcp" | "pricing" | "renderer">;
 
 /** The definitions the model's cached prefix shows. It lags `AgentSetup` after an `append` change, until a rebuild or a compaction folds the difference in. */
-export interface PrefixSetup {
+interface PrefixSetup {
   instructions?: PinnedDefinition;
   /** Instruction files by canonical path to the hash of their content. */
   files: Record<string, string>;
@@ -61,7 +61,7 @@ const prefixOf = (s: AgentSetup): PrefixSetup => ({
  * anyway, so everything appended before it is folded in), and so does a setup entry marked `rebuild`. One written before format 2.4 that changes
  * the instructions or skills has no mark and always did.
  */
-export function rebasesPrefix(e: ChatEntry): boolean {
+function rebasesPrefix(e: ChatEntry): boolean {
   if (e.$tag === "compaction" || e.$tag === "trim") return true;
   if (e.$tag !== "agent_setup") return false;
   return (

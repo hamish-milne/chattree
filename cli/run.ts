@@ -1,4 +1,5 @@
 import { Engine } from "./engine.ts";
+import { defaultCommands } from "./commands/index.ts";
 import { CliError, type Io } from "./io.ts";
 import { findProject, openThread } from "../app/project.ts";
 import { formatAge } from "./age.ts";
@@ -26,7 +27,7 @@ export async function runRunner(io: Io, start: string, o: RunOptions): Promise<n
   const project = await findProject(io, start);
   const opened = await openThread(io, project, o.thread, { providers: "required" });
   // No person is there to confirm or answer, so both paths are closed: `confirm` refuses and `ask` is absent.
-  const engine = new Engine({ io, project, opened, tools: true, headless: true, confirm: async () => false });
+  const engine = new Engine({ io, commands: defaultCommands(), project, opened, tools: true, headless: true, confirm: async () => false });
   engine.ask = undefined;
   engine.childLine = (text) => io.err(text);
   const pump = engine.pump();

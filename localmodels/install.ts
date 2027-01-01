@@ -29,7 +29,7 @@ export class InstallDeclined extends Error {
   override name = "InstallDeclined";
 }
 
-export interface PlannedFile {
+interface PlannedFile {
   name: string;
   url: string;
   size: number | undefined;

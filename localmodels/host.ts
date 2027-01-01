@@ -17,7 +17,7 @@ import type { Arch, Platform } from "./release.ts";
 import { fetchDownloads, modelId, resolveDownloads, type Fetched, type StoreEvent } from "./store.ts";
 import { portOf } from "./typed.ts";
 
-export type Phase = "idle" | "installing" | "downloading" | "starting" | "ready" | "restarting" | "stopping" | "stopped" | "error";
+type Phase = "idle" | "installing" | "downloading" | "starting" | "ready" | "restarting" | "stopping" | "stopped" | "error";
 
 export interface HostState {
   phase: Phase;
@@ -45,7 +45,7 @@ export type HostEvent =
   | { type: "pulled"; models: string[]; error: string | undefined }
   | { type: "log"; line: string };
 
-export interface Backoff {
+interface Backoff {
   initialMs: number;
   maxMs: number;
   /** Consecutive failed starts before the host gives up. */
@@ -84,7 +84,7 @@ const LOG_LINES = 500;
  * A port that was free a moment ago, found by binding port 0 and letting it go. Nothing reserves it, so another process can take it
  * before the server does, and the start then fails.
  */
-export async function freePort(host: string): Promise<number> {
+async function freePort(host: string): Promise<number> {
   return new Promise((resolvePort, reject) => {
     const s = createServer();
     s.once("error", reject);

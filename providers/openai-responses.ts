@@ -51,7 +51,7 @@ import { asJson, asString, jsonList, jsonOr, messageText, optString, parseJsonOb
 
 const opt = Type.Optional;
 
-export const openaiSettings = strictObject({
+const openaiSettings = strictObject({
   /** Per-request cap on output, reasoning included. Required: the cost limit is computed from it. */
   max_output_tokens: Type.Integer({
     minimum: 1,
@@ -438,7 +438,7 @@ function outputBlocks(output: unknown, provider: string): { blocks: Block[]; ref
  * The HTTP mapper for Responses. Each attempt keeps its own state; `finish` records the digest of what the response saw,
  * which is what lets a later request continue it with `previous_response_id`.
  */
-export function openaiResponsesMapper(baseUrl: string, request: RequestOptions): HttpMapper<State> {
+function openaiResponsesMapper(baseUrl: string, request: RequestOptions): HttpMapper<State> {
   return {
     request(req: StreamRequest): HttpRequestSpec {
       return {

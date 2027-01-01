@@ -47,7 +47,7 @@ export interface ApprovalContext {
 }
 
 /** A picture, a sound or a document a tool hands to the model along with its text (`mm_read`). Stored as a blob in the transcript. */
-export interface ToolMedia {
+interface ToolMedia {
   name?: string | undefined;
   mime: string;
   bytes: Uint8Array;

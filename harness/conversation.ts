@@ -46,7 +46,7 @@ import {
 import { relinkExternal } from "./external.ts";
 import { LeaseStore, sharedLeaseStore, type LeaseEnv, type LeaseState } from "./lease.ts";
 import { refLeaseBackend } from "./lease-ref.ts";
-import type { GrantStore } from "./loop.ts";
+import type { GrantStore } from "./approvals.ts";
 import { SCHEMA_COMMENT, SCHEMA_PATH, configJsonSchema } from "./config-schema.ts";
 import { redactionPatterns } from "./secrets.ts";
 import { ConfigNotTrusted, NO_CONFIG, TrustStore, configHash, judge, type ConfigTrust } from "./trust.ts";
@@ -118,7 +118,6 @@ import type {
   JournalRecovery,
   EntryRef,
   ForkOptions,
-  ForkResult,
   SpawnOptions,
   FinishOptions,
   MergeConflict,
@@ -158,6 +157,19 @@ function startsWith(bytes: Uint8Array, prefix: Uint8Array): boolean {
   if (prefix.length > bytes.length) return false;
   for (let i = 0; i < prefix.length; i++) if (bytes[i] !== prefix[i]) return false;
   return true;
+}
+
+/** What `fork` and `spawnSubagent` give back: the new branch, where it starts, and a handle on its worktree. */
+export interface ForkResult {
+  branch: string;
+  /** The first commit on the new branch: the fork point plus its `branch_start` entry. */
+  start: Appended;
+  /** The commit the branch was forked from. */
+  from: string;
+  /** A handle on the new branch's worktree (when `checkout` is not false). */
+  conversation: Conversation | undefined;
+  /** What was done to give the worktree its own copy of each attached repository (ADR 38). */
+  attached?: RestoreResult[];
 }
 
 /**

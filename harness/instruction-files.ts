@@ -13,7 +13,7 @@ import type { ChatEntry } from "./entries.ts";
 import type { Renderer } from "./renderer.ts";
 import { applyFiles, foldSetup } from "./setup.ts";
 
-export const MAX_INSTRUCTION_FILE_BYTES = 256 * 1024;
+const MAX_INSTRUCTION_FILE_BYTES = 256 * 1024;
 
 export class InstructionFileError extends Error {
   override name = "InstructionFileError";

@@ -48,7 +48,7 @@ export const audioFrameOf = (options: Record<string, unknown>): AudioFrame =>
   AUDIO_FRAMES.find((f) => f === options["audio_frame"]) ?? "transcript";
 
 /** The marker for a sound, with the lines around it that `frame` asks for. Only sound is framed. */
-export function framed(p: AttachmentPart, marker: string, frame: AudioFrame): string {
+function framed(p: AttachmentPart, marker: string, frame: AudioFrame): string {
   if (p.kind !== "audio" || frame === "none") return marker;
   const name = p.name === undefined || p.name.includes(marker) ? "" : ` ${JSON.stringify(p.name)}`;
   return frame === "label"

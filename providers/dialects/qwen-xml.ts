@@ -1,4 +1,4 @@
-import type { Dialect, Parser, RenderInput } from "../dialect.ts";
+import type { Dialect, Parser } from "../dialect.ts";
 import { anyOf, defineFamily, jsonCall, tagParams, type FamilySpec } from "./family.ts";
 import { spacedJson } from "./scan.ts";
 
@@ -65,7 +65,5 @@ const SPEC: FamilySpec = {
 };
 
 export const qwenXml: Dialect = defineFamily(SPEC);
-// Named wrappers over `qwenXml`, which the qwen-gemma tests call directly; the registry uses the dialect object.
-export const renderQwen = (input: RenderInput): { prompt: string; stop: string[] } => qwenXml.render(input);
 export const qwenParser = (options: Record<string, unknown>, tools: Parameters<typeof qwenXml.parser>[1], prompt: string): Parser =>
   qwenXml.parser(options, tools, prompt);

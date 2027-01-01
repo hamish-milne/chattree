@@ -14,7 +14,7 @@ export class GlobError extends Error {
 const MAX_VISITED = 20_000;
 const MAX_DEPTH = 40;
 
-export const hasGlob = (s: string): boolean => /[*?[{]/.test(s);
+const hasGlob = (s: string): boolean => /[*?[{]/.test(s);
 
 /** `a{b,c}d` becomes `abd` and `acd`; braces nest. */
 export function expandBraces(pattern: string): string[] {

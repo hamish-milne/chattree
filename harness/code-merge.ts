@@ -41,13 +41,13 @@ export interface CodeMergeContext {
 }
 
 /** The `integrate` a thread was started with (the last `branch_start` of its transcript says). */
-export async function integrateOf(ctx: CodeMergeContext, rev: string): Promise<"share" | "thread" | "parent" | undefined> {
+async function integrateOf(ctx: CodeMergeContext, rev: string): Promise<"share" | "thread" | "parent" | undefined> {
   const entries = (await ctx.readEntriesAt(rev)).flatMap((e) => (e.ok ? [e.value] : []));
   const start = entries.findLast((e) => e.$tag === "branch_start");
   return start?.$tag === "branch_start" ? start.integrate : undefined;
 }
 
-export async function codeSettings(ctx: CodeMergeContext): Promise<CodeSettings> {
+async function codeSettings(ctx: CodeMergeContext): Promise<CodeSettings> {
   const cfg = await ctx.readConfig();
   if (cfg?.ok !== true) return CODE_DEFAULTS;
   const a = cfg.value.attached;

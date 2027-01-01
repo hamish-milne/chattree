@@ -1,4 +1,14 @@
-import type { GeminiRow } from "../gemini.ts";
+export interface GeminiRow {
+  id: string;
+  name: string;
+  tier: "low" | "medium" | "high";
+  /** From the model list (`inputTokenLimit`, `outputTokenLimit`); absent until the catalog has been refreshed. */
+  context?: number;
+  output?: number;
+  price: { input: number; output: number; cache_read?: number };
+  long?: { above_tokens: number; input: number; output: number; cache_read?: number };
+  free_tier: boolean;
+}
 
 /**
  * The Gemini API's chat models as of 2026-10-30. Prices are the paid Standard tier (USD per million tokens) from

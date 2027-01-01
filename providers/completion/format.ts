@@ -9,7 +9,6 @@
  */
 
 import type { ToolDefinition } from "../../harness/definitions.ts";
-import type { InstructAnswer, InstructRequest, RenderedInstruct } from "./instruct.ts";
 
 /** A file given as context: where it is in the project, and its text. */
 export interface ContextFile {
@@ -212,4 +211,63 @@ export function defineFim(s: FimShape): FimFormat {
     },
     parse: (output) => cutAtMarker(output, tokens),
   };
+}
+
+/**
+ * What the model is asked for. `auto` (the default, the person has paused): whatever it thinks fit. `complete` (a command): what goes at the cursor.
+ * `next_edit` (a command): what else the changes call for, wherever it is, whatever the cursor. `rewrite`: do what the instruction says.
+ */
+export type InstructKind = "auto" | "complete" | "next_edit" | "rewrite";
+
+/** A change in the person's log: who made it says whether to trust it as a direction. */
+export interface InstructChange extends RecentChange {
+  /**
+   * Who made the change: the person (`user`, the default), a suggestion they took (`assistant`), something outside the editor (`external`:
+   * a file changed on disk while it was closed), the person going back to an earlier point in the session (`revert`), or a suggestion they
+   * turned down (`rejected`). The prompt calls an assistant's change a "suggestion", as it was measured with, and an external or a revert
+   * the person's.
+   */
+  source?: "user" | "assistant" | "external" | "revert" | "rejected" | undefined;
+}
+
+export interface InstructRequest {
+  /** The file being edited, and its text now. */
+  path: string;
+  text: string;
+  /** The cursor, as an offset into `text`. */
+  cursor: number;
+  kind: InstructKind;
+  /** For `rewrite`: what the person asked for, and the lines (from 1, inclusive) it is about; no lines means "at the cursor". */
+  instruction?: string | undefined;
+  selection?: { start: number; end: number } | undefined;
+  /** Conventions of the project, and whether to say them once more just above the task, where the model reads them last. */
+  notes?: string | undefined;
+  remindNotes?: boolean | undefined;
+  /** Other files, whole, most relevant first. */
+  files?: readonly ContextFile[] | undefined;
+  /** The person's changes, oldest first. */
+  changes?: readonly InstructChange[] | undefined;
+  /** How many characters of the file to show (default 24,000): all of it if it fits, else the largest window round the cursor, with the head. */
+  budgetChars?: number | undefined;
+}
+
+export interface RenderedInstruct {
+  system: string;
+  user: string;
+  /** The lines shown, as ranges from 1, inclusive, and how many lines the file has. */
+  shown: readonly (readonly [number, number])[];
+  lineCount: number;
+  cursorLine: number;
+  /** The text before and after the cursor, for taking off an insertion's end that repeats what is already there. */
+  before: string;
+  after: string;
+}
+
+export type InstructEdit = { kind: "replace"; start: number; end: number; text: string } | { kind: "after"; line: number; text: string };
+
+export interface InstructAnswer {
+  insert: string;
+  edits: InstructEdit[];
+  /** What was left out or went wrong, in words, for logs. */
+  problems: string[];
 }

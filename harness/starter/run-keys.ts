@@ -21,7 +21,7 @@ import { PathRefused, resolveInWorkspace } from "./workspace.ts";
 import { nth } from "../../src/nth.ts";
 
 /** Programs that run other programs or write files whatever their arguments: never grantable with a wildcard. */
-export const RUNNERS = new Set([
+const RUNNERS = new Set([
   "xargs",
   "env",
   "sh",
@@ -78,7 +78,7 @@ const quote = (w: string): string =>
 const slash = (s: string): string => s.replaceAll("\\", "/");
 
 /** Parse a key, or say why it is not one. */
-export function parseKey(key: string): KeyPattern | string {
+function parseKey(key: string): KeyPattern | string {
   let parsed;
   try {
     parsed = parseCommand(key, () => {

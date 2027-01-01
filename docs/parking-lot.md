@@ -132,7 +132,7 @@ Reported while the module comments were written, then each read in the code on t
 
 **Inconsistent or misleading, harmless today**
 
-- `deliverSubagents` accepts a `review` option it never reads (documented in the code); `cli/chat.ts` has a ternary whose two branches return the same string; the `ChangeNotAllowed` retry block in `cli/turn.ts` exists twice; `fetchJson` (`localmodels/hf.ts`) and `DownloadError` (`localmodels/store.ts`) are re-exported with no importer; `renderQwen` and `qwenParser` are used only by a test.
+- `deliverSubagents` accepts a `review` option it never reads (documented in the code); `cli/chat.ts` has a ternary whose two branches return the same string; the `ChangeNotAllowed` retry block in `cli/turn.ts` exists twice; `fetchJson` (`localmodels/hf.ts`) and `DownloadError` (`localmodels/store.ts`) are re-exported with no importer; `qwenParser` is used only by a test. (The dead-export cleanup of 2027-01-01 removed `renderQwen` and six other unused names and un-exported the ones used only inside their own file.)
 - `/merge` reports its summary cost as "not in the ledger" while `/compact` records it once accepted. `/undo n` restores only the first dropped user message as a draft (by design, documented). A fork cannot be named with a number while an entry with that number exists.
 - `describeCall` cuts arguments at 1,500 characters in the approval prompt, which the text beside it should say, since the doc says "exactly what will run".
 - A lease's headroom is 30 s in the loop and `lease-ref.ts` but `JOB_HEADROOM_MS` is 35 s in `jobs.ts`; confirm it is deliberate and say why.

@@ -70,7 +70,7 @@ export interface Completed {
  */
 export type ModelStream = AsyncGenerator<StreamEvent, Completed, void>;
 
-export const ERROR_KINDS = [
+const ERROR_KINDS = [
   /** The credentials were refused (401, 403). */
   "auth",
   /** Too many requests (429). */

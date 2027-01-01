@@ -33,7 +33,7 @@ const RETURN = "<|return|>";
 const CHANNEL = "<|channel|>";
 const CONSTRAIN = "<|constrain|>";
 
-export interface HarmonyOptions {
+interface HarmonyOptions {
   keepReasoning: boolean;
   full: boolean;
   /** The first line of the system block, or undefined for none. */
@@ -52,7 +52,7 @@ const IDENTITY = "You are ChatGPT, a large language model trained by OpenAI.";
 const stringOption = (v: unknown, fallback: string | undefined): string | undefined =>
   v === false ? undefined : typeof v === "string" ? v : fallback;
 
-export function harmonyOptions(o: Record<string, unknown>): HarmonyOptions {
+function harmonyOptions(o: Record<string, unknown>): HarmonyOptions {
   const date = typeof o["date"] === "string" ? o["date"] : "none";
   return {
     keepReasoning: o["keep_reasoning"] !== false,

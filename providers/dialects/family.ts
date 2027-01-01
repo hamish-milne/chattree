@@ -23,7 +23,7 @@ import { asJson, jsonOr } from "../wire.ts";
 type Tools = readonly ToolDefinition[];
 type Args = Record<string, unknown>;
 
-export interface Wrap {
+interface Wrap {
   open: string;
   close: string;
 }
@@ -105,8 +105,7 @@ export interface FamilySpec {
 }
 
 /** `{name}` placeholders filled in. */
-export const fill = (template: string, values: Record<string, string>): string =>
-  template.replace(/\{(\w+)\}/g, (m, k: string) => values[k] ?? m);
+const fill = (template: string, values: Record<string, string>): string => template.replace(/\{(\w+)\}/g, (m, k: string) => values[k] ?? m);
 
 // ---- call codecs ------------------------------------------------------------------------------------------------------
 
@@ -253,7 +252,7 @@ export function anyOf(...codecs: [CallCodec, ...CallCodec[]]): CallCodec {
  * in history is written back in the family's own format under the id it was given here, and a result is matched to its call by that id.
  * Reasoning is replayed only for the unfinished exchange (the turns after the last user turn), and only to the model that wrote it.
  */
-export function renderFamily(spec: FamilySpec, input: RenderInput): Rendered {
+function renderFamily(spec: FamilySpec, input: RenderInput): Rendered {
   const { context, options } = input;
   const keep = options["keep_reasoning"] !== false;
   const thinking = options["thinking"] === undefined ? spec.think?.default !== false : options["thinking"] !== false;
@@ -355,7 +354,7 @@ const NO_CALLS: NonNullable<FamilySpec["call"]> = {
  * are known. A call's name is emitted as soon as the codec can peek it, before its arguments are complete. `prompt` is what was
  * rendered, since a prompt that ends inside the thinking tag means the model starts out thinking.
  */
-export function familyParser(spec: FamilySpec, tools: Tools, prompt: string): Parser {
+function familyParser(spec: FamilySpec, tools: Tools, prompt: string): Parser {
   // A family with no calls never enters call mode: `c` is only used there.
   const c = spec.call ?? NO_CALLS;
   const hasCalls = spec.call !== undefined;

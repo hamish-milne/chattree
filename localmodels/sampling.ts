@@ -10,7 +10,7 @@ import { listRepoFiles, pickGguf } from "./hf.ts";
 import { fetchFollow, fetchJson, type FetchFn } from "./net.ts";
 import { asJson } from "../src/json.ts";
 
-export type SamplingSource = "settings" | "gguf" | "generation_config";
+type SamplingSource = "settings" | "gguf" | "generation_config";
 
 export interface ResolvedSampling {
   values: Sampling;
@@ -50,7 +50,7 @@ export const fileReader =
   };
 
 /** A reader that asks for byte ranges of a URL, so only the header is downloaded. */
-export const urlReader =
+const urlReader =
   (url: string, o: { fetch?: FetchFn | undefined; token?: string | undefined; signal?: AbortSignal | undefined }): RangeReader =>
   async (start, length) => {
     const res = await fetchFollow(url, {

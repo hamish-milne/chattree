@@ -1,5 +1,29 @@
 import type { McpClient } from "./client.ts";
-import type { ConnectedServer } from "./servers.ts";
+import type { Tool } from "../tools.ts";
+
+export interface ServerStatus {
+  name: string;
+  state: "accepted" | "new" | "changed";
+  /** Why it is not connected, when it is not. */
+  error?: string;
+  connected: boolean;
+  info?: { name: string; version: string };
+  instructions?: string;
+  /** The tools offered, by registry name, with the server's own name. */
+  tools: { name: string; tool: string }[];
+  /** Tools the server has that cannot be offered, and why. */
+  skipped: { tool: string; why: string }[];
+  /** What was changed to fit a tool's schema into the portable subset. */
+  notes: { tool: string; note: string }[];
+  /** The server says its tool list changed since it was read. */
+  stale: boolean;
+}
+
+export interface ConnectedServer {
+  client: McpClient;
+  tools: Tool[];
+  status: ServerStatus;
+}
 
 /**
  * The MCP connections of one process, shared by the threads that would make the same one (`connectionKey`): a server over HTTP, a program

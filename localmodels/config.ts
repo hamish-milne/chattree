@@ -22,9 +22,9 @@ const sha256 = Type.Codec(pattern(/^[0-9a-fA-F]{64}$/, "64 hexadecimal digits"))
 const httpUrl = said("an http or https address", Type.String({ format: "url", pattern: "^https?:" }));
 
 /** `b12110` (a llama.cpp build) or `v0.9.0` (a release that points at one: `resolveTag`). */
-export const LLAMA_TAG = /^(b\d+|v\d+\.\d+(\.\d+)?)$/;
+const LLAMA_TAG = /^(b\d+|v\d+\.\d+(\.\d+)?)$/;
 
-export const BACKENDS = ["auto", "cpu", "cuda", "vulkan", "rocm", "sycl", "openvino", "metal"] as const;
+const BACKENDS = ["auto", "cpu", "cuda", "vulkan", "rocm", "sycl", "openvino", "metal"] as const;
 export type Backend = (typeof BACKENDS)[number];
 
 const nonNegative = Type.Integer({ minimum: 0 });
@@ -35,7 +35,7 @@ const nonEmpty = Type.String({ minLength: 1 });
 const optionValue = Type.Union([Type.String(), Type.Number(), Type.Boolean()]);
 
 /** The types of speculative decoding, named as llama-server's `--spec-type` does. */
-export const SPEC_TYPES = [
+const SPEC_TYPES = [
   "none",
   "ngram-simple",
   "ngram-map-k",
@@ -47,7 +47,7 @@ export const SPEC_TYPES = [
   "draft-eagle3",
 ] as const;
 /** The types that run a second model. */
-export const DRAFT_TYPES = ["draft-simple", "draft-mtp", "draft-eagle3"] as const;
+const DRAFT_TYPES = ["draft-simple", "draft-mtp", "draft-eagle3"] as const;
 export const isDraftType = (t: string): boolean => (DRAFT_TYPES as readonly string[]).includes(t);
 /** `org/repo` or `org/repo:QUANT` on Hugging Face. */
 const hfRef = pattern(/^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*(:[A-Za-z0-9_.-]+)?$/, "org/repo or org/repo:QUANT");

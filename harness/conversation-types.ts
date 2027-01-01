@@ -16,7 +16,6 @@ import { type AdapterRegistry, type BuiltProviders } from "../providers/registry
 import { type IndexCache } from "./index-cache.ts";
 import { type ChatEntry, type PipelineConfig } from "./entries.ts";
 import { type Classifier } from "./setup.ts";
-import type { Conversation } from "./conversation.ts";
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 /** An entry to append. The id is assigned if omitted (headers have none). */
@@ -227,18 +226,6 @@ export interface ForkOptions {
   integrate?: "share" | "thread" | "parent";
 }
 
-export interface ForkResult {
-  branch: string;
-  /** The first commit on the new branch: the fork point plus its `branch_start` entry. */
-  start: Appended;
-  /** The commit the branch was forked from. */
-  from: string;
-  /** A handle on the new branch's worktree (when `checkout` is not false). */
-  conversation: Conversation | undefined;
-  /** What was done to give the worktree its own copy of each attached repository (ADR 38). */
-  attached?: RestoreResult[];
-}
-
 export interface SpawnOptions {
   /** The task, as the subagent's first message. */
   brief: string;
@@ -300,7 +287,6 @@ export interface CodeResult {
   branch?: string;
   note: string;
 }
-export type SubagentOutcome = MergeOutcome;
 
 export interface CodePlan {
   /** Edits to the merged tree: the gitlinks as the decision has them, and the record. */

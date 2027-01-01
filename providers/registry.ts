@@ -27,8 +27,8 @@ export const TOOL_SCHEMAS = ["full", "portable"] as const;
 export type ToolSchemaLevel = (typeof TOOL_SCHEMAS)[number];
 
 /** Coarse cost of a model relative to the others of its catalog. */
-export const COST_TIERS = ["low", "medium", "high"] as const;
-export type CostTier = (typeof COST_TIERS)[number];
+const COST_TIERS = ["low", "medium", "high"] as const;
+type CostTier = (typeof COST_TIERS)[number];
 
 /** What is known about a model. Unknown fields are unknown; the harness only warns on what it can tell. */
 export interface ModelInfo {

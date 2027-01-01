@@ -1,6 +1,7 @@
 import type { Conversation } from "./conversation.ts";
 import { ALL, FOREVER } from "./approvals.ts";
-import { syncTools, type GrantStore } from "./loop.ts";
+import { syncTools } from "./loop.ts";
+import type { GrantStore } from "./approvals.ts";
 import { ToolRegistry, type StartedJob, type Tool, type ToolOutput } from "./tools.ts";
 import { toolConventionProblems } from "./loop.ts";
 import { globRegex } from "./starter/run-keys.ts";
@@ -40,7 +41,7 @@ export interface SubagentDeps {
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$/;
 
 /** A short stable hash of the call id: the same call always finds the same branch. */
-export function callHash(callId: string): string {
+function callHash(callId: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < callId.length; i++) {
     h ^= callId.charCodeAt(i);
@@ -52,7 +53,7 @@ export function callHash(callId: string): string {
 export const subagentBranch = (label: string | undefined, callId: string): string => `sub/${label ?? "task"}-${callHash(callId)}`;
 
 /** Added to every brief, so the child knows how its work is handed back. */
-export const HAND_BACK =
+const HAND_BACK =
   "When your task is done, call the merge tool with a summary of what you did and found. That is how your work is handed back; do not end with a plain reply.";
 
 /** What a child's `merge` tool takes and what it does: nothing but end the child's loop; the report is read from the call. */
@@ -105,19 +106,19 @@ export function subagentGrants(base: GrantStore, mode: "auto" | "review" | undef
 const dec = new TextDecoder();
 
 /** What a child's transcript says about its work: handed back (with the report), given up on, or still going (or waiting for someone). */
-export type ChildState =
+type ChildState =
   | { state: "handed_back"; summary: string }
   | { state: "gave_up"; why: string }
   /** It stopped with text and nobody has spoken to it: it is told once to hand its work back. */
   | { state: "needs_nudge" }
   | { state: "working" };
 
-export const NUDGE =
+const NUDGE =
   "You stopped without reporting. When your task is done, call the merge tool with a summary of what you did and found: that is how your work is handed back. Replying with text does not end the task.";
 const isNudge = (e: ChatEntry): boolean => e.$tag === "user" && JSON.stringify(e.content).includes(NUDGE.slice(0, 40));
 
 /** Read a child's state from its entries (all of them: the history before its own start is the parent's and is skipped). */
-export async function childState(child: Conversation, entries: readonly ChatEntry[]): Promise<ChildState> {
+async function childState(child: Conversation, entries: readonly ChatEntry[]): Promise<ChildState> {
   const start = entries.findLastIndex((e) => e.$tag === "branch_start" && e.context === "fresh");
   const own = entries.slice(start + 1);
   // Handed back: the last assistant entry called merge and the call has a result that is not an error.
@@ -166,7 +167,7 @@ async function lookChild(convo: Conversation, name: string): Promise<ChildFound>
 }
 
 /** The call result that tells the caller a background child has started; delivery finds children by it. */
-export const SUBAGENT_STARTED = /^started subagent (\S+)/;
+const SUBAGENT_STARTED = /^started subagent (\S+)/;
 
 /**
  * Deliver the reports of background subagents that have finished: for each `started subagent` call of this thread that no merge has

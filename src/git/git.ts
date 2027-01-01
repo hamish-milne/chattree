@@ -5,7 +5,8 @@
  */
 import { GitError } from "../errors.ts";
 import type { ExecResult, Host } from "../host.ts";
-import { CatFileSession, assertObjectName, type ObjectReader } from "./cat-file.ts";
+import { CatFileSession, assertObjectName, type ObjectInfo, type ObjectReader } from "./cat-file.ts";
+export type { ObjectInfo };
 import { MIN_GIT_VERSION, compareVersions, formatVersion, parseGitVersion, type GitVersion } from "./version.ts";
 import { nth } from "../../src/nth.ts";
 
@@ -98,13 +99,6 @@ export interface ImportCommit extends Omit<CommitOptions, "allowEmpty" | "author
   committer: Identity;
   /** The files this commit writes (it keeps the rest of its parent's tree). Paths are plain, relative and `/`-separated. */
   files: ReadonlyArray<{ path: string; data: Uint8Array }>;
-}
-
-export interface ObjectInfo {
-  /** The object id. */
-  oid: string;
-  type: string;
-  size: number;
 }
 
 export interface MergeMessage {

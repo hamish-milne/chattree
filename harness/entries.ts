@@ -40,7 +40,7 @@ const count = Type.Integer({ minimum: 0 });
 const json = Type.Record(Type.String(), Type.Unknown());
 
 /** The plain-object form of a blob reference (`!blob {...}` in the file). */
-export const blobRef = strictObject({ $tag: Type.Literal("blob"), sha256, bytes: count, mime: Type.Optional(Type.String()) });
+const blobRef = strictObject({ $tag: Type.Literal("blob"), sha256, bytes: count, mime: Type.Optional(Type.String()) });
 /** Text that is either inline or, once large, a blob reference. */
 const text = Type.Union([Type.String(), blobRef]);
 
@@ -101,14 +101,14 @@ const userPart = Type.Union([textBlock, attachmentPart]);
 
 // ---- entries -----------------------------------------------------------------------------------------------
 
-export const header = strictObject({
+const header = strictObject({
   $tag: Type.Literal("header"),
   format: Type.Literal(FORMAT.format),
   major: count,
   minor: count,
 });
 
-export const user = strictObject({
+const user = strictObject({
   $tag: Type.Literal("user"),
   id: ulid,
   content: Type.Array(userPart),
@@ -125,7 +125,7 @@ export const user = strictObject({
   from: Type.Optional(Type.String()),
 });
 
-export const assistant = strictObject({
+const assistant = strictObject({
   $tag: Type.Literal("assistant"),
   id: ulid,
   provider: Type.String(),
@@ -150,7 +150,7 @@ export const assistant = strictObject({
   ext: Type.Optional(json),
 });
 
-export const toolResult = strictObject({
+const toolResult = strictObject({
   $tag: Type.Literal("tool_result"),
   id: ulid,
   call_id: Type.String(),
@@ -163,7 +163,7 @@ export const toolResult = strictObject({
   media: Type.Optional(Type.Array(strictObject({ name: Type.Optional(Type.String()), data: blobRef }))),
 });
 
-export const compaction = strictObject({
+const compaction = strictObject({
   $tag: Type.Literal("compaction"),
   id: ulid,
   replaces: strictObject({ from: ulid, to: ulid }),
@@ -194,7 +194,7 @@ export const trimRule = strictObject({
  * out. Nothing is rewritten or deleted (see `contextEntries` and `trimRules`); several trims add up, the strictest part of each applying.
  * Like a compaction it rewrites the prefix of the history, so it folds lagging appends in and loses the cache once.
  */
-export const trim = strictObject({
+const trim = strictObject({
   $tag: Type.Literal("trim"),
   id: ulid,
   upto: ulid,
@@ -225,7 +225,7 @@ export type ChangeKind = (typeof CHANGE_KINDS)[number];
 const changeKind = Type.Enum(CHANGE_KINDS);
 
 /** A pinned definition (tool, instructions, skill, MCP server): the hash of its canonical form and where the bytes live. */
-export const pinnedDefinition = strictObject({
+const pinnedDefinition = strictObject({
   hash: sha256,
   /** `blob`: the canonical bytes are in `blobs/`. `external`: only the hash is here and the host's source serves the bytes. */
   store: Type.Enum(["blob", "external"]),
@@ -237,7 +237,7 @@ const definitionDelta = strictObject({
   remove: Type.Optional(Type.Array(Type.String())),
 });
 
-export const agentSetup = strictObject({
+const agentSetup = strictObject({
   $tag: Type.Literal("agent_setup"),
   id: ulid,
   /** `provider` and `resolved` are written when a response reports a different model than the setup says. */
@@ -293,7 +293,7 @@ export const agentSetup = strictObject({
  * audited like any message.
  * `key` names the rule that wrote it, so "every N turns" can be answered from the history alone.
  */
-export const injection = strictObject({
+const injection = strictObject({
   $tag: Type.Literal("injection"),
   id: ulid,
   key: nonEmpty,
@@ -308,7 +308,7 @@ export const injection = strictObject({
  * `version` is the 8 hex digits the file tools show; `blob` is the git object id of the same bytes, so the old text can be found again
  * for a diff whatever happened to the history in between.
  */
-export const fileTouch = strictObject({
+const fileTouch = strictObject({
   $tag: Type.Literal("file_touch"),
   id: ulid,
   files: Type.Optional(
@@ -324,7 +324,7 @@ export const fileTouch = strictObject({
   dropped: Type.Optional(Type.Array(nonEmpty, { minItems: 1 })),
 });
 
-export const branchStart = strictObject({
+const branchStart = strictObject({
   $tag: Type.Literal("branch_start"),
   id: ulid,
   kind: Type.Enum(["fork", "subagent"]),
@@ -380,7 +380,7 @@ const spendRollup = strictObject({
   unpriced: Type.Integer({ minimum: 0 }),
 });
 
-export const subagentResult = strictObject({
+const subagentResult = strictObject({
   $tag: Type.Literal("subagent_result"),
   id: ulid,
   call_id: Type.String(),
@@ -400,7 +400,7 @@ export const subagentResult = strictObject({
  * A fork merged back into the branch it came from (format 1.2). `summary` is what was discussed and decided
  * in the fork; `merge.base` is where the fork diverged, or where it was last merged.
  */
-export const forkMerge = strictObject({
+const forkMerge = strictObject({
   $tag: Type.Literal("fork_merge"),
   id: ulid,
   /** Format 2.1: the `merge` tool call this merge answers, when the model asked for it (otherwise the entry is a user-side notice). */
@@ -420,7 +420,7 @@ export const forkMerge = strictObject({
  * A background job ended (format 1.4). Committed on the branch when the job finishes (or is found lost after a crash)
  * and shown to the model as a user message. `call_id` is the call that started the job, whose result said `started job <id>`.
  */
-export const jobEvent = strictObject({
+const jobEvent = strictObject({
   $tag: Type.Literal("job_event"),
   id: ulid,
   /** The job's id on this branch (`j1`). */
@@ -452,7 +452,7 @@ export const jobEvent = strictObject({
  * and nowhere else. A grant for the whole project is a change to `harness.yml` instead, and the entry then says nothing of it, so
  * each grant is kept in one place only.
  */
-export const approval = strictObject({
+const approval = strictObject({
   $tag: Type.Literal("approval"),
   id: ulid,
   call_id: Type.String(),
@@ -462,7 +462,7 @@ export const approval = strictObject({
   grant: Type.Optional(strictObject({ tool: nonEmpty, keys: Type.Array(nonEmpty, { minItems: 1 }), until: Type.String() })),
 });
 
-export const interrupted = strictObject({
+const interrupted = strictObject({
   $tag: Type.Literal("interrupted"),
   id: ulid,
   by: Type.Enum(["user", "error"]),
@@ -490,7 +490,7 @@ export type ChatEntry =
   | Static<typeof fileTouch>
   | Static<typeof interrupted>;
 
-export const entryTypes = [
+const entryTypes = [
   defineEntry("header", header),
   defineEntry("user", user),
   defineEntry("assistant", assistant),

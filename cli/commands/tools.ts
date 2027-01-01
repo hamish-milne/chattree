@@ -11,7 +11,7 @@ import type { Command } from "../registry.ts";
 const entriesOf = async (ctx: Ctx): Promise<ChatEntry[]> => (await ctx.convo.readEntries()).flatMap((e) => (e.ok ? [e.value] : []));
 
 /** `5m`, `2h`, `1d`, `90s` or `forever`, in seconds (forever is infinite). */
-export function parseDuration(text: string): number | undefined {
+function parseDuration(text: string): number | undefined {
   if (text === "forever") return Infinity;
   const m = /^(\d+)\s*([smhd])$/.exec(text);
   if (m === null) return undefined;

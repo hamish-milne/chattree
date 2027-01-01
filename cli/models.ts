@@ -34,7 +34,7 @@ import { nth } from "../src/nth.ts";
 
 const USAGE = "usage: chattree models start|restart|stop|status|list|info <name>|pull [name...]|rm <name>|prune|logs|update|reload";
 
-export const bytes = (n: number): string =>
+const bytes = (n: number): string =>
   n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : n >= 1e3 ? `${(n / 1e3).toFixed(1)} kB` : `${n} B`;
 
 function dataOf(io: Pick<Io, "host" | "env" | "settings">): string {
@@ -55,7 +55,7 @@ function localConfig(io: Pick<Io, "settings">) {
   return config;
 }
 
-export function describePlan(p: InstallPlan): string {
+function describePlan(p: InstallPlan): string {
   const line = (label: string, f: InstallPlan["program"]): string =>
     `  ${label}: ${f.name}${f.size === undefined ? "" : ` (${bytes(f.size)})`}\n    from ${f.url}\n    sha256 ${f.sha256 ?? "(not published; it will be recorded on first fetch)"}`;
   return `llama.cpp ${p.tag} (${p.backend}) is not installed. It will be downloaded and unpacked into ${p.dir}:\n${line("program", p.program)}${p.runtime === undefined ? "" : `\n${line("CUDA runtime", p.runtime)}`}`;
@@ -192,7 +192,7 @@ async function follow(io: Io, client: DaemonClient, action: Action): Promise<num
 }
 
 /** Run the daemon in this process until it is stopped (what a detached start runs). */
-export async function serve(io: Io): Promise<number> {
+async function serve(io: Io): Promise<number> {
   const data = dataOf(io);
   localConfig(io);
   const path = settingsPath(io.host, io.env);

@@ -7,7 +7,8 @@
 
 import { emitKeypressEvents, createInterface, type Interface } from "node:readline";
 import { Writable } from "node:stream";
-import type { Choice, Engine } from "./engine.ts";
+import type { Engine } from "./engine.ts";
+import type { Choice } from "./session-state.ts";
 import type { Tty } from "./io.ts";
 import { ansiStyle, formatEntry, PlainRenderer, plainStyle, type Style } from "./output.ts";
 import { parseCommand } from "./registry.ts";

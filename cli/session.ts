@@ -3,7 +3,7 @@ import { pattern, strictObject, withDefault } from "../src/validate.ts";
 import type { Settings } from "../app/settings.ts";
 import { Pipeline, acquireLock, defineEntry, emitEntry, parseEntry, LockHeldError, type Lock, type Git, type Host } from "../src/index.ts";
 import { createUlid, ULID_RE } from "../harness/ulid.ts";
-import { hasPendingState, type SessionState, type StagedAttachment } from "./engine.ts";
+import { hasPendingState, type SessionState, type StagedAttachment } from "./session-state.ts";
 import { CliError, type Io } from "./io.ts";
 import { nth } from "../src/nth.ts";
 import { jsonOr } from "../src/json.ts";
@@ -47,7 +47,7 @@ const pipeline = new Pipeline<SessionFile>({ types: [defineEntry("session", sess
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 /** Recalled input lines kept per session file; the oldest are dropped when the file is written. */
-export const HISTORY_LIMIT = 500;
+const HISTORY_LIMIT = 500;
 
 export interface SessionInfo {
   id: string;

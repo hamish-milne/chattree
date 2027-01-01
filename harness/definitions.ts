@@ -24,7 +24,7 @@ const toolDefinition = Type.Object({
 export type ToolDefinition = Static<typeof toolDefinition>;
 
 export type DefinitionKind = "tool" | "instructions" | "skill" | "mcp";
-export type DefinitionSection = "tools" | "instructions" | "skills" | "mcp";
+type DefinitionSection = "tools" | "instructions" | "skills" | "mcp";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder("utf-8", { fatal: true });
@@ -41,7 +41,7 @@ export function encodeDefinition(kind: DefinitionKind, value: unknown): Uint8Arr
   return enc.encode(stable(value));
 }
 
-export function decodeDefinition(kind: DefinitionKind, bytes: Uint8Array): unknown {
+function decodeDefinition(kind: DefinitionKind, bytes: Uint8Array): unknown {
   const text = dec.decode(bytes);
   return kind === "instructions" ? text : JSON.parse(text);
 }
@@ -51,7 +51,7 @@ export class DefinitionError extends Error {
 }
 
 /** A pinned tool as the harness reads it back: what is stored is checked, since it was written by whatever build pinned it. */
-export function toolOf(value: unknown, name: string): ToolDefinition {
+function toolOf(value: unknown, name: string): ToolDefinition {
   const r = safeParse(toolDefinition, value);
   if (!r.ok)
     throw new DefinitionError(
@@ -96,7 +96,7 @@ export interface DefinitionSource {
 }
 
 /** Every pinned definition of a setup, with its section. */
-export function pinnedOf(setup: AgentSetup): { section: DefinitionSection; kind: DefinitionKind; name: string; pin: PinnedDefinition }[] {
+function pinnedOf(setup: AgentSetup): { section: DefinitionSection; kind: DefinitionKind; name: string; pin: PinnedDefinition }[] {
   const out: { section: DefinitionSection; kind: DefinitionKind; name: string; pin: PinnedDefinition }[] = [];
   for (const section of ["tools", "skills", "mcp"] as const) {
     for (const [name, pin] of Object.entries(setup[section])) out.push({ section, kind: KIND_OF[section], name, pin });

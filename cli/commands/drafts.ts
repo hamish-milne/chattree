@@ -3,7 +3,8 @@
  * sending it, kept with the session when the session ends. The prompt draft is `ctx.state.draft`; named drafts are `ctx.state.drafts`,
  * each with a name that is a word or, by default, the smallest unused number.
  */
-import type { Ctx, NamedDraft } from "../engine.ts";
+import type { Ctx } from "../engine.ts";
+import type { NamedDraft } from "../session-state.ts";
 import type { Output } from "../output.ts";
 import type { Command } from "../registry.ts";
 import { failure } from "../turn.ts";

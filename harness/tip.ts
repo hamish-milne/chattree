@@ -159,7 +159,7 @@ export interface TipInput {
 }
 
 /** How each call without a result stands: the same classification the loop uses before it asks anyone. */
-export async function classifyCalls(input: TipInput, callIds: readonly string[]): Promise<CallNeed[]> {
+async function classifyCalls(input: TipInput, callIds: readonly string[]): Promise<CallNeed[]> {
   const { entries, registry } = input;
   const calls = callsIn(entries);
   const decisions = decisionsIn(entries);

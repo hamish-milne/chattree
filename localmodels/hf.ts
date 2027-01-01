@@ -16,14 +16,14 @@ export interface RepoFile {
 /**
  * What a file's path says of its role beside a model: a multimodal projector, or a draft model (Gemma 4's `mtp-…` / `…-assistant` files).
  */
-export const PROJECTOR = /mmproj/i;
-export const DRAFT = /(^|[^a-z0-9])(mtp|assistant)([^a-z0-9]|$)/i;
+const PROJECTOR = /mmproj/i;
+const DRAFT = /(^|[^a-z0-9])(mtp|assistant)([^a-z0-9]|$)/i;
 export type SidecarKind = "mmproj" | "draft";
 
 const PART = /-(\d{5})-of-(\d{5})\.gguf$/i;
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-export class QuantError extends Error {
+class QuantError extends Error {
   override name = "QuantError";
 }
 

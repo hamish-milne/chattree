@@ -9,9 +9,9 @@ import type { ChangeKind } from "../harness/entries.ts";
 import { CliError, type Io } from "./io.ts";
 import { ensureLocalModels } from "./models.ts";
 import type { OpenedThread, Project } from "../app/project.ts";
-import { plainStyle, type Output, type Style, type Thinking, type ToolView } from "./output.ts";
-import { parseCommand, Registry, tokenize } from "./registry.ts";
-import { defaultCommands } from "./commands/index.ts";
+import { plainStyle, type Output, type Style } from "./output.ts";
+import { parseCommand, Registry, tokenize, type Command } from "./registry.ts";
+import { emptyState, type AskFn, type Choice, type SessionState } from "./session-state.ts";
 import type { Session, SessionStore } from "./session.ts";
 import { summarizeCall } from "../app/tool-lines.ts";
 import { createFork } from "../app/project.ts";
@@ -29,57 +29,10 @@ import { openThread } from "../app/project.ts";
 import { followSkills, skillsWaiting } from "./skills.ts";
 import { SYSTEM_PROMPT, type HostEnvironment } from "../harness/environment.ts";
 import { hostEnvironment } from "../app/environment.ts";
-import { editorFor, type Settings } from "../app/settings.ts";
+import { editorFor } from "../app/settings.ts";
 import { thrownText } from "../providers/wire.ts";
 
-/** A file staged for the next prompt. Only the path and what was decided about it are kept; the blob is made when the prompt is sent. */
-export interface StagedAttachment {
-  path: string;
-  name: string;
-  mime: string;
-  charset?: string;
-  size: number;
-  mtimeMs: number;
-}
-
-/** A named message written ahead in the editor, kept in the session until it is sent. Persisted by the session store. */
-export interface NamedDraft {
-  name: string;
-  text: string;
-}
-
-/** One answer to a question: the key that names it (what comes back), and what it means. */
-export interface Choice {
-  key: string;
-  label: string;
-}
-/** A question for the user. With `choices` a terminal can offer a selection; the answer is the chosen key (or what was typed). */
-export type AskFn = (question: string, fallback?: string, choices?: readonly Choice[]) => Promise<string>;
-export const choiceMenu = (choices: readonly Choice[]): string => choices.map((c) => `[${c.key}] ${c.label}`).join("  ");
-
-export interface SessionState {
-  draft: string;
-  /** Messages written ahead in the editor (`/draft [name]`), sent one at a time with `/send`. */
-  drafts: NamedDraft[];
-  attachments: StagedAttachment[];
-  thinking: Thinking;
-  /** How much of tool calls and results is shown (`/display tools`). */
-  tools: ToolView;
-  /** What the user has entered, oldest first (for the up arrow). */
-  history: string[];
-}
-
-export const emptyState = (display?: Settings["display"]): SessionState => ({
-  draft: "",
-  drafts: [],
-  attachments: [],
-  thinking: display?.thinking ?? "off",
-  tools: display?.tools ?? "brief",
-  history: [],
-});
-
-/** Nothing waiting to be sent: a session in this state is not worth keeping. (Preferences and history alone are not.) */
-export const hasPendingState = (s: SessionState): boolean => s.draft.trim() !== "" || s.drafts.length > 0 || s.attachments.length > 0;
+const choiceMenu = (choices: readonly Choice[]): string => choices.map((c) => `[${c.key}] ${c.label}`).join("  ");
 
 export interface Ctx {
   engine: Engine;
@@ -91,6 +44,8 @@ export interface Ctx {
 
 export interface EngineOptions {
   io: Io;
+  /** The slash commands (the caller passes `defaultCommands()`; the engine does not know where they live). */
+  commands: readonly Command[];
   project: Project;
   opened: OpenedThread;
   /** The harness's own prompt, the first part of every request. */
@@ -107,8 +62,6 @@ export interface EngineOptions {
   /** No screen: the pump runs this thread too (`chattree run`), with its background jobs, instead of leaving it to a terminal. */
   headless?: boolean;
 }
-
-export const DEFAULT_SYSTEM = SYSTEM_PROMPT;
 
 /**
  * The session engine: one thread, the state a session keeps, and the commands. `submit(line)` takes what the user entered
@@ -198,13 +151,13 @@ export class Engine {
     this.convo = o.opened.convo;
     this.thread = o.opened.thread;
     this.degraded = o.opened.degraded;
-    this.system = o.system ?? DEFAULT_SYSTEM;
+    this.system = o.system ?? SYSTEM_PROMPT;
     // CHATTREE_ENVIRONMENT=off leaves the note out whatever harness.yml says: for scripts and tests that need the transcript to hold only what was typed.
     this.environment = o.io.env["CHATTREE_ENVIRONMENT"] === "off" ? undefined : hostEnvironment(o.io);
     this.session = o.session;
     this.sessions = o.sessions;
     this.state = o.session?.state ?? emptyState(o.io.settings?.display);
-    this.registry = new Registry(defaultCommands());
+    this.registry = new Registry(o.commands);
     this.#confirm = o.confirm ?? (async () => false);
     this.tools = o.tools === true;
     this.#headless = o.headless === true;

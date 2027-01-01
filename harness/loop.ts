@@ -12,7 +12,8 @@ import { servedModelId, type ModelSetup } from "./setup.ts";
 import { projectSchema, toolSchemaLevel } from "./schema-project.ts";
 import { flatProblems } from "./tool-schema.ts";
 import type { JobRegistry, JobStatus } from "./jobs.ts";
-import { keyProblem, permitted, untilAfter, type AllowMap } from "./approvals.ts";
+import { keyProblem, permitted, untilAfter, type GrantStore } from "./approvals.ts";
+export type { GrantStore };
 import { callsIn, decisionsIn, mergeAllow, threadGrantsIn, unanswered, unseenQueued } from "./tip.ts";
 import { type LeaseBefore, type LeaseOwner } from "./lease.ts";
 
@@ -39,7 +40,7 @@ export interface ApprovalRequest {
 }
 
 /** A grant the user chose along with "yes": the request's keys, for `seconds` (`Infinity` is forever). */
-export interface GrantChoice {
+interface GrantChoice {
   seconds: number;
   /**
    * Where the grant lives. `project` (the default): in harness.yml, for every thread. `thread`: in the `approval` entry that records the
@@ -51,14 +52,6 @@ export interface GrantChoice {
 }
 
 export type Approval = { allow: true; grant?: GrantChoice } | { allow: false; reason?: string };
-
-/** Where grants live: the tool's `allow` map in harness.yml (`Conversation.grantStore`). */
-export interface GrantStore {
-  /** The tool's map as the file has it now, read fresh for each call so hand edits and `/tools` take effect at once. */
-  allow(tool: string): Promise<AllowMap | undefined>;
-  /** Add keys to the tool's map until `until`. */
-  grant(tool: string, keys: readonly string[], until: string, opts: { commit: boolean }): Promise<void>;
-}
 
 export interface LoopOptions extends TurnOptions {
   registry: ToolRegistry;

@@ -75,7 +75,7 @@ function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-export interface Selection {
+interface Selection {
   program: ReleaseAsset;
   /** The CUDA runtime to unpack beside the program, when the release has one for this version. */
   runtime?: ReleaseAsset;
@@ -142,11 +142,6 @@ export function nightlyTagIn(text: string): string | undefined {
 
 export const isBuildTag = (tag: string): boolean => /^b\d+$/.test(tag);
 
-/** What to do with a configured tag: a build tag is used as it is; a version tag needs its release read for the build it points at. */
-export function tagStep(tag: string): { kind: "build"; tag: string } | { kind: "release"; tag: string } {
-  return isBuildTag(tag) ? { kind: "build", tag } : { kind: "release", tag };
-}
-
 /** The build a version tag's release points at, from the release's description. */
 export function resolveVersionTag(version: string, releaseBody: string): { ok: true; tag: string } | { ok: false; error: string } {
   const tag = nightlyTagIn(releaseBody);
@@ -154,9 +149,6 @@ export function resolveVersionTag(version: string, releaseBody: string): { ok: t
     ? { ok: false, error: `the release ${version} does not link to a build; set llama_cpp.tag to a build such as b12110` }
     : { ok: true, tag };
 }
-
-export const releaseApiUrl = (tag: string): string =>
-  `https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/${encodeURIComponent(tag)}`;
 
 /** The platform and architecture of this process, in the release's terms. */
 export function thisMachine(): { platform: Platform; arch: Arch } {

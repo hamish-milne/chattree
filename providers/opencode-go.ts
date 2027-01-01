@@ -3,7 +3,8 @@ import { strictObject } from "../src/validate.ts";
 import { defineAdapter, commonProviderFields, envName, httpOptionsFor, modelsFor, pricesFor, type ModelInfo } from "./registry.ts";
 import { compatibleSettings, openaiCompatibleAdapter } from "./openai-compatible.ts";
 import type { ModelPrice, PriceTable } from "./pricing.ts";
-import { OPENCODE_GO_ROWS } from "./catalog/opencode-go-rows.ts";
+import { OPENCODE_GO_ROWS, type GoApi, type GoRow } from "./catalog/opencode-go-rows.ts";
+export type { GoApi, GoRow };
 
 /**
  * OpenCode Go (https://opencode.ai/docs/en/go/): a flat monthly plan whose gateway serves many models. It speaks Chat Completions,
@@ -16,24 +17,7 @@ import { OPENCODE_GO_ROWS } from "./catalog/opencode-go-rows.ts";
  * levels and prices of its models. The service's terms are the user's to follow.
  */
 export const OPENCODE_GO_BASE = "https://opencode.ai/inference/go";
-export const OPENCODE_GO_SESSION_HEADER = "x-opencode-session";
-
-export type GoApi = "chat-completions" | "responses" | "messages" | "generate-content";
-
-/** One model of the gateway's list, as kept in the snapshot (`catalog/opencode-go-rows.ts`). Prices are per million tokens. */
-export interface GoRow {
-  id: string;
-  name: string;
-  api: GoApi;
-  context: number;
-  output: number;
-  input_limit?: number;
-  price: { input: number; output: number; cache_read?: number; cache_write?: number };
-  long?: { above_tokens: number; input: number; output: number; cache_read?: number; cache_write?: number };
-  efforts: string[];
-  images: boolean;
-  open_weights: boolean;
-}
+const OPENCODE_GO_SESSION_HEADER = "x-opencode-session";
 
 const costTier = (input: number): "low" | "medium" | "high" => (input <= 0.5 ? "low" : input <= 2.5 ? "medium" : "high");
 
@@ -41,7 +25,7 @@ const costTier = (input: number): "low" | "medium" | "high" => (input <= 0.5 ? "
  * The catalog, the price table and each model's native API, from rows. A model priced at zero for both input and output is
  * recorded as `free`, not as a zero rate, so its cost is known to be nothing rather than unknown.
  */
-export function catalogFrom(
+function catalogFrom(
   rows: readonly GoRow[],
   asOf: string,
 ): { models: Record<string, ModelInfo>; prices: PriceTable; api: Record<string, GoApi> } {

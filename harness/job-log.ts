@@ -12,13 +12,13 @@ export interface LogChunk {
 }
 
 /** The most text kept per job. */
-export const MAX_LOG_CHARS = 1_000_000;
+const MAX_LOG_CHARS = 1_000_000;
 
 // Colour and cursor sequences. Commands are asked not to print them (`PLAIN_ENV`), and what still comes is removed here.
 // eslint-disable-next-line no-control-regex
 const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/g;
 
-export const stripAnsi = (s: string): string => s.replace(ANSI, "");
+const stripAnsi = (s: string): string => s.replace(ANSI, "");
 
 export class JobLog {
   #chunks: LogChunk[] = [];

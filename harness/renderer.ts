@@ -12,7 +12,7 @@
  * - The strings are for the model, not the user interface.
  */
 
-export interface MergedFiles {
+interface MergedFiles {
   changed: string[];
   added: string[];
   discarded: string[];
@@ -67,7 +67,7 @@ export type Renderers = Readonly<Record<string, Renderer>>;
 export const DEFAULT_RENDERER = "chattree-english-v1";
 
 /** What came of the code in an attached repository (ADR 38): the note the harness wrote with the merge. */
-export interface CodeNote {
+interface CodeNote {
   path: string;
   note: string;
 }

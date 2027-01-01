@@ -17,7 +17,7 @@ export interface ThreadDeps {
   siblings?: boolean;
 }
 
-export type Relation = "parent" | "child" | "sibling";
+type Relation = "parent" | "child" | "sibling";
 
 const decoded = (rs: Awaited<ReturnType<Conversation["readEntriesAt"]>>): ChatEntry[] => rs.flatMap((e) => (e.ok ? [e.value] : []));
 
@@ -34,7 +34,7 @@ export function originOf(entries: readonly ChatEntry[]): string | undefined {
 }
 
 /** How `other` relates to `self`, from the two threads' histories; undefined when they are not kin. */
-export function relation(
+function relation(
   self: string,
   selfEntries: readonly ChatEntry[],
   other: string,
@@ -58,7 +58,7 @@ const flat = (t: string | { bytes: number; sha256: string }): string =>
   typeof t === "string" ? t : `(${t.bytes} bytes, kept as blob:${t.sha256})`;
 
 /** One entry as a line or two of text for the reader, or undefined for entries that say nothing about the work (setup, approvals). */
-export function describe(e: ChatEntry, full: boolean): string | undefined {
+function describe(e: ChatEntry, full: boolean): string | undefined {
   const n = full ? LONG : SHORT;
   switch (e.$tag) {
     case "user": {
@@ -89,7 +89,7 @@ export function describe(e: ChatEntry, full: boolean): string | undefined {
 }
 
 /** What a thread has done: its own entries (those after it was started), numbered from 1, the newest `last` of them or those after `since`. */
-export function transcript(entries: readonly ChatEntry[], opts: { last: number; since?: number; full: boolean }): string {
+function transcript(entries: readonly ChatEntry[], opts: { last: number; since?: number; full: boolean }): string {
   const start = entries.findLastIndex((e) => e.$tag === "branch_start");
   const own = entries.slice(start + 1);
   const lines: { n: number; text: string }[] = [];

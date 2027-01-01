@@ -136,7 +136,7 @@ export function applyChanges(original: string, changes: readonly Change[]): { te
  * file gains a `1\t` in front of every line; the
  * numbers have to be the ones the lines would have, which a file that really starts its lines with numbers and tabs rarely matches.
  */
-export function echoesLineNumbers(content: string, first: number): boolean {
+function echoesLineNumbers(content: string, first: number): boolean {
   if (content === "") return false;
   const lines = content.replace(/\r?\n$/, "").split(/\r?\n/);
   return lines.every((l, i) => l.startsWith(`${first + i}\t`));
@@ -150,7 +150,7 @@ const CHANGE_ALIASES = {
 } as const;
 
 /** The flat arguments of edit: one file, one change. The nested shapes with one item are repaired (args.ts). */
-export function normalizeEdit(args: unknown): unknown {
+function normalizeEdit(args: unknown): unknown {
   return flattenArgs(args, { path: PATH_ALIASES, ...CHANGE_ALIASES });
 }
 

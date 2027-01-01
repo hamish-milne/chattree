@@ -15,7 +15,7 @@ export function slug(s: string): string {
   );
 }
 
-export function oneLine(s: string, max: number): string {
+function oneLine(s: string, max: number): string {
   // Control characters and Unicode line separators become spaces (built from code points to keep this file ASCII).
   let flat = "";
   for (const ch of s) {

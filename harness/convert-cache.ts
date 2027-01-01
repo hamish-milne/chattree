@@ -22,7 +22,7 @@ export interface ConvertKey {
 }
 
 /** The size the cache is kept near when the caller does not give one (256 MiB). */
-export const DEFAULT_CACHE_BYTES = 256 * 1024 * 1024;
+const DEFAULT_CACHE_BYTES = 256 * 1024 * 1024;
 
 const slug = (s: string): string => s.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const fileName = (k: ConvertKey): string =>

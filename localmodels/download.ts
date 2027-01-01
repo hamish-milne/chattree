@@ -10,7 +10,7 @@ import { dirname } from "node:path";
 import { FetchError, fetchFollow, type FetchFn } from "./net.ts";
 import { streamChunks } from "../src/stream.ts";
 
-export interface Progress {
+interface Progress {
   received: number;
   /** Undefined when the server did not say. */
   total: number | undefined;
@@ -56,7 +56,7 @@ function feed(path: string, h: Hash): Promise<void> {
 }
 
 /** SHA-256 (hex) of a file. */
-export async function hashFile(path: string): Promise<string> {
+async function hashFile(path: string): Promise<string> {
   const h = createHash("sha256");
   await feed(path, h);
   return h.digest("hex");

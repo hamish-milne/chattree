@@ -76,12 +76,9 @@ export interface PlanIssue {
  * Where every downloaded file is kept: `files/<16 hex digits of the SHA-256 of its address>/<file name>`, so models that name the same file
  * share it.
  */
-export const filesDir = (path: PathApi, data: string): string => path.join(data, "files");
+const filesDir = (path: PathApi, data: string): string => path.join(data, "files");
 export const sourceHash = (url: string): string => createHash("sha256").update(url).digest("hex").slice(0, 16);
-export const fileDest = (path: PathApi, data: string, url: string, file: string): string =>
-  path.join(filesDir(path, data), sourceHash(url), file);
-/** The directory the files of a model were kept in before they were shared (`models/<name>/`); only read, to bring them across. */
-export const legacyDir = (path: PathApi, data: string, model: string): string => path.join(data, "models", model);
+const fileDest = (path: PathApi, data: string, url: string, file: string): string => path.join(filesDir(path, data), sourceHash(url), file);
 
 /** The models of the settings, in name order. */
 export const modelsByName = (config: LocalModels): [string, ModelEntry][] =>

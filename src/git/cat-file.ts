@@ -5,8 +5,14 @@
  */
 import { GitError } from "../errors.ts";
 import type { HostProcess } from "../host.ts";
-import type { ObjectInfo } from "./git.ts";
 import { nth } from "../../src/nth.ts";
+
+export interface ObjectInfo {
+  /** The object id. */
+  oid: string;
+  type: string;
+  size: number;
+}
 
 /** Reads git objects by name (`<rev>:<path>`, a hash, ...). Missing objects come back as undefined. */
 export interface ObjectReader {

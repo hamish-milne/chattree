@@ -8,7 +8,7 @@ import type { Git, Host } from "../src/index.ts";
 import { jsonOr } from "../src/json.ts";
 
 /** The part of an entry reference the cache keeps. Matches `EntryRef` in conversation.ts. */
-export interface CachedRef {
+interface CachedRef {
   id: string | undefined;
   tag: string;
   commit: string;

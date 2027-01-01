@@ -12,7 +12,7 @@ import { thresholdOf, type CompactionSettings } from "./compaction.ts";
  * no state of its own: "every N turns" is answered from the history, by finding the last entry written under its key.
  */
 
-export interface InjectionItem {
+interface InjectionItem {
   /** Names the rule: the last entry with this key tells a rule when it last spoke. */
   key: string;
   text: string;
@@ -86,7 +86,7 @@ export const usageRule: InjectionRule = (ctx) => {
  * Tell the model, from this share of the compaction threshold, that its context will be reduced, so it writes down what
  * it needs before that.
  */
-export const SOON_SHARE = 0.85;
+const SOON_SHARE = 0.85;
 
 export function compactionRule(s: CompactionSettings): InjectionRule {
   return (ctx) => {
@@ -113,7 +113,7 @@ type ConfigRule = HarnessConfig["injections"]["rules"][string] & {};
 /**
  * A reminder from `harness.yml`: its text (or the file's) every N responses, and on the first request if `first` is set.
  */
-export function configRule(key: string, rule: ConfigRule, readFile: (path: string) => Promise<string>): InjectionRule {
+function configRule(key: string, rule: ConfigRule, readFile: (path: string) => Promise<string>): InjectionRule {
   return async (ctx) => {
     // A key never written is due once the flow has `every` responses (at once with `first`); after that, every `every`
     // responses since its last entry.

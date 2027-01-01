@@ -7,7 +7,7 @@
 ## Layers
 
 - **Entry and I/O.** `chattree.ts` calls `main.ts`, which parses argv. Verbs that need no thread (`init`, `settings`, `models`, `run`, `chat`) are handled in `main.ts`; every other verb becomes a slash-command line sent through the same `Engine` a session uses, so a verb and its in-session command cannot differ. `io.ts` is the only place that touches the real process, so everything else runs in-process under fake I/O in tests.
-- **Engine** (`engine.ts`): holds what a session keeps (draft, history, staged files, preferences), the current thread, its tool set and the pump for other threads. Commands and hosts drive it through `submit` and a stream of `Output` values (`output.ts`).
+- **Engine** (`engine.ts`): holds what a session keeps (draft, history, staged files, preferences), the current thread, its tool set and the pump for other threads. Commands and hosts drive it through `submit` and a stream of `Output` values (`output.ts`). The engine is given its slash commands (`defaultCommands()`) by whoever makes it, so it does not import `commands/`; the commands import its `Ctx` type, and `engine.ts`, `registry.ts` and `turn.ts` still refer to each other by type only.
 - **Commands** (`commands/`): one file per group, each registering handlers in the table (`registry.ts`). A command declares its name, summary, argument parser, whether it may run while a request is in flight, and any staged state it owns. A command that stages something must register a `show` and a `clear`; the registry refuses one that does not.
 - **Terminal** (`terminal.ts`, `prompt.ts`): the only code that reads keys; `prompt.ts` holds the prompt rules with no tty in them.
 
@@ -18,6 +18,7 @@
 | `main.ts`, `chattree.ts`, `io.ts` | Entry, argv, process boundary. |
 | `chat.ts`, `terminal.ts`, `prompt.ts` | `chat` setup, the readline terminal layer (paste, completion, spinner, Ctrl keys, questions), and the prompt rules. |
 | `engine.ts`, `output.ts`, `turn.ts` | The session engine, what it says, and one streamed request shared by `/say`, `/retry`, `/continue`. Library refusals (`ChangeNotAllowed`, limits) become questions here. |
+| `session-state.ts` | What a session keeps between lines (draft, drafts, staged files, preferences, history) and the small types the engine shares with the terminal and the tool approver. It does not refer to the engine. |
 | `session.ts` | Session files (draft, named drafts, staged attachments, thread pointer) under the git dir, written with the canonical emitter, with a heartbeat lock. |
 | `toolset.ts`, `skills.ts`, `changes.ts` | The terminal's approval prompt (question, typed answer); keeping skills in step with disk; running a setup change that needs the user's yes. The tools a session offers are `app/toolset.ts`; how calls look is `app/tool-lines.ts`. |
 | `models.ts` | `chattree models`. (The settings file, the provider registry and `init` are in [`app/`](app.md).) |
