@@ -14,7 +14,7 @@
     "@preact/signals": "2.11.4",
     "chattree": "workspace:*",
     "marked": "18.2.1",
-    "preact": "11.2.0"
+    "preact": "11.3.0"
   },
   "devDependencies": {
     "@types/mocha": "10.0.10",
