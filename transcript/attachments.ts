@@ -101,8 +101,32 @@ export function decodeText(bytes: Uint8Array, charset?: string): string {
 /** The largest attachment `Conversation.attach` accepts when harness.yml sets no `attachments.max_bytes`. */
 export const DEFAULT_MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 
+const BASE64 = new TextEncoder().encode("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/");
+const PAD = 0x3d;
+
+/** Base64 of the bytes, without Node's `Buffer` (this layer runs wherever JavaScript does). Table-driven, so a 20 MB attachment takes a fraction of a second. */
 export function base64(bytes: Uint8Array): string {
-  return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64");
+  const n = bytes.length;
+  const out = new Uint8Array(Math.ceil(n / 3) * 4);
+  const sextet = (v: number): number => BASE64[v & 63] ?? PAD;
+  let o = 0;
+  let i = 0;
+  for (; i + 2 < n; i += 3) {
+    const v = ((bytes[i] ?? 0) << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
+    out[o++] = sextet(v >> 18);
+    out[o++] = sextet(v >> 12);
+    out[o++] = sextet(v >> 6);
+    out[o++] = sextet(v);
+  }
+  if (i < n) {
+    const two = i + 1 < n;
+    const v = ((bytes[i] ?? 0) << 16) | ((two ? (bytes[i + 1] ?? 0) : 0) << 8);
+    out[o++] = sextet(v >> 18);
+    out[o++] = sextet(v >> 12);
+    out[o++] = two ? sextet(v >> 6) : PAD;
+    out[o++] = PAD;
+  }
+  return new TextDecoder("ascii").decode(out);
 }
 
 export function dataUrl(mime: string, bytes: Uint8Array): string {

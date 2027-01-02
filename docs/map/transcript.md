@@ -2,7 +2,7 @@
 
 **Purpose.** What a conversation *is*, independent of where it is stored and who drives it: the entry types and the format version, the agent setup folded from the entries, the pinned definitions, and the pure functions that turn entries into what a model is shown. Data and functions over it; no Git, no files, no adapters, no tools. Both [`harness/`](harness.md) (which keeps a conversation in Git and runs turns) and [`providers/`](providers.md) (which turn a request into a wire format) build on it, which is why it is a layer of its own (ADR 45).
 
-**Depends on:** `src/` only (the import rules forbid anything else). **Used by:** `harness/`, `providers/`, `app/`, `cli/`, `ui/`. It is not `src/`: `src/` is the codec and the Git layer and knows nothing of entries.
+**Depends on:** `src/` only (the import rules forbid anything else). It is typechecked with no Node types, so it runs wherever JavaScript does. **Used by:** `harness/`, `providers/`, `app/`, `cli/`, `ui/`. It is not `src/`: `src/` is the codec and the Git layer and knows nothing of entries.
 
 | File | Role |
 |---|---|

@@ -2,7 +2,16 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
-import { attachmentKind, audioFormat, audioTokenGuess, decodeText, mimeCharset, normalizeMime } from "../../transcript/attachments.ts";
+import {
+  attachmentKind,
+  audioFormat,
+  audioTokenGuess,
+  base64,
+  dataUrl,
+  decodeText,
+  mimeCharset,
+  normalizeMime,
+} from "../../transcript/attachments.ts";
 import { Conversation, ConversationError } from "../../harness/conversation.ts";
 import { estimateInputTokens } from "../../harness/estimate.ts";
 import { prepareContext } from "../../harness/request.ts";
@@ -174,5 +183,40 @@ describe("attachments in the context", () => {
       content: [{ $tag: "attachment", data: { $tag: "blob", sha256: await other.store.put(PNG), bytes: 7 } }],
     });
     await assert.rejects(prepareContext(other, { system: "s" }), /no media type/);
+  });
+});
+
+describe("base64", () => {
+  const text = (s: string) => new TextEncoder().encode(s);
+  test("matches the RFC 4648 test vectors, padding included", () => {
+    const vectors: [string, string][] = [
+      ["", ""],
+      ["f", "Zg=="],
+      ["fo", "Zm8="],
+      ["foo", "Zm9v"],
+      ["foob", "Zm9vYg=="],
+      ["fooba", "Zm9vYmE="],
+      ["foobar", "Zm9vYmFy"],
+    ];
+    for (const [plain, want] of vectors) assert.equal(base64(text(plain)), want, plain);
+  });
+
+  test("every byte value, and a view into a larger buffer, give what Node's Buffer gives", () => {
+    const all = Uint8Array.from({ length: 256 }, (_, i) => i);
+    assert.equal(base64(all), Buffer.from(all).toString("base64"));
+    const big = Uint8Array.from({ length: 1000 }, (_, i) => (i * 31 + 7) & 255);
+    for (const [from, len] of [
+      [0, 1000],
+      [1, 998],
+      [2, 997],
+      [3, 5],
+    ] as const) {
+      const view = big.subarray(from, from + len);
+      assert.equal(base64(view), Buffer.from(view).toString("base64"), `${from}+${len}`);
+    }
+  });
+
+  test("a data URL names the type and carries the encoding", () => {
+    assert.equal(dataUrl("text/plain", text("foo")), "data:text/plain;base64,Zm9v");
   });
 });
