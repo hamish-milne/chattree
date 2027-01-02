@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { findFfmpeg } from "../../hosts/ffmpeg.ts";
-import { FORMATS, canonicalMime, formatOf, sniffFormat } from "../../harness/formats.ts";
+import { FORMATS, canonicalMime, formatOf, sniffFormat } from "../../transcript/formats.ts";
 
 const ascii = (s: string): number[] => s.split("").map((c) => c.charCodeAt(0));
 const le32 = (n: number): number[] => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];

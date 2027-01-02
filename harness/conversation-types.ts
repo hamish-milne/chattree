@@ -14,8 +14,8 @@ import { LeaseStore, type LeaseOwner } from "./lease.ts";
 import { type SecretSource } from "./secrets.ts";
 import { type AdapterRegistry, type BuiltProviders } from "../providers/registry.ts";
 import { type IndexCache } from "./index-cache.ts";
-import { type ChatEntry, type PipelineConfig } from "./entries.ts";
-import { type Classifier } from "./setup.ts";
+import { type ChatEntry, type PipelineConfig } from "../transcript/entries.ts";
+import { type Classifier } from "../transcript/setup.ts";
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 /** An entry to append. The id is assigned if omitted (headers have none). */

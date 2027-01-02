@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { safeParse } from "../../src/validate.ts";
 import { describe, test } from "node:test";
-import { emptySetup, type AgentSetup } from "../../harness/setup.ts";
+import { emptySetup, type AgentSetup } from "../../transcript/setup.ts";
 import { collectStream } from "../../providers/conformance.ts";
 import { AdapterRegistry } from "../../providers/index.ts";
 import { localModelsDefinition, type LocalModelsRuntime } from "../../providers/local-models.ts";

@@ -2,7 +2,7 @@
 
 **Purpose.** What every host needs that is not a turn: the user's settings file, the provider registry (with the local models' runtime), and `init`. The CLI and the extension's controller both use it. Reasons: ADR 36.
 
-**Depends on:** `harness/`, `providers/`, `localmodels/`, `src/`. It imports nothing from `cli/` or `ui/` and nothing terminal-shaped.
+**Depends on:** `transcript/`, `harness/`, `providers/`, `localmodels/`, `src/`. It imports nothing from `cli/` or `ui/` and nothing terminal-shaped.
 
 ## Files
 

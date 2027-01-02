@@ -1,4 +1,4 @@
-import type { Block } from "../../harness/context-builder.ts";
+import type { Block } from "../../transcript/context-builder.ts";
 import { httpStream, type HttpMapper, type HttpOptions } from "../../providers/http.ts";
 import {
   ProviderError,

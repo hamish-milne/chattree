@@ -1,6 +1,6 @@
 import { costOf, findModel, parseTable, tableHash, ttlMinutes, type PriceTable, type Tokens } from "../providers/pricing.ts";
-import type { ChatEntry } from "./entries.ts";
-import { applyChange, emptySetup, type AgentSetup } from "./setup.ts";
+import type { ChatEntry } from "../transcript/entries.ts";
+import { applyChange, emptySetup, type AgentSetup } from "../transcript/setup.ts";
 import { nth } from "../src/nth.ts";
 
 /**

@@ -21,7 +21,7 @@ import { ensureLocalModels } from "../cli/models.ts";
 import { lookupSampling, localRuntime } from "../app/providers.ts";
 import { loadSettings } from "../app/settings.ts";
 import type { Tool } from "../harness/tools.ts";
-import type { AgentSetup } from "../harness/setup.ts";
+import type { AgentSetup } from "../transcript/setup.ts";
 import { samplingSettings } from "../localmodels/catalog.ts";
 import type { Dialect, Emit } from "../providers/dialect.ts";
 import { harmony, renderHarmony } from "../providers/dialects/harmony.ts";

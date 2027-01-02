@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
 import { Conversation, ConversationError } from "../../harness/conversation.ts";
-import { chattreeEnglishV1 } from "../../harness/renderer.ts";
+import { chattreeEnglishV1 } from "../../transcript/renderer.ts";
 import { prepareContext } from "../../harness/request.ts";
 import { verifyHistory } from "../../harness/verify.ts";
 import { tempDir } from "../support/tmp.ts";

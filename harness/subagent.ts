@@ -6,9 +6,9 @@ import { ToolRegistry, type StartedJob, type Tool, type ToolOutput } from "./too
 import { toolConventionProblems } from "./loop.ts";
 import { globRegex } from "./starter/run-keys.ts";
 import { approvalKey, childModel, describeModels, modelProperties, type ChildModel, type SubagentModel } from "./subagent-models.ts";
-import type { ModelSetup } from "./setup.ts";
-import type { ChatEntry } from "./entries.ts";
-import { inlineBlobs } from "./context-builder.ts";
+import type { ModelSetup } from "../transcript/setup.ts";
+import type { ChatEntry } from "../transcript/entries.ts";
+import { inlineBlobs } from "../transcript/context-builder.ts";
 import { optStringArg, stringArg } from "./tool-args.ts";
 import { nth } from "../src/nth.ts";
 import { jsonOr } from "../src/json.ts";

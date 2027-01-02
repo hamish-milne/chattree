@@ -1,6 +1,6 @@
 import { Type } from "typebox";
 import { record, safeParse, strictObject } from "../src/validate.ts";
-import { servedModelId, stable, type AgentSetup, type Change } from "../harness/setup.ts";
+import { servedModelId, stable, type AgentSetup, type Change } from "../transcript/setup.ts";
 import { completionMapper, DialectRegistry, serverProps, type Dialect } from "./dialect.ts";
 import { builtinDialects } from "./dialects/index.ts";
 import { httpStream } from "./http.ts";

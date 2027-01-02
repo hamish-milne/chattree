@@ -2,7 +2,7 @@
 
 **Purpose.** The runtime-independent core: the transcript codec, schema validation, content-addressed blobs, the `Host` seam and the Git layer. It is typechecked with no Node types (`tsconfig.src.json`), so it only uses web-standard globals and could run unchanged on Deno, Bun or a browser. Everything else in the project is built on it. Public entry: `src/index.ts` (and `./config` for `src/config.ts`, the only file that needs `yaml`).
 
-**Sits under:** `harness/`, `providers/`, `cli/`. **Depends on:** nothing in the repo; `typebox` (through `validate.ts` only) and `yaml` (`config.ts` only).
+**Sits under:** `transcript/`, `harness/`, `providers/`, `cli/`. **Depends on:** nothing in the repo; `typebox` (through `validate.ts` only) and `yaml` (`config.ts` only).
 
 ## The transcript codec
 
@@ -52,7 +52,7 @@ A transcript is an append-only file of tagged entries in a strict YAML subset wi
 
 ## To change X
 
-- *Add a field to an entry or a new entry type:* the entry schemas live in `harness/entries.ts` (see [harness.md](harness.md)), not here; bump the format minor there.
+- *Add a field to an entry or a new entry type:* the entry schemas live in `transcript/entries.ts` (see [harness.md](harness.md)), not here; bump the format minor there.
 - *Change how a value is written:* `scalar.ts` and `emit.ts`, then `parse.ts` in step, and the format doc.
 - *Add a git operation:* a method on `Git` in `git/git.ts`, with a test against real git in `test/core/git.test.ts`. Keep it going through `Host.exec`.
 - *Add a validation helper:* `validate.ts`; keep it generic (no harness knowledge).

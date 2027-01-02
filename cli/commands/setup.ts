@@ -5,8 +5,8 @@
  * /accept, and requests do not go ahead until it is.
  */
 import type { Conversation } from "../../harness/conversation.ts";
-import { pinDefinition, loadDefinitions } from "../../harness/definitions.ts";
-import { prefixLags, type AgentSetup, type ModelSetup } from "../../harness/setup.ts";
+import { pinDefinition, loadDefinitions } from "../../transcript/definitions.ts";
+import { prefixLags, type AgentSetup, type ModelSetup } from "../../transcript/setup.ts";
 import { tableHash } from "../../providers/pricing.ts";
 import { IsObject } from "typebox";
 import { settingsProblems, type AdapterRegistry } from "../../providers/index.ts";

@@ -7,7 +7,7 @@
 import { parseArgs } from "node:util";
 import type { Conversation } from "../../harness/conversation.ts";
 import { ConversationError, WorkspaceDirty } from "../../harness/conversation.ts";
-import type { ChatEntry } from "../../harness/entries.ts";
+import type { ChatEntry } from "../../transcript/entries.ts";
 import { formatTranscript } from "../output.ts";
 import { askModel } from "../oneshot.ts";
 import { createFork, openThread, threadDir } from "../../app/project.ts";

@@ -14,15 +14,18 @@ cli/            the command-line host         ui/   the UI core and controller (
   └──────────────┬───────────────────────────────┘
 app/            application services both hosts share: settings, providers, init
   │
-harness/        conversations, turns, tools, limits and cost        providers/   model APIs, prices, dialects
-  │                                                                    │
-  └───────────────┬────────────────────────────────────────────────────┘
-                  │            localmodels/   the local model host (daemon over llama-server)
+harness/        conversations, turns, tools, limits and cost
+  │                  │
+  │                  │        providers/   model APIs, prices, dialects, completion
+  │                  │             │
+  └──────────┬───────┴─────────────┘
+transcript/     the model of a conversation: entries, agent setup, context building
+  │                                localmodels/   the local model host (daemon over llama-server)
 src/            runtime-independent core: codec, validation, blobs, Host seam, Git layer
 hosts/          the Host implementations for a machine (Node)
 ```
 
-Dependencies point down. `src/` imports nothing from the rest of the repository and is typechecked without Node types. `harness/` does not know about terminals. `providers/` does not know about git or the transcript.
+Dependencies point down, and `pnpm deps` checks it (ADR 45). `src/` imports nothing from the rest of the repository and is typechecked without Node types. `transcript/` imports only `src/`. `harness/` does not know about terminals. `providers/` does not know about git or the harness: what they take of a conversation comes from `transcript/`.
 
 ## Topics
 
@@ -30,6 +33,7 @@ Dependencies point down. `src/` imports nothing from the rest of the repository 
 |---|---|---|
 | [src.md](src.md) | `src/`, `src/git/` | Transcript codec, validation, blobs, `Host`, locks, the Git wrapper. Byte-level format: [transcript-format.md](transcript-format.md). |
 | [hosts.md](hosts.md) | `hosts/` | The local-machine host; busybox and ffmpeg fetchers. |
+| [transcript.md](transcript.md) | `transcript/` | Entries, agent setup, pinned definitions, context building, the renderer, attachments and media specs: what a conversation is, as data and pure functions. |
 | [harness.md](harness.md) | `harness/`, `harness/starter/`, `harness/mcp/` | Conversation, entries, context, setup, turn, loop, tools, subagents, limits, media, MCP. |
 | [providers.md](providers.md) | `providers/` | Adapters, HTTP transport, prices, catalogs, dialects. |
 | [localmodels.md](localmodels.md) | `localmodels/` | The model host: daemon, install, download, store, sampling. |
@@ -47,7 +51,7 @@ Dependencies point down. `src/` imports nothing from the rest of the repository 
 
 | Task | Start in | Also touch |
 |---|---|---|
-| Add a field or entry type to the transcript | `harness/entries.ts` | version constant, readers and writers, `verify.ts`, `test/harness/entries.test.ts`; widening is a minor bump |
+| Add a field or entry type to the transcript | `transcript/entries.ts` | version constant, readers and writers, `verify.ts`, `test/transcript/entries.test.ts`; widening is a minor bump |
 | Change how a value is written to disk | `src/scalar.ts`, `src/emit.ts` | `src/parse.ts` in step, `transcript-format.md`, fuzz tests |
 | Add a mutation on a conversation | `harness/conversation.ts` | event, crash-injection test, `verify.ts` |
 | Add a provider or API | `providers/` (see [adapters guide](../extending/provider-adapters.md)) | `providers/index.ts`, fixtures, `tools/live-check.ts` |
@@ -57,7 +61,7 @@ Dependencies point down. `src/` imports nothing from the rest of the repository 
 | Add a setting for a thread's model | the adapter's `settings` schema in `providers/` | `cli/commands/setup.ts` if it needs special handling |
 | Add a `harness.yml` key | `harness/config.ts` | `docs/guide/configuration.md`, the generated editor schema updates itself |
 | Add a user setting | `app/settings.ts` | `docs/guide/configuration.md` |
-| Change what the model sees of the history | `harness/context.ts`, `harness/context-builder.ts`, `harness/renderer.ts` | renderer id if wording changes |
+| Change what the model sees of the history | `transcript/context.ts`, `transcript/context-builder.ts`, `transcript/renderer.ts` | renderer id if wording changes |
 | Add a spending limit or price meter | `harness/limits.ts`, `harness/ledger.ts`, `providers/pricing.ts` | `harness/estimate.ts` |
 | Support a new local model family | `providers/dialects/` (see [dialects guide](../extending/dialects.md)) | `localmodels/` catalog entries, `tools/dialect-bench.ts` |
 | Change what the model host does | `localmodels/` | `cli/models.ts` for the verbs |

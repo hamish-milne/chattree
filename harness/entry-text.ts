@@ -2,7 +2,7 @@
 import type { DiffEntry, MergeTreeResult } from "../src/index.ts";
 import { BLOBS_DIR } from "./blob-store.ts";
 import type { MergeConflict, MergeReport } from "./conversation-types.ts";
-import type { ChatEntry } from "./entries.ts";
+import type { ChatEntry } from "../transcript/entries.ts";
 
 export const CHAT_FILE = "chat.yml";
 

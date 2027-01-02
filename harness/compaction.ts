@@ -1,12 +1,12 @@
-import { contextEntries } from "./context.ts";
-import { buildContext, type ModelContext } from "./context-builder.ts";
+import { contextEntries } from "../transcript/context.ts";
+import { buildContext, type ModelContext } from "../transcript/context-builder.ts";
 import { NoModelPinned, type Conversation } from "./conversation.ts";
-import { idOf, type ChatEntry } from "./entries.ts";
+import { idOf, type ChatEntry } from "../transcript/entries.ts";
 import { askModel } from "./oneshot.ts";
 import { prepareContext, type PrepareOptions, type Prepared } from "./request.ts";
-import { chattreeEnglishV1 } from "./renderer.ts";
-import { servedModelId } from "./setup.ts";
-import { planTrim, byteLength, textBytes, type TrimRule } from "./trim.ts";
+import { chattreeEnglishV1 } from "../transcript/renderer.ts";
+import { servedModelId } from "../transcript/setup.ts";
+import { planTrim, byteLength, textBytes, type TrimRule } from "../transcript/trim.ts";
 import { nth } from "../src/nth.ts";
 
 /**

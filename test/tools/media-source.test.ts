@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { sniffFormat } from "../../harness/formats.ts";
+import { sniffFormat } from "../../transcript/formats.ts";
 import { SOURCE_FORMATS, reencode, throughSink } from "../../tools/media-source.ts";
 import { scenarios } from "../../tools/audio-scenarios.ts";
 import type { ProviderAdapter } from "../../providers/types.ts";
-import { emptySetup } from "../../harness/setup.ts";
+import { emptySetup } from "../../transcript/setup.ts";
 import { tempDir } from "../support/tmp.ts";
 
 const have = spawnSync("ffmpeg", ["-version"]).status === 0;

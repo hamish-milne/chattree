@@ -4,7 +4,7 @@ import { JournalBusy } from "../../harness/journal.ts";
 import { ThreadBusy } from "../../harness/lease.ts";
 import { LimitExceeded } from "../../harness/limits.ts";
 import { ToolsNotSupported, ToolsOutOfSync } from "../../harness/loop.ts";
-import { ChangeNotAllowed } from "../../harness/setup.ts";
+import { ChangeNotAllowed } from "../../transcript/setup.ts";
 import { ConfigNotTrusted } from "../../harness/trust.ts";
 import { ProviderError } from "../../providers/types.ts";
 

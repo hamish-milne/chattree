@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { ChatEntry } from "../../harness/entries.ts";
+import type { ChatEntry } from "../../transcript/entries.ts";
 import { ENVIRONMENT_KEY, SYSTEM_PROMPT, environmentRule, environmentText, type EnvironmentFacts } from "../../harness/environment.ts";
 import type { InjectionContext } from "../../harness/injections.ts";
 

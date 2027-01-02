@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { contextEntries } from "../../harness/context.ts";
-import type { ChatEntry } from "../../harness/entries.ts";
+import { contextEntries } from "../../transcript/context.ts";
+import type { ChatEntry } from "../../transcript/entries.ts";
 
 let n = 0;
 const id = (): string => `01K8ZQ3M0A5G2W7Y9C4T1R6B${String(n++).padStart(2, "0")}`.slice(0, 26);

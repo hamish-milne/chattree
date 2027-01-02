@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
-import { attachmentKind, audioFormat, audioTokenGuess, decodeText, mimeCharset, normalizeMime } from "../../harness/attachments.ts";
+import { attachmentKind, audioFormat, audioTokenGuess, decodeText, mimeCharset, normalizeMime } from "../../transcript/attachments.ts";
 import { Conversation, ConversationError } from "../../harness/conversation.ts";
 import { estimateInputTokens } from "../../harness/estimate.ts";
 import { prepareContext } from "../../harness/request.ts";

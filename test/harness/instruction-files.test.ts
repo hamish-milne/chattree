@@ -4,11 +4,11 @@ import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
 import { Conversation, ConversationError, type NewEntry } from "../../harness/conversation.ts";
-import { pinDefinition } from "../../harness/definitions.ts";
-import type { ChatEntry } from "../../harness/entries.ts";
+import { pinDefinition } from "../../transcript/definitions.ts";
+import type { ChatEntry } from "../../transcript/entries.ts";
 import { canonicalInstructionPath, InstructionFileError } from "../../harness/instruction-files.ts";
 import { prepareContext } from "../../harness/request.ts";
-import { foldSetup, pendingAppends, prefixLags } from "../../harness/setup.ts";
+import { foldSetup, pendingAppends, prefixLags } from "../../transcript/setup.ts";
 import { tempDir } from "../support/tmp.ts";
 
 const host = nodeHost();

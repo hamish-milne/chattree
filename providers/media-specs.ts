@@ -1,7 +1,7 @@
-import type { MediaSpec } from "../harness/media-spec.ts";
+import type { MediaSpec } from "../transcript/media-spec.ts";
 
 /**
- * What each wire carries (harness/media-spec.ts). This is the endpoint, not the model: whether a particular model takes pictures or
+ * What each wire carries (transcript/media-spec.ts). This is the endpoint, not the model: whether a particular model takes pictures or
  * sound is separate (the catalog's `images`, the local server's `/props`). Preference order is for conversion only.
  */
 

@@ -1,6 +1,6 @@
-import type { MediaSpec } from "../harness/media-spec.ts";
-import type { Block, ModelContext } from "../harness/context-builder.ts";
-import type { AgentSetup, Change } from "../harness/setup.ts";
+import type { MediaSpec } from "../transcript/media-spec.ts";
+import type { Block, ModelContext } from "../transcript/context-builder.ts";
+import type { AgentSetup, Change } from "../transcript/setup.ts";
 
 /**
  * The provider seam. An adapter is a stateless translation: it takes a `ModelContext` and the agent's setup, makes one
@@ -148,7 +148,7 @@ export interface ProviderAdapter {
   /** How much of a tool's JSON Schema the endpoint takes unless the model's info says otherwise (`ModelInfo.tool_schema`). Absent: `portable`. */
   readonly toolSchema?: "full" | "portable";
   /**
-   * The media formats this endpoint takes, per kind in order of preference (harness/media-spec.ts): what a picture, sound or PDF must be
+   * The media formats this endpoint takes, per kind in order of preference (transcript/media-spec.ts): what a picture, sound or PDF must be
    * to be sent, or converted to. Absent: nothing is known, and files are sent as they are. A local server's depends on its projector,
    * which is asked for, so it is async.
    */

@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import type { AttachmentPart, ModelContext, Turn, UserPart } from "./context-builder.ts";
+import type { AttachmentPart, ModelContext, Turn, UserPart } from "../transcript/context-builder.ts";
 import type { ConvertCache } from "./convert-cache.ts";
 import type { Converter } from "./converter.ts";
-import { formatOf, sniffFormat, type Format } from "./formats.ts";
-import { planMedia, type MediaSpec, type MediaTarget } from "./media-spec.ts";
+import { formatOf, sniffFormat, type Format } from "../transcript/formats.ts";
+import { planMedia, type MediaSpec, type MediaTarget } from "../transcript/media-spec.ts";
 import type { CostWarning } from "./limits.ts";
 
 /**

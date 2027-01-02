@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { buildContext, type ModelContext } from "../../harness/context-builder.ts";
-import type { ChatEntry } from "../../harness/entries.ts";
+import { buildContext, type ModelContext } from "../../transcript/context-builder.ts";
+import type { ChatEntry } from "../../transcript/entries.ts";
 import { atTurnStart, summaryRange } from "../../harness/compaction.ts";
-import { planTrim, trimRules } from "../../harness/trim.ts";
+import { planTrim, trimRules } from "../../transcript/trim.ts";
 
 let n = 0;
 const id = (): string => `01ARZ3NDEKTSV4RRFFQ69G${String(++n).padStart(4, "0")}`.slice(0, 26).padEnd(26, "0");

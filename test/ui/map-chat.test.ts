@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ChatEntry } from "../../harness/entries.ts";
+import type { ChatEntry } from "../../transcript/entries.ts";
 import { mapEntries, type MapItem } from "../../ui/controller/map-chat.ts";
 import { parseEvent } from "../../ui/model/protocol.ts";
 import type { Block } from "../../ui/model/transcript.ts";

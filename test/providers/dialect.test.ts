@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { emptySetup, type AgentSetup } from "../../harness/setup.ts";
+import { emptySetup, type AgentSetup } from "../../transcript/setup.ts";
 import { collectStream } from "../../providers/conformance.ts";
 import { Assembler, type Dialect, type Emit } from "../../providers/dialect.ts";
 import { userContent } from "../../providers/dialects/media.ts";

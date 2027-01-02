@@ -1,4 +1,4 @@
-import type { ChatEntry } from "../harness/entries.ts";
+import type { ChatEntry } from "../transcript/entries.ts";
 import type { Engine } from "./engine.ts";
 import { formatTranscript } from "./output.ts";
 

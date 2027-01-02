@@ -1,9 +1,9 @@
-import { base64 } from "../harness/attachments.ts";
+import { base64 } from "../transcript/attachments.ts";
 import { ANTHROPIC_MEDIA } from "./media-specs.ts";
 import { Type, type Static } from "typebox";
-import type { AttachmentPart, Block, ModelContext, Turn } from "../harness/context-builder.ts";
-import type { ToolDefinition } from "../harness/definitions.ts";
-import { servedModelId, stable, type AgentSetup, type Change } from "../harness/setup.ts";
+import type { AttachmentPart, Block, ModelContext, Turn } from "../transcript/context-builder.ts";
+import type { ToolDefinition } from "../transcript/definitions.ts";
+import { servedModelId, stable, type AgentSetup, type Change } from "../transcript/setup.ts";
 import { safeParse, strictObject } from "../src/validate.ts";
 import { defineAdapter, commonProviderFields, envName, httpOptionsFor, modelsFor, pricesFor } from "./registry.ts";
 import { ANTHROPIC_MODELS, ANTHROPIC_PRICES } from "./pricing-data.ts";

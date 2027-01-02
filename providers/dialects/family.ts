@@ -1,5 +1,5 @@
-import type { AttachmentPart, Block } from "../../harness/context-builder.ts";
-import type { ToolDefinition } from "../../harness/definitions.ts";
+import type { AttachmentPart, Block } from "../../transcript/context-builder.ts";
+import type { ToolDefinition } from "../../transcript/definitions.ts";
 import type { Dialect, Emit, Parser, RenderInput, Rendered } from "../dialect.ts";
 import { audioFrameOf, resultContent, userContent } from "./media.ts";
 import { ProviderError } from "../types.ts";

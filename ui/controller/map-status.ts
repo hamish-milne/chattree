@@ -5,10 +5,10 @@
  */
 
 import { summarizeCall } from "../../app/tool-lines.ts";
-import type { ChangeKind, ChatEntry } from "../../harness/entries.ts";
+import type { ChangeKind, ChatEntry } from "../../transcript/entries.ts";
 import type { Ledger } from "../../harness/ledger.ts";
 import type { LeaseOwner, LeaseState } from "../../harness/lease.ts";
-import type { AgentSetup } from "../../harness/setup.ts";
+import type { AgentSetup } from "../../transcript/setup.ts";
 import { unanswered, type CallNeed } from "../../harness/tip.ts";
 import type { ConfigTrust } from "../../harness/trust.ts";
 import type { ModelInfo } from "../../providers/registry.ts";

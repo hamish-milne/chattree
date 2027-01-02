@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import type { AttachmentPart, ModelContext } from "../../harness/context-builder.ts";
+import type { AttachmentPart, ModelContext } from "../../transcript/context-builder.ts";
 import { hostConvertCache, type ConvertCache, type ConvertKey } from "../../harness/convert-cache.ts";
 import { ConversionError, type Converter } from "../../harness/converter.ts";
 import { prepareMedia } from "../../harness/prepare-media.ts";
-import type { MediaSpec } from "../../harness/media-spec.ts";
+import type { MediaSpec } from "../../transcript/media-spec.ts";
 import { nodeHost } from "../../hosts/node.ts";
 import { tempDir } from "../support/tmp.ts";
 

@@ -1,9 +1,9 @@
-import type { Format } from "./formats.ts";
-import type { MediaTarget } from "./media-spec.ts";
+import type { Format } from "../transcript/formats.ts";
+import type { MediaTarget } from "../transcript/media-spec.ts";
 
 /**
  * Turns a picture or sound into another format, so that a sink that does not take what the user has can be given
- * something it does (harness/media-spec.ts decides *when*; this does it). Stateless: bytes in, bytes out, nothing
+ * something it does (transcript/media-spec.ts decides *when*; this does it). Stateless: bytes in, bytes out, nothing
  * remembered between calls, so any number of conversions may run at once and a result depends only on the input, the
  * target and the converter's own identity (`id`), which is what lets the result be cached by those three
  * (harness/convert-cache.ts).

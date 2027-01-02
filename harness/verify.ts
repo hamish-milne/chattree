@@ -5,9 +5,9 @@
  */
 import { FrameError, ParseError, decodeSpan, scan, sha256Hex, type CommitInfo } from "../src/index.ts";
 import { HostBlobStore, blobRefs } from "./blob-store.ts";
-import { contextEntries } from "./context.ts";
+import { contextEntries } from "../transcript/context.ts";
 import { CHAT_FILE, Conversation } from "./conversation.ts";
-import { EntryReader, idOf, type ChatEntry } from "./entries.ts";
+import { EntryReader, idOf, type ChatEntry } from "../transcript/entries.ts";
 import { nth } from "../src/nth.ts";
 
 export interface Problem {

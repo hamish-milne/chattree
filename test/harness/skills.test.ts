@@ -3,8 +3,8 @@ import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
-import { hashDefinition } from "../../harness/definitions.ts";
-import { chattreeEnglishV1 } from "../../harness/renderer.ts";
+import { hashDefinition } from "../../transcript/definitions.ts";
+import { chattreeEnglishV1 } from "../../transcript/renderer.ts";
 import {
   CATALOG_MAX_DESCRIPTION,
   CATALOG_MAX_SKILLS,

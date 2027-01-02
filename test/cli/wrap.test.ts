@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { ChatEntry } from "../../harness/entries.ts";
+import type { ChatEntry } from "../../transcript/entries.ts";
 import { ansiStyle, formatEntry, wrapText } from "../../cli/output.ts";
 
 const convo = { store: { get: async () => undefined } } as never;

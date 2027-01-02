@@ -6,10 +6,10 @@
  */
 
 import { summarizeCall } from "../../app/tool-lines.ts";
-import { attachmentKind } from "../../harness/attachments.ts";
-import { inlineBlobs } from "../../harness/context-builder.ts";
+import { attachmentKind } from "../../transcript/attachments.ts";
+import { inlineBlobs } from "../../transcript/context-builder.ts";
 import type { EntryRef } from "../../harness/conversation.ts";
-import type { ChatEntry } from "../../harness/entries.ts";
+import type { ChatEntry } from "../../transcript/entries.ts";
 import type { EntrySpend } from "../../harness/ledger.ts";
 import type { AttachmentView, Block } from "../model/transcript.ts";
 

@@ -1,4 +1,4 @@
-import type { Block } from "./context-builder.ts";
+import type { Block } from "../transcript/context-builder.ts";
 import type { Observed, StreamEvent, Usage } from "../providers/types.ts";
 
 /**

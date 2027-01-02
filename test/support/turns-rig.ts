@@ -6,8 +6,8 @@ import { ChatModel } from "../../ui/model/chat-model.ts";
 import { Controller } from "../../ui/controller/controller.ts";
 import { parseEvent, type UiEvent } from "../../ui/model/protocol.ts";
 import { chunk, usageChunk } from "../cli/support.ts";
-import { FakeServer, type Reply } from "../support/fake-server.ts";
-import { tempDir } from "../support/tmp.ts";
+import { FakeServer, type Reply } from "./fake-server.ts";
+import { tempDir } from "./tmp.ts";
 import { nodeHost } from "../../hosts/node.ts";
 
 const host = nodeHost();

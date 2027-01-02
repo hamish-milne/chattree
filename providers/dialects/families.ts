@@ -1,4 +1,4 @@
-import type { ToolDefinition } from "../../harness/definitions.ts";
+import type { ToolDefinition } from "../../transcript/definitions.ts";
 import type { Dialect } from "../dialect.ts";
 import { defineFamily, fencedJson, jsonCall, nameThenJson, tagParams, type FamilySpec } from "./family.ts";
 import { QWEN_CALL } from "./qwen-xml.ts";

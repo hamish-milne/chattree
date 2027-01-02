@@ -8,7 +8,7 @@
  * goes between. `edit`: the model is shown a window of the file and the person's recent edits and writes the window again.
  */
 
-import type { ToolDefinition } from "../../harness/definitions.ts";
+import type { ToolDefinition } from "../../transcript/definitions.ts";
 
 /** A file given as context: where it is in the project, and its text. */
 export interface ContextFile {

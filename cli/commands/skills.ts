@@ -4,10 +4,10 @@
  * the difference is reported as drift until a sync pins the new text.
  */
 import type { Conversation } from "../../harness/conversation.ts";
-import { loadPinned } from "../../harness/definitions.ts";
+import { loadPinned } from "../../transcript/definitions.ts";
 import { hasSkillTool, asSkill, driftSize, skillDrift, skillText, syncSkills, type SkillValue } from "../../harness/skills.ts";
-import type { AgentSetup } from "../../harness/setup.ts";
-import { stable } from "../../harness/setup.ts";
+import type { AgentSetup } from "../../transcript/setup.ts";
+import { stable } from "../../transcript/setup.ts";
 import { describeDrift, scanProjectSkills, skillPolicy } from "../skills.ts";
 import type { Command } from "../registry.ts";
 import type { Output } from "../output.ts";

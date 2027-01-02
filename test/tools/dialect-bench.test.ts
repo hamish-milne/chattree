@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { ModelContext } from "../../harness/context-builder.ts";
+import type { ModelContext } from "../../transcript/context-builder.ts";
 import { ProviderError, type Completed, type ProviderAdapter } from "../../providers/types.ts";
 import { armsFor, clean, formatSummary, guessDialect, parseArgs, runOne, summarize, type BenchSample } from "../../tools/dialect-bench.ts";
 import { TASKS } from "../../tools/tasks.ts";

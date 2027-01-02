@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { harnessConfig } from "../../harness/config.ts";
-import type { ChatEntry } from "../../harness/entries.ts";
+import type { ChatEntry } from "../../transcript/entries.ts";
 import { injectionContext, usageRule } from "../../harness/injections.ts";
 import type { Prepared } from "../../harness/request.ts";
 import { parseConfig } from "../../src/config.ts";

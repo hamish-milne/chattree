@@ -3,11 +3,11 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
 import { ChangeNotAllowed, Conversation, type NewEntry } from "../../harness/conversation.ts";
-import { pinDefinition } from "../../harness/definitions.ts";
-import type { ChatEntry } from "../../harness/entries.ts";
+import { pinDefinition } from "../../transcript/definitions.ts";
+import type { ChatEntry } from "../../transcript/entries.ts";
 import { prepareContext } from "../../harness/request.ts";
 import { skillTool } from "../../harness/skill-tool.ts";
-import { coreClassify, foldSetup, pendingAppends, prefixLags } from "../../harness/setup.ts";
+import { coreClassify, foldSetup, pendingAppends, prefixLags } from "../../transcript/setup.ts";
 import { pinSkill, syncSkills, type SkillScan, type SkillValue } from "../../harness/skills.ts";
 import { tempDir } from "../support/tmp.ts";
 

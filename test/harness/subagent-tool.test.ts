@@ -6,7 +6,7 @@ import { Type } from "typebox";
 import { strictObject } from "../../src/validate.ts";
 import { nodeHost } from "../../hosts/node.ts";
 import { Conversation } from "../../harness/conversation.ts";
-import type { ChatEntry } from "../../harness/entries.ts";
+import type { ChatEntry } from "../../transcript/entries.ts";
 import { forkTool, mergeTool } from "../../harness/fork-tools.ts";
 import {
   deliverSubagents,

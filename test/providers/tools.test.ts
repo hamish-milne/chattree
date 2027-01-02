@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { ModelContext } from "../../harness/context-builder.ts";
-import { emptySetup, type AgentSetup } from "../../harness/setup.ts";
+import type { ModelContext } from "../../transcript/context-builder.ts";
+import { emptySetup, type AgentSetup } from "../../transcript/setup.ts";
 import { leafTools } from "../../harness/starter/index.ts";
 import { ToolRegistry } from "../../harness/tools.ts";
 import { anthropicAdapter, buildAnthropicBody } from "../../providers/anthropic.ts";

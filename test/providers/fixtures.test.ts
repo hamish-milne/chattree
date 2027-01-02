@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { emptySetup } from "../../harness/setup.ts";
+import { emptySetup } from "../../transcript/setup.ts";
 import { collectStream, conformanceProblems } from "../../providers/conformance.ts";
 import { recordingFetch, replayFetch, scrubText, splitBytes, type Fixture } from "../../providers/fixtures.ts";
 import { expand, record } from "../../tools/record-fixture.ts";

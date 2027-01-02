@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
-import { contextEntries } from "../../harness/context.ts";
+import { contextEntries } from "../../transcript/context.ts";
 import { ChangeNotAllowed, Conversation, type ConversationEvent, type NewEntry } from "../../harness/conversation.ts";
 import { readCommitGraph, toMermaid } from "../../harness/graph.ts";
 import { verifyHistory } from "../../harness/verify.ts";

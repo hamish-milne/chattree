@@ -6,7 +6,7 @@
 
 import type { CommitInfo } from "../src/index.ts";
 import type { Conversation } from "./conversation.ts";
-import type { ChatEntry } from "./entries.ts";
+import type { ChatEntry } from "../transcript/entries.ts";
 import { nth } from "../src/nth.ts";
 
 /** One commit of a conversation repository, placed on the branch that owns it. */

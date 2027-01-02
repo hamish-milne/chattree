@@ -55,11 +55,11 @@ import type { ProviderAdapter } from "../providers/types.ts";
 import { tableBytes, type PriceTable } from "../providers/pricing.ts";
 import { computeLedger, priceResolver, type Ledger, type PriceResolver, type Spend } from "./ledger.ts";
 import { FileIndexCache, type IndexCache } from "./index-cache.ts";
-import { contextEntries } from "./context.ts";
-import { EntryReader, FORMAT, createPipeline, idOf, type FormatVersion, type ChangeKind, type ChatEntry } from "./entries.ts";
-import type { TrimRule } from "./trim.ts";
-import { DEFAULT_MAX_ATTACHMENT_BYTES, attachmentKind, decodeText, mimeCharset, normalizeMime } from "./attachments.ts";
-import { DEFAULT_RENDERER, findRenderer, type Renderers } from "./renderer.ts";
+import { contextEntries } from "../transcript/context.ts";
+import { EntryReader, FORMAT, createPipeline, idOf, type FormatVersion, type ChangeKind, type ChatEntry } from "../transcript/entries.ts";
+import type { TrimRule } from "../transcript/trim.ts";
+import { DEFAULT_MAX_ATTACHMENT_BYTES, attachmentKind, decodeText, mimeCharset, normalizeMime } from "../transcript/attachments.ts";
+import { DEFAULT_RENDERER, findRenderer, type Renderers } from "../transcript/renderer.ts";
 import type { ModelInfo } from "../providers/registry.ts";
 import {
   ChangeNotAllowed,
@@ -77,8 +77,8 @@ import {
   type Change,
   type ModelSetup,
   type SetupChange,
-} from "./setup.ts";
-import { createUlid } from "./ulid.ts";
+} from "../transcript/setup.ts";
+import { createUlid } from "../transcript/ulid.ts";
 import { assistantFromCompleted, toEntryBlocks } from "./blocks.ts";
 import { StreamAccumulator } from "./partial.ts";
 import { journalIsLive, readJournal, requestAbortOf } from "./journal.ts";
@@ -834,7 +834,7 @@ export class Conversation {
       throw new ConversationError(`attach needs the file's media type as type/subtype, got ${JSON.stringify(opts.mime)}`);
     if (attachmentKind(mime) === undefined)
       throw new ConversationError(
-        `${mime} files cannot be given to a model (pictures, sound and PDFs of the kinds in harness/formats.ts, and text types)`,
+        `${mime} files cannot be given to a model (pictures, sound and PDFs of the kinds in transcript/formats.ts, and text types)`,
       );
     if (bytes.length === 0) throw new ConversationError("the file is empty");
     if (attachmentKind(mime) === "text") {

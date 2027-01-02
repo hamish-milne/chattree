@@ -3,9 +3,15 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
 import { ChangeNotAllowed, Conversation } from "../../harness/conversation.ts";
-import { encodeDefinition, hashDefinition, pinDefinition, type DefinitionSource, type ToolDefinition } from "../../harness/definitions.ts";
+import {
+  encodeDefinition,
+  hashDefinition,
+  pinDefinition,
+  type DefinitionSource,
+  type ToolDefinition,
+} from "../../transcript/definitions.ts";
 import { prepareContext } from "../../harness/request.ts";
-import { contextProblems } from "../../harness/context-builder.ts";
+import { contextProblems } from "../../transcript/context-builder.ts";
 import { tempDir } from "../support/tmp.ts";
 
 const host = nodeHost();

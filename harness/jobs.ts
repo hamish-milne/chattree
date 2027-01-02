@@ -1,5 +1,5 @@
 import type { Conversation } from "./conversation.ts";
-import type { ChatEntry } from "./entries.ts";
+import type { ChatEntry } from "../transcript/entries.ts";
 import type { JobLog, LogChunk } from "./job-log.ts";
 import type { StartedJob, Tool, ToolOutput } from "./tools.ts";
 import { ALL } from "./approvals.ts";

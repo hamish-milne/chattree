@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { Type, type Static, type StaticDecode } from "typebox";
-import { stable } from "../harness/setup.ts";
+import { stable } from "../transcript/setup.ts";
 import { pattern, record, safeParse, strictObject } from "../src/validate.ts";
 
 /**

@@ -1,14 +1,14 @@
 import { diffSinceSeen, recordTouches } from "./external-changes.ts";
 import type { Conversation } from "./conversation.ts";
 import { isMcpTool, serverOf } from "./mcp/servers.ts";
-import type { ChangeKind } from "./entries.ts";
-import { hashDefinition } from "./definitions.ts";
+import type { ChangeKind } from "../transcript/entries.ts";
+import { hashDefinition } from "../transcript/definitions.ts";
 import { ToolRegistry, isStarted, shapeResult, type Tool, type ToolOutput } from "./tools.ts";
 import { requestStream, type TurnOptions, type TurnResult } from "./turn.ts";
 import type { StreamEvent } from "../providers/types.ts";
-import type { Block } from "./context-builder.ts";
+import type { Block } from "../transcript/context-builder.ts";
 import type { ToolConvention } from "../providers/registry.ts";
-import { servedModelId, type ModelSetup } from "./setup.ts";
+import { servedModelId, type ModelSetup } from "../transcript/setup.ts";
 import { projectSchema, toolSchemaLevel } from "./schema-project.ts";
 import { flatProblems } from "./tool-schema.ts";
 import type { JobRegistry, JobStatus } from "./jobs.ts";

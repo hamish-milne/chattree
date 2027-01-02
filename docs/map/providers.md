@@ -2,7 +2,7 @@
 
 **Purpose.** Everything that talks to a model: one adapter per API style (a stateless function from a request context to a stream of neutral events), the shared HTTP transport, prices and catalogs, and the dialects used for local models. It knows wire formats; it knows nothing of git, the transcript, journals or budgets. Reasons: ADR 15, 16, 17.
 
-**Depends on:** `src/`, and the context and definition types from `harness/`. **Used by:** `harness/turn.ts` (the only caller of `stream`), `cli/`.
+**Depends on:** `src/` and `transcript/` (the context, definition, setup and media types it is given). It does not import `harness/`. **Used by:** `harness/turn.ts` (the only caller of `stream`), `cli/`.
 
 ## The contract (`types.ts`)
 

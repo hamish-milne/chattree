@@ -5,7 +5,7 @@
  */
 import type { Conversation } from "../harness/conversation.ts";
 import { localOwner } from "../app/owner.ts";
-import type { ChangeKind } from "../harness/entries.ts";
+import type { ChangeKind } from "../transcript/entries.ts";
 import { CliError, type Io } from "./io.ts";
 import { ensureLocalModels } from "./models.ts";
 import type { OpenedThread, Project } from "../app/project.ts";
@@ -24,7 +24,7 @@ import { Pump, type Question } from "../harness/pump.ts";
 import type { RunOptions } from "../harness/runs.ts";
 import { formatAge } from "./age.ts";
 import { deliverSubagents, subagentChildRegistry, subagentGrants, subagentNudge } from "../harness/subagent.ts";
-import type { ChatEntry } from "../harness/entries.ts";
+import type { ChatEntry } from "../transcript/entries.ts";
 import { openThread } from "../app/project.ts";
 import { followSkills, skillsWaiting } from "./skills.ts";
 import { SYSTEM_PROMPT, type HostEnvironment } from "../harness/environment.ts";

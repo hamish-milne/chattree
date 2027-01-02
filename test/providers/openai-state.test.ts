@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { buildContext, type ModelContext, type Turn } from "../../harness/context-builder.ts";
+import { buildContext, type ModelContext, type Turn } from "../../transcript/context-builder.ts";
 import { toEntryBlocks } from "../../harness/blocks.ts";
-import type { ChatEntry } from "../../harness/entries.ts";
-import { emptySetup, type AgentSetup } from "../../harness/setup.ts";
+import type { ChatEntry } from "../../transcript/entries.ts";
+import { emptySetup, type AgentSetup } from "../../transcript/setup.ts";
 import { collectStream, conformanceProblems } from "../../providers/conformance.ts";
 import { buildResponsesBody, openaiResponsesAdapter, planChain, type OpenAIResponsesOptions } from "../../providers/openai-responses.ts";
 import { ProviderError, type Completed } from "../../providers/types.ts";

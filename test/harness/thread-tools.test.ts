@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
 import { Conversation, type NewEntry } from "../../harness/conversation.ts";
-import type { ChatEntry } from "../../harness/entries.ts";
+import type { ChatEntry } from "../../transcript/entries.ts";
 import { threadTools } from "../../harness/thread-tools.ts";
 import { foldTip } from "../../harness/tip.ts";
 import { ToolRegistry, type Tool, type ToolOutput } from "../../harness/tools.ts";

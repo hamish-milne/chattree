@@ -3,7 +3,7 @@
  * user message into a draft, so it can be edited and sent again. The rewind itself is the conversation's; it keeps the old tip under a
  * ref, which the notice reports, so the undo can be reversed by hand. Attached files are not text and do not go into the draft.
  */
-import type { ChatEntry } from "../../harness/entries.ts";
+import type { ChatEntry } from "../../transcript/entries.ts";
 import { recentEntries } from "../recent.ts";
 import type { Command } from "../registry.ts";
 import { failure } from "../turn.ts";

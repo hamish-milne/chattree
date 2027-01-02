@@ -29,19 +29,19 @@ export default {
       severity: "error",
       comment: "src/ is the runtime-independent core: it imports nothing from the rest of the repository.",
       from: { path: "^src/" },
-      to: { path: "^(hosts|localmodels|providers|harness|app|cli|ui|extensions)/" },
+      to: { path: "^(hosts|localmodels|transcript|providers|harness|app|cli|ui|extensions)/" },
     },
     {
       name: "hosts-only-use-src",
       severity: "error",
       from: { path: "^hosts/" },
-      to: { path: "^(localmodels|providers|harness|app|cli|ui|extensions)/" },
+      to: { path: "^(localmodels|transcript|providers|harness|app|cli|ui|extensions)/" },
     },
     {
       name: "localmodels-is-below-the-harness",
       severity: "error",
       from: { path: "^localmodels/" },
-      to: { path: "^(harness|app|cli|ui|extensions)/" },
+      to: { path: "^(transcript|harness|app|cli|ui|extensions)/" },
     },
     {
       name: "providers-do-not-know-the-transcript",

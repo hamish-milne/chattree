@@ -6,7 +6,7 @@ import { Type } from "typebox";
 import { strictObject } from "../../src/validate.ts";
 import { nodeHost } from "../../hosts/node.ts";
 import { Conversation, type ConversationEvent, type NewEntry } from "../../harness/conversation.ts";
-import type { ChatEntry } from "../../harness/entries.ts";
+import type { ChatEntry } from "../../transcript/entries.ts";
 import { Journal, JournalBusy, readJournal, RequestSuperseded } from "../../harness/journal.ts";
 import { StreamAccumulator } from "../../harness/partial.ts";
 import { requestStream, runRequest } from "../../harness/turn.ts";

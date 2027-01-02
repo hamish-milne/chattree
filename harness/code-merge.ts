@@ -21,7 +21,7 @@ import {
   type RestoreResult,
 } from "./attached.ts";
 import type { CodePlan, CodeResult } from "./conversation-types.ts";
-import type { ChatEntry } from "./entries.ts";
+import type { ChatEntry } from "../transcript/entries.ts";
 import type { HarnessConfig } from "./config.ts";
 import type { ConfigResult } from "../src/config.ts";
 

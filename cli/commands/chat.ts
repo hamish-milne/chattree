@@ -5,7 +5,7 @@
  */
 import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { decodeText, attachmentKind } from "../../harness/attachments.ts";
+import { decodeText, attachmentKind } from "../../transcript/attachments.ts";
 import type { NewEntry } from "../../harness/conversation.ts";
 import { ConversationError } from "../../harness/conversation.ts";
 import type { Command } from "../registry.ts";

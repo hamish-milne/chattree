@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { buildContext, type ModelContext } from "../../harness/context-builder.ts";
-import type { ChatEntry } from "../../harness/entries.ts";
-import { emptySetup, foldSetup, type AgentSetup } from "../../harness/setup.ts";
+import { buildContext, type ModelContext } from "../../transcript/context-builder.ts";
+import type { ChatEntry } from "../../transcript/entries.ts";
+import { emptySetup, foldSetup, type AgentSetup } from "../../transcript/setup.ts";
 import { anthropicAdapter, buildAnthropicBody, classifyAnthropic, parseAnthropicSettings } from "../../providers/anthropic.ts";
 import { collectStream, conformanceProblems, type StreamRun } from "../../providers/conformance.ts";
 import { replayFetch, type Fixture } from "../../providers/fixtures.ts";

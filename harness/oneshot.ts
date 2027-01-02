@@ -2,7 +2,7 @@ import { NoModelPinned, type Conversation } from "./conversation.ts";
 import { estimateRequest } from "./estimate.ts";
 import { usageRecord } from "./ledger.ts";
 import { checkLimits, LimitExceeded } from "./limits.ts";
-import { servedModelId, type ModelSetup } from "./setup.ts";
+import { servedModelId, type ModelSetup } from "../transcript/setup.ts";
 
 /**
  * A question to a model outside the transcript: the summary of a side conversation, or of a range about to be compacted.

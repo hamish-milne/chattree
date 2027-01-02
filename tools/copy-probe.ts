@@ -22,8 +22,8 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { emptySetup, type AgentSetup } from "../harness/setup.ts";
-import type { ModelContext } from "../harness/context-builder.ts";
+import { emptySetup, type AgentSetup } from "../transcript/setup.ts";
+import type { ModelContext } from "../transcript/context-builder.ts";
 import { collectStream, type StreamRun } from "../providers/conformance.ts";
 import type { ProviderAdapter } from "../providers/types.ts";
 import { findBusybox } from "../hosts/node.ts";

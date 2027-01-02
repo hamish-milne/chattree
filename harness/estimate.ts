@@ -1,8 +1,8 @@
 import { cacheWriteRate, findModel, ratesFor, ttlMinutes, type ModelPrice, type PriceTable, type Rates } from "../providers/pricing.ts";
 import type { ModelInfo } from "../providers/registry.ts";
-import type { Change } from "./setup.ts";
-import { IMAGE_TOKEN_GUESS, audioTokenGuess, pdfTokenGuess } from "./attachments.ts";
-import type { ModelContext } from "./context-builder.ts";
+import type { Change } from "../transcript/setup.ts";
+import { IMAGE_TOKEN_GUESS, audioTokenGuess, pdfTokenGuess } from "../transcript/attachments.ts";
+import type { ModelContext } from "../transcript/context-builder.ts";
 import { jsonOr } from "../src/json.ts";
 
 /**

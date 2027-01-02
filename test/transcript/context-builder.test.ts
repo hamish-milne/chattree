@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { buildContext, contextProblems, type ModelContext } from "../../harness/context-builder.ts";
-import type { ChatEntry } from "../../harness/entries.ts";
+import { buildContext, contextProblems, type ModelContext } from "../../transcript/context-builder.ts";
+import type { ChatEntry } from "../../transcript/entries.ts";
 
 let n = 0;
 const id = (): string => `01ARZ3NDEKTSV4RRFFQ69G${String(++n).padStart(4, "0")}`.slice(0, 26).padEnd(26, "0");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { emptySetup } from "../../harness/setup.ts";
+import { emptySetup } from "../../transcript/setup.ts";
 import { envSource } from "../../harness/secrets.ts";
 import { collectStream } from "../../providers/conformance.ts";
 import { GEMINI_CATALOG, geminiCatalogFrom } from "../../providers/gemini.ts";

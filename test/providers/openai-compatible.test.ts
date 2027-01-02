@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { safeParse } from "../../src/validate.ts";
 import { describe, test } from "node:test";
-import { buildContext, type ModelContext } from "../../harness/context-builder.ts";
-import { emptySetup, type AgentSetup } from "../../harness/setup.ts";
+import { buildContext, type ModelContext } from "../../transcript/context-builder.ts";
+import { emptySetup, type AgentSetup } from "../../transcript/setup.ts";
 import { collectStream, conformanceProblems, type StreamRun } from "../../providers/conformance.ts";
 import { replayFetch, type Fixture } from "../../providers/fixtures.ts";
 import { buildChatBody, classifyCompatible, openaiCompatibleAdapter, parseCompatibleSettings } from "../../providers/openai-compatible.ts";

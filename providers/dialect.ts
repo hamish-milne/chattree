@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { AttachmentPart, Block, ModelContext } from "../harness/context-builder.ts";
-import type { ToolDefinition } from "../harness/definitions.ts";
-import { servedModelId } from "../harness/setup.ts";
+import type { AttachmentPart, Block, ModelContext } from "../transcript/context-builder.ts";
+import type { ToolDefinition } from "../transcript/definitions.ts";
+import { servedModelId } from "../transcript/setup.ts";
 import type { HttpMapper, HttpRequestSpec } from "./http.ts";
 import { ProviderError, type Completed, type StreamEvent, type StreamRequest, type Usage } from "./types.ts";
 import type { SseEvent } from "./sse.ts";
@@ -11,7 +11,7 @@ import { asJson, jsonOr, messageText, parseJsonObject, type Json } from "./wire.
  * Dialects: our own prompt rendering and output parsing for a model, in place of the server's chat
  * template. A dialect turns a folded context into one raw prompt string, and turns the raw text the model writes back into blocks.
  * The server only runs the model on the string (llama-server's `/completion`), so what the model sees and what we read back are ours.
- * Not to be confused with `harness/renderer.ts`, which renders compactions and fork results.
+ * Not to be confused with `transcript/renderer.ts`, which renders compactions and fork results.
  */
 
 /** What a parser says about the text it has read so far; the `Assembler` turns it into blocks and stream events. */

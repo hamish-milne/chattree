@@ -8,7 +8,7 @@ import { emitEntry } from "./emit.ts";
 import { EmitError, ParseError } from "./errors.ts";
 import { BARE_RE, hasBlockBadChars, isReservedWord, NUMBER_RE, scanQuoted } from "./scalar.ts";
 import { BlobRef, MAX_DEPTH, Tagged, isEntry, type Entry, type Value } from "./value.ts";
-import { nth } from "../src/nth.ts";
+import { nth } from "./nth.ts";
 
 export interface ParseOptions {
   /**

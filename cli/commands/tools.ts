@@ -4,7 +4,7 @@
  * in full and the next page of text.
  */
 import { keyProblem, liveKeys, untilAfter } from "../../harness/approvals.ts";
-import type { ChatEntry } from "../../harness/entries.ts";
+import type { ChatEntry } from "../../transcript/entries.ts";
 import type { Ctx } from "../engine.ts";
 import type { Command } from "../registry.ts";
 

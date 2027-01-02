@@ -1,5 +1,5 @@
 import { CHAT_FILE, CONFIG_FILE } from "../harness/conversation.ts";
-import { versionProblem } from "../harness/entries.ts";
+import { versionProblem } from "../transcript/entries.ts";
 import { Git } from "../src/index.ts";
 import type { AppEnv } from "./env.ts";
 

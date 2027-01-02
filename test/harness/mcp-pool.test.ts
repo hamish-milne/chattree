@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
 import { McpPool } from "../../harness/mcp/pool.ts";
-import { hashDefinition } from "../../harness/definitions.ts";
+import { hashDefinition } from "../../transcript/definitions.ts";
 import { configValue, connectionKey, connectServer, listServer, McpServers, type McpServerConfig } from "../../harness/mcp/servers.ts";
 import { harnessConfig } from "../../harness/config.ts";
 import { parseConfig } from "../../src/config.ts";

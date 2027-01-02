@@ -13,8 +13,8 @@ import {
   type DefinitionKind,
   type DefinitionSource,
   type ToolDefinition,
-} from "../../harness/definitions.ts";
-import { ChangeNotAllowed, foldSetup, type PinnedDefinition } from "../../harness/setup.ts";
+} from "../../transcript/definitions.ts";
+import { ChangeNotAllowed, foldSetup, type PinnedDefinition } from "../../transcript/setup.ts";
 import { byText } from "../support/sort.ts";
 
 const memory = (): BlobStore & { map: Map<string, Uint8Array> } => {

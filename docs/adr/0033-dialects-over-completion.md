@@ -16,4 +16,4 @@ Measured with `tools/dialect-bench.ts` (10 samples per task and arm): on gpt-oss
 
 ## Notes
 
-A dialect is below the *renderer* (`harness/renderer.ts`), which turns entries with no provider equivalent into text; a dialect receives turns that are already text and blocks. gpt-oss and Qwen keep the chat path with replay until a longer run on pinned settings says a dialect should be their default.
+A dialect is below the *renderer* (`transcript/renderer.ts`), which turns entries with no provider equivalent into text; a dialect receives turns that are already text and blocks. gpt-oss and Qwen keep the chat path with replay until a longer run on pinned settings says a dialect should be their default.

@@ -5,7 +5,7 @@
  */
 import { GitError } from "../errors.ts";
 import type { HostProcess } from "../host.ts";
-import { nth } from "../../src/nth.ts";
+import { nth } from "../nth.ts";
 
 export interface ObjectInfo {
   /** The object id. */

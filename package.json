@@ -32,8 +32,8 @@
     "dev": "pnpm --filter chattree-vscode dev",
     "web": "node --no-warnings tools/serve-web.ts",
     "lint": "oxlint --type-aware",
-    "deps": "depcruise src hosts localmodels providers harness app cli ui extensions/vscode/src --config .dependency-cruiser.mjs --ignore-known",
-    "deps:baseline": "depcruise src hosts localmodels providers harness app cli ui extensions/vscode/src --config .dependency-cruiser.mjs --output-type baseline --output-to .dependency-cruiser-known-violations.json",
+    "deps": "depcruise src hosts localmodels transcript providers harness app cli ui extensions/vscode/src --config .dependency-cruiser.mjs --ignore-known",
+    "deps:baseline": "depcruise src hosts localmodels transcript providers harness app cli ui extensions/vscode/src --config .dependency-cruiser.mjs --output-type baseline --output-to .dependency-cruiser-known-violations.json",
     "format": "oxfmt",
     "format:check": "oxfmt --check"
   },

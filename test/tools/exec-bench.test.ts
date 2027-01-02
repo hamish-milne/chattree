@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import type { Block } from "../../harness/context-builder.ts";
+import type { Block } from "../../transcript/context-builder.ts";
 import type { ModelStream, ProviderAdapter } from "../../providers/types.ts";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";

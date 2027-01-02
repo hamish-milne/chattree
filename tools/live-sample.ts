@@ -21,7 +21,7 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { AgentSetup } from "../harness/setup.ts";
+import type { AgentSetup } from "../transcript/setup.ts";
 import type { ProviderAdapter } from "../providers/types.ts";
 import { runAgentTask, type ToolStep } from "./agent-task.ts";
 import { findBusybox } from "../hosts/node.ts";

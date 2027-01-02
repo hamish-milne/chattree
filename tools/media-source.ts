@@ -8,10 +8,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ffmpegFor } from "../app/toolset.ts";
 import type { Io } from "../cli/io.ts";
-import type { ModelContext } from "../harness/context-builder.ts";
+import type { ModelContext } from "../transcript/context-builder.ts";
 import { ffmpegConverter } from "../harness/ffmpeg-converter.ts";
 import { prepareMedia, type PreparedMedia } from "../harness/prepare-media.ts";
-import type { AgentSetup } from "../harness/setup.ts";
+import type { AgentSetup } from "../transcript/setup.ts";
 import type { ProviderAdapter } from "../providers/types.ts";
 
 /** What a probe can re-encode its source as: the media type, the file extension and ffmpeg's output arguments. */

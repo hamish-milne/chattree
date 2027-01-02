@@ -1,5 +1,5 @@
-import { ChangeNotAllowed } from "../harness/setup.ts";
-import type { ChangeKind } from "../harness/entries.ts";
+import { ChangeNotAllowed } from "../transcript/setup.ts";
+import type { ChangeKind } from "../transcript/entries.ts";
 import type { Ctx } from "./engine.ts";
 import type { Output } from "./output.ts";
 

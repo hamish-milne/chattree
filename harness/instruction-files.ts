@@ -9,9 +9,9 @@
  */
 import { sha256Hex, type BlobStore } from "../src/index.ts";
 import type { Host } from "../src/host.ts";
-import type { ChatEntry } from "./entries.ts";
-import type { Renderer } from "./renderer.ts";
-import { applyFiles, foldSetup } from "./setup.ts";
+import type { ChatEntry } from "../transcript/entries.ts";
+import type { Renderer } from "../transcript/renderer.ts";
+import { applyFiles, foldSetup } from "../transcript/setup.ts";
 
 const MAX_INSTRUCTION_FILE_BYTES = 256 * 1024;
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { trackKinds } from "../../harness/ebml.ts";
+import { trackKinds } from "../../transcript/ebml.ts";
 
 /** An EBML element: its id bytes, a size, and its body. `unknown` writes the one-byte "unknown size" a live stream uses. */
 const el = (id: number[], body: number[] | Uint8Array, opts: { unknown?: boolean } = {}): number[] => {

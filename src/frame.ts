@@ -7,7 +7,7 @@ import { emitEntry } from "./emit.ts";
 import { FrameError, ParseError } from "./errors.ts";
 import { parseEntry, type ParseOptions } from "./parse.ts";
 import { TAG_NAME, type Entry } from "./value.ts";
-import { nth } from "../src/nth.ts";
+import { nth } from "./nth.ts";
 
 const NL = 0x0a;
 const DASH = 0x2d;

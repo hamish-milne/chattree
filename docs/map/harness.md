@@ -1,8 +1,8 @@
 # `harness/`: conversations, turns and tools
 
-**Purpose.** The agent harness proper: a conversation as a Git repository (create, open with crash recovery, append, fork, subagents, merge, compaction), the entry schemas, the model context and request, the turn and tool loop, tools, limits and cost. It is provider-neutral (it sees neutral events and blocks) and host-neutral (it knows nothing of terminals; it reaches the machine through `Host`).
+**Purpose.** The agent harness proper: a conversation as a Git repository (create, open with crash recovery, append, fork, subagents, merge, compaction), the turn and tool loop, tools, limits and cost. It is provider-neutral (it sees neutral events and blocks) and host-neutral (it knows nothing of terminals; it reaches the machine through `Host`).
 
-**Depends on:** `src/`, and the provider seam types from `providers/`. **Used by:** `cli/` and any other host (see [Extending: embedding](../extending/embedding.md)). The tools that ship are in `starter/`; MCP is in `mcp/`.
+**Depends on:** `src/`, [`transcript/`](transcript.md) (the entries, the agent setup and the model context) and the provider seam types from `providers/`. **Used by:** `cli/` and any other host (see [Extending: embedding](../extending/embedding.md)). The tools that ship are in `starter/`; MCP is in `mcp/`.
 
 How the pieces fit: a `Conversation` (one thread, one branch, one `chat.yml`) is the only thing that changes history. `request.ts` turns the transcript and the folded agent setup into a request context; `turn.ts` runs one request through a provider adapter and commits the result; `loop.ts` repeats that while the model asks for tools; `pump.ts` and `runs.ts` decide which threads can go on without a person.
 
@@ -11,12 +11,7 @@ How the pieces fit: a `Conversation` (one thread, one branch, one `chat.yml`) is
 | File | Role |
 |---|---|
 | `conversation.ts` | The `Conversation` handle: create, open (version check, crash recovery), append and `appendMany`, entry index, fork, subagents, fork merge, compaction, interrupt, rewind, archive, blob GC, worktrees, `switchWorkspace` (the project folder and a thread's worktree trade branches, with ignored files swapped by `workspace-swap.ts`; refused while either thread is busy or has unsaved changes). A conversation can exist with no model pinned (no `agent_setup` yet); what needs one (a request, compaction, price pinning) is refused with `NoModelPinned`, a `ConversationError` that says to add a provider and choose a model. Every mutation takes the branch lock, appends, commits, and on failure rolls back (ADR 3, 5). Large; the sections follow the order of those operations. |
-| `entries.ts` | The entry types (TypeBox schemas, strict), the format version, and `EntryReader`, the reader whose state is the version (ADR 9). **Any change to what an entry may hold starts here.** |
 | `blocks.ts` | Provider-neutral blocks from a turn to the entry shapes committed; one path for live, recovered and interrupted responses. |
-| `context.ts` | `contextEntries`: which entries a model is shown (fresh-context markers, compactions, trims). The transcript is never rewritten; this is how it is read. |
-| `context-builder.ts` | `buildContext`: entries to a provider-neutral `ModelContext` (system, instructions, turns, tools, cache hints). Pure. |
-| `setup.ts` | The agent's state folded from `agent_setup` entries; `ChangeNotAllowed` and the change classification (ADR 13, 14). |
-| `definitions.ts` | Pinned definitions: tools, instructions, skills, MCP stored as name plus hash, with `blob` or `external` storage (ADR 21). |
 | `external-changes.ts` | Tracks files the model touched (`file_touch` entries), and injects a numbered diff when they change outside its tools (ADR 37). |
 | `attached.ts` | Attached repositories (git submodules): `syncAttached` records each one's commit, branch and a snapshot commit of its uncommitted state in `attached.yml` (run before every commit of the worktree); `restoreAttached` puts them back (rewind); `attachCodeWorktrees`/`removeCodeWorktrees` give a thread's worktree its own checkout; `tradeCode` follows a workspace switch (ADR 38). |
 | `external.ts` | Code attached from outside the project: `relinkExternal` makes a link in the project folder to a code repository, lists it in `chattree.external` and in `info/exclude`; `detachExternal`; `externalTarget`. A moved repository is found by linking again. `Conversation.linkExternal` also records the state at once. The rest of the attached code treats a listed link as a submodule that has no gitlink. |
@@ -26,7 +21,6 @@ How the pieces fit: a `Conversation` (one thread, one branch, one `chat.yml`) is
 | `index-cache.ts` | Optional on-disk cache of a branch's entry index; never trusted without checks. |
 | `verify.ts` | `verifyHistory`: read-only audit of the history against the format's promises; returns problems, never throws. |
 | `graph.ts` | The history as a graph (commit, owning branch, time, tool calls, branch kind) and as a Mermaid `gitGraph` for inspection. |
-| `ulid.ts` | Sortable ids; history orders entries by id as strings. |
 | `lease.ts`, `lease-ref.ts` | The run lease (who is running a thread, until when), as files or as refs on a shared remote. Separate from the short append lock. |
 | `config.ts`, `config-schema.ts` | `harness.yml` schema and loading, and the generated editor schema. |
 | `secrets.ts`, `trust.ts` | Where secrets come from (ADR 19); which `harness.yml` each thread has approved. |
@@ -42,8 +36,8 @@ How the pieces fit: a `Conversation` (one thread, one branch, one `chat.yml`) is
 | `oneshot.ts` | A model call outside the transcript (summaries). |
 | `file-open.ts` | `resolveFileOpen`: where a file a message named is found, worked out when the person clicks: on disk in the thread's worktree (the project folder for the checked-out thread), read-only from history when the thread has no worktree or a commit is asked for, or refused with a reason. Never creates a worktree. |
 | `workspace-swap.ts` | `swapIgnored`: trade the git-ignored top-level entries (`node_modules`, build output) between two worktree folders by rename, so a thread switch needs no install. Never moves `.git` or `.chattree`; leaves a name the other side holds as a tracked entry; rolls back on failure (and returns `undo`); across disks (`EXDEV`) leaves everything and says why. |
-| `injections.ts`, `environment.ts`, `renderer.ts` | Recorded injections (ADR 23); the system prompt and environment note (parts switched by `injections.environment_details`; the workspace path is one of them, so moving the workspace makes the model be told again); the text a model reads for entries with no provider equivalent. Renderer ids never change meaning. |
-| `compaction.ts`, `trim.ts` | Summaries and trimming, automatic and by hand (ADR 31). |
+| `injections.ts`, `environment.ts` | Recorded injections (ADR 23); the system prompt and environment note (parts switched by `injections.environment_details`; the workspace path is one of them, so moving the workspace makes the model be told again). The text a model reads for entries with no provider equivalent is `transcript/renderer.ts`. |
+| `compaction.ts` | Summaries, automatic and by hand (ADR 31); trimming itself is in `transcript/trim.ts`. |
 
 ## Tools and the loop
 
@@ -67,9 +61,8 @@ How the pieces fit: a `Conversation` (one thread, one branch, one `chat.yml`) is
 
 | File | Role |
 |---|---|
-| `attachments.ts`, `formats.ts`, `ebml.ts` | Attachments (the host names the type; the harness never guesses) and the formats known by content (`file-type`). A WebM or Matroska file with sound and no picture is read as audio: `ebml.ts` walks its track list for that. |
-| `media-spec.ts`, `prepare-media.ts` | What a sink accepts and the request-time step that converts anything it does not. The transcript keeps the original. |
 | `converter.ts`, `ffmpeg-converter.ts`, `convert-cache.ts` | Converters (stateless bytes in, bytes out), the ffmpeg one, and a cache under the git directory. |
+| `prepare-media.ts` | The request-time step that converts what a sink does not accept (the specs are `transcript/media-spec.ts`). The transcript keeps the original. |
 
 ## Invariants
 
@@ -82,12 +75,12 @@ How the pieces fit: a `Conversation` (one thread, one branch, one `chat.yml`) is
 
 ## To change X
 
-- *Add or change an entry field or type:* `entries.ts` (strict schema, version constant, `entryTypesByMajor` if major), then the code that writes and reads it, `verify.ts` if it affects invariants, and tests in `test/harness/entries.test.ts`. Widening is a minor bump.
+- *Add or change an entry field or type:* `transcript/entries.ts` (strict schema, version constant, `entryTypesByMajor` if major), then the code that writes and reads it, `harness/verify.ts` if it affects invariants, and tests in `test/transcript/entries.test.ts`. Widening is a minor bump.
 - *Add a mutation on a conversation:* a method in `conversation.ts` that follows the lock, check, apply, commit skeleton, an event if hosts should see it, a crash test, and a line in `verify.ts` if history has a new promise.
 - *Add a tool:* [Extending: tools](../extending/tools.md); starter tools in `starter/` and `app/toolset.ts`.
-- *Change what the model is shown:* `context.ts` and `context-builder.ts` (and the renderer for new wording; a changed wording is a new renderer id).
+- *Change what the model is shown:* `transcript/context.ts` and `transcript/context-builder.ts` (and the renderer for new wording; a changed wording is a new renderer id).
 - *Add a limit or cost meter:* `limits.ts`, `ledger.ts`, `estimate.ts` and the price tables in `providers/pricing.ts`.
-- *Change setup classification:* `setup.ts` for core kinds, the adapter's `classify` for provider-specific ones.
+- *Change setup classification:* `transcript/setup.ts` for core kinds, the adapter's `classify` for provider-specific ones.
 
 ## Whether a call started
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { ModelContext } from "../../harness/context-builder.ts";
+import type { ModelContext } from "../../transcript/context-builder.ts";
 import type { Emit } from "../../providers/dialect.ts";
 import { harmonyParser, renderHarmony } from "../../providers/dialects/harmony.ts";
 import { parseCommand } from "../../harness/starter/command.ts";

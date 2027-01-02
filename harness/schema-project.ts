@@ -1,7 +1,7 @@
 import type { ModelInfo } from "../providers/registry.ts";
 import type { ProviderAdapter } from "../providers/types.ts";
-import type { ToolDefinition } from "./definitions.ts";
-import { servedModelId, type ModelSetup } from "./setup.ts";
+import type { ToolDefinition } from "../transcript/definitions.ts";
+import { servedModelId, type ModelSetup } from "../transcript/setup.ts";
 import { checkSchema, schemaProblems } from "./tool-schema.ts";
 import { nth } from "../src/nth.ts";
 

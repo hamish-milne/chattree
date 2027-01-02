@@ -1,5 +1,5 @@
-import type { Block } from "./context-builder.ts";
-import type { ChatEntry } from "./entries.ts";
+import type { Block } from "../transcript/context-builder.ts";
+import type { ChatEntry } from "../transcript/entries.ts";
 import { usageRecord } from "./ledger.ts";
 import type { Completed } from "../providers/types.ts";
 

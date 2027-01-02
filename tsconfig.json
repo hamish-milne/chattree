@@ -25,6 +25,7 @@
   "include": [
     "src",
     "harness",
+    "transcript",
     "providers",
     "test",
     "bench",

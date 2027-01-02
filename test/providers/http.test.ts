@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { emptySetup } from "../../harness/setup.ts";
-import type { ModelContext } from "../../harness/context-builder.ts";
+import { emptySetup } from "../../transcript/setup.ts";
+import type { ModelContext } from "../../transcript/context-builder.ts";
 import { collectStream, conformanceProblems, type StreamRun } from "../../providers/conformance.ts";
 import { Limiter, classifyStatus, parseRetryAfter, requestHeaders, type HttpOptions } from "../../providers/http.ts";
 import { USER_AGENT, VERSION } from "../../providers/identity.ts";

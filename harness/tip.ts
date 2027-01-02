@@ -1,4 +1,4 @@
-import type { ChatEntry } from "./entries.ts";
+import type { ChatEntry } from "../transcript/entries.ts";
 import { permitted, untilMs, type AllowMap } from "./approvals.ts";
 import type { ApprovalContext, ToolRegistry } from "./tools.ts";
 import type { LeaseOwner, LeaseState } from "./lease.ts";

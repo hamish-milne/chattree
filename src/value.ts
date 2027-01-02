@@ -4,7 +4,7 @@
  * free of I/O and of schema knowledge.
  */
 import { EmitError } from "./errors.ts";
-import { nth } from "../src/nth.ts";
+import { nth } from "./nth.ts";
 
 /** Maximum container nesting accepted by both emitter and parser. An entry's own map is depth 1. */
 export const MAX_DEPTH = 64;

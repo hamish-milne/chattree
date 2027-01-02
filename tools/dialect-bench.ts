@@ -31,7 +31,7 @@ import { nodeIo } from "../cli/io.ts";
 import { ensureLocalModels } from "../cli/models.ts";
 import { lookupSampling } from "../app/providers.ts";
 import { loadSettings } from "../app/settings.ts";
-import type { AgentSetup } from "../harness/setup.ts";
+import type { AgentSetup } from "../transcript/setup.ts";
 import { samplingSettings } from "../localmodels/catalog.ts";
 import { dialectForModel } from "../providers/dialects/index.ts";
 import { ProviderError, type ProviderAdapter } from "../providers/types.ts";

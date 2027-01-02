@@ -1,6 +1,6 @@
 import { ConversionError, type Converter } from "./converter.ts";
-import { formatOf, type Format } from "./formats.ts";
-import type { MediaTarget } from "./media-spec.ts";
+import { formatOf, type Format } from "../transcript/formats.ts";
+import type { MediaTarget } from "../transcript/media-spec.ts";
 import type { Host } from "../src/host.ts";
 import { nth } from "../src/nth.ts";
 

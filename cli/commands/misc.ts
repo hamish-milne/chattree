@@ -6,9 +6,9 @@
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { compactionSettings } from "../../harness/compaction.ts";
-import { planTrim } from "../../harness/trim.ts";
+import { planTrim } from "../../transcript/trim.ts";
 import { readCommitGraph } from "../../harness/graph.ts";
-import type { ChatEntry } from "../../harness/entries.ts";
+import type { ChatEntry } from "../../transcript/entries.ts";
 import type { Ctx } from "../engine.ts";
 import { exportMarkdown } from "../export.ts";
 import { askModel } from "../oneshot.ts";

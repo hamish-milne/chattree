@@ -2,10 +2,10 @@ import { loadConfigDocument } from "../src/config.ts";
 import type { BlobStore } from "../src/index.ts";
 import type { Host } from "../src/host.ts";
 import type { Conversation } from "./conversation.ts";
-import { hashDefinition, loadPinned, pinDefinition, type DefinitionSource } from "./definitions.ts";
-import type { ChatEntry } from "./entries.ts";
-import type { Renderer, SkillNote } from "./renderer.ts";
-import { foldSetup, stable, type AgentSetup, type PinnedDefinition } from "./setup.ts";
+import { hashDefinition, loadPinned, pinDefinition, type DefinitionSource } from "../transcript/definitions.ts";
+import type { ChatEntry } from "../transcript/entries.ts";
+import type { Renderer, SkillNote } from "../transcript/renderer.ts";
+import { foldSetup, stable, type AgentSetup, type PinnedDefinition } from "../transcript/setup.ts";
 
 /**
  * Skills: the Agent Skills layout, a directory holding `SKILL.md` with `name` and `description` in

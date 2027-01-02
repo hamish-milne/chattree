@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { ConversionError } from "../../harness/converter.ts";
 import { codecNames, ffmpegConverter } from "../../harness/ffmpeg-converter.ts";
-import { formatOf, sniffFormat } from "../../harness/formats.ts";
+import { formatOf, sniffFormat } from "../../transcript/formats.ts";
 import { nodeHost } from "../../hosts/node.ts";
 import { tempDir } from "../support/tmp.ts";
 

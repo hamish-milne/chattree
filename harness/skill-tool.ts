@@ -1,4 +1,4 @@
-import { loadPinned } from "./definitions.ts";
+import { loadPinned } from "../transcript/definitions.ts";
 import { asSkill, skillText } from "./skills.ts";
 import type { Tool, ToolOutput } from "./tools.ts";
 import { optString } from "../providers/wire.ts";

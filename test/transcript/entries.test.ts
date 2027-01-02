@@ -18,8 +18,8 @@ import {
   valueToObject,
   type Entry,
 } from "../../src/index.ts";
-import { EntryReader, FORMAT, createPipeline } from "../../harness/entries.ts";
-import { ULID_RE, createUlid, ulidTime } from "../../harness/ulid.ts";
+import { EntryReader, FORMAT, createPipeline } from "../../transcript/entries.ts";
+import { ULID_RE, createUlid, ulidTime } from "../../transcript/ulid.ts";
 import { Rng, cp, randomEntry, randomString } from "../support/gen.ts";
 
 const pipeline = createPipeline();

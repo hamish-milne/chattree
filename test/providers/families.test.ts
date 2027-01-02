@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { Dialect, Emit } from "../../providers/dialect.ts";
-import type { AttachmentPart, ModelContext } from "../../harness/context-builder.ts";
+import type { AttachmentPart, ModelContext } from "../../transcript/context-builder.ts";
 import {
   deepseekR1Dialect,
   glmDialect,

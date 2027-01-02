@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { AttachmentPart, ModelContext } from "../../harness/context-builder.ts";
-import { emptySetup, type AgentSetup } from "../../harness/setup.ts";
+import type { AttachmentPart, ModelContext } from "../../transcript/context-builder.ts";
+import { emptySetup, type AgentSetup } from "../../transcript/setup.ts";
 import { buildAnthropicBody } from "../../providers/anthropic.ts";
 import { buildChatBody } from "../../providers/openai-compatible.ts";
 import { buildResponsesBody } from "../../providers/openai-responses.ts";

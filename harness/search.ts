@@ -1,8 +1,8 @@
 import type { Conversation } from "./conversation.ts";
-import { contextEntries } from "./context.ts";
-import { inlineBlobs } from "./context-builder.ts";
-import type { ChatEntry } from "./entries.ts";
-import { byteLength, trimRules, type TrimRule } from "./trim.ts";
+import { contextEntries } from "../transcript/context.ts";
+import { inlineBlobs } from "../transcript/context-builder.ts";
+import type { ChatEntry } from "../transcript/entries.ts";
+import { byteLength, trimRules, type TrimRule } from "../transcript/trim.ts";
 import { originOf } from "./thread-tools.ts";
 
 /**

@@ -8,7 +8,7 @@ import type { ExecResult, Host } from "../host.ts";
 import { CatFileSession, assertObjectName, type ObjectInfo, type ObjectReader } from "./cat-file.ts";
 export type { ObjectInfo };
 import { MIN_GIT_VERSION, compareVersions, formatVersion, parseGitVersion, type GitVersion } from "./version.ts";
-import { nth } from "../../src/nth.ts";
+import { nth } from "../nth.ts";
 
 const dec = new TextDecoder("utf-8", { fatal: false });
 const enc = new TextEncoder();

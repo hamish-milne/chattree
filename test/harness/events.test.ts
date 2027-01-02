@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
 import { CONFIG_FILE, Conversation, ConversationError, type NewEntry } from "../../harness/conversation.ts";
-import { contextEntries } from "../../harness/context.ts";
+import { contextEntries } from "../../transcript/context.ts";
 import { assertHistoryInvariants } from "../support/history.ts";
 import { tempDir } from "../support/tmp.ts";
 

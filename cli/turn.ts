@@ -1,7 +1,7 @@
 import { AppError } from "../app/errors.ts";
-import { ChangeNotAllowed } from "../harness/setup.ts";
+import { ChangeNotAllowed } from "../transcript/setup.ts";
 import { localOwner } from "../app/owner.ts";
-import type { ChangeKind } from "../harness/entries.ts";
+import type { ChangeKind } from "../transcript/entries.ts";
 import { CompactionInsufficient, ContextFull } from "../harness/compaction.ts";
 import { LimitExceeded } from "../harness/limits.ts";
 import { JournalBusy } from "../harness/journal.ts";

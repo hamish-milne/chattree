@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { Block, ModelContext, Turn } from "../../harness/context-builder.ts";
+import type { Block, ModelContext, Turn } from "../../transcript/context-builder.ts";
 
 export const fixture = (family: string, name: string) => ({
   request: JSON.parse(readFileSync(new URL(`../fixtures/templates/${family}/${name}.request.json`, import.meta.url), "utf8")) as Request,

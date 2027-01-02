@@ -6,7 +6,7 @@ import { Type } from "typebox";
 import { strictObject } from "../../src/validate.ts";
 import { nodeHost } from "../../hosts/node.ts";
 import { Conversation, ConversationError, type ConversationEvent, type NewEntry } from "../../harness/conversation.ts";
-import type { ChatEntry } from "../../harness/entries.ts";
+import type { ChatEntry } from "../../transcript/entries.ts";
 import { runRequest } from "../../harness/turn.ts";
 import { envSource } from "../../harness/secrets.ts";
 import { AdapterRegistry, defineAdapter } from "../../providers/registry.ts";

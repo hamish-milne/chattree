@@ -1,6 +1,6 @@
 import type { Conversation } from "./conversation.ts";
 import type { HarnessConfig } from "./config.ts";
-import type { ChatEntry } from "./entries.ts";
+import type { ChatEntry } from "../transcript/entries.ts";
 import type { CostWarning } from "./limits.ts";
 import type { Prepared } from "./request.ts";
 import { thresholdOf, type CompactionSettings } from "./compaction.ts";

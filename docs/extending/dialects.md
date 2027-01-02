@@ -2,7 +2,7 @@
 
 A dialect replaces a server's chat template for one local model: it renders the conversation into a single prompt string and parses the text the model writes back into reasoning, text and tool calls. The server only runs the model on the string, through llama-server's `/completion`. Use one when a model's own template mishandles tools or drops reasoning between calls. The built-in dialects are in `providers/dialects/`; the interface is in `providers/dialect.ts`.
 
-A dialect is not a *renderer* (`harness/renderer.ts`), which turns entries that have no provider equivalent (a compaction, a fork's result) into text. A dialect works below that, on turns that are already text and blocks.
+A dialect is not a *renderer* (`transcript/renderer.ts`), which turns entries that have no provider equivalent (a compaction, a fork's result) into text. A dialect works below that, on turns that are already text and blocks.
 
 ## The contract
 

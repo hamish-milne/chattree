@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { formatOf, type Format } from "../../harness/formats.ts";
-import { planMedia, type MediaSpec } from "../../harness/media-spec.ts";
+import { formatOf, type Format } from "../../transcript/formats.ts";
+import { planMedia, type MediaSpec } from "../../transcript/media-spec.ts";
 import { ANTHROPIC_MEDIA, CHAT_MEDIA, RESPONSES_MEDIA, localMedia } from "../../providers/media-specs.ts";
 
 const f = (mime: string): Format => formatOf(mime) as Format;

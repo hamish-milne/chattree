@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { ModelContext } from "../../harness/context-builder.ts";
+import type { ModelContext } from "../../transcript/context-builder.ts";
 import { callsIn, probeDialect } from "../../tools/harmony-raw-probe.ts";
 
 const python = {
