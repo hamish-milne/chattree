@@ -3,7 +3,7 @@
  * Pure and deterministic, so the same settings always give the same preset, which is how the host knows whether a change needs a restart.
  */
 import { createHash } from "node:crypto";
-import type { Host } from "../src/host.ts";
+import type { Host } from "../src/index.ts";
 import {
   dialectChoice,
   hfUrl,

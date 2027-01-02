@@ -26,4 +26,4 @@ export function thrownText(error: unknown): string {
   return JSON.stringify(error) ?? typeof error;
 }
 
-export { asJson, asString, isJson, jsonList, jsonOr, parseJsonObject, wireIndex, type Json } from "../src/json.ts";
+export { asJson, asString, isJson, jsonList, jsonOr, parseJsonObject, wireIndex, type Json } from "../src/index.ts";

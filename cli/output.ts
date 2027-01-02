@@ -1,8 +1,7 @@
-import type { Appended, Conversation } from "../harness/conversation.ts";
-import type { ChatEntry } from "../transcript/entries.ts";
-import { inlineBlobs } from "../transcript/context-builder.ts";
-import { resultLines, summarizeCall } from "../app/tool-lines.ts";
-import { jsonOr } from "../src/json.ts";
+import type { Appended, Conversation } from "../harness/index.ts";
+import { type ChatEntry, inlineBlobs } from "../transcript/index.ts";
+import { resultLines, summarizeCall } from "../app/index.ts";
+import { jsonOr } from "../src/index.ts";
 
 /**
  * What the engine says. Nothing here knows about terminals: a renderer turns outputs into text for a plain stream or a

@@ -7,11 +7,8 @@
  * What the model sees is the text of every file in order of path, so the prefix is the same whatever order the files were
  * added in; a change after the first request is shown where it was made (like the instructions), until a rebuild folds it in.
  */
-import { sha256Hex, type BlobStore } from "../src/index.ts";
-import type { Host } from "../src/host.ts";
-import type { ChatEntry } from "../transcript/entries.ts";
-import type { Renderer } from "../transcript/renderer.ts";
-import { applyFiles, foldSetup } from "../transcript/setup.ts";
+import { type BlobStore, type Host, sha256Hex } from "../src/index.ts";
+import { applyFiles, type ChatEntry, foldSetup, type Renderer } from "../transcript/index.ts";
 
 const MAX_INSTRUCTION_FILE_BYTES = 256 * 1024;
 

@@ -4,7 +4,7 @@
  * fetched by download.ts.
  */
 import { fetchFollow, fetchJson, type FetchFn } from "./net.ts";
-import { asJson, jsonList } from "../src/json.ts";
+import { asJson, jsonList } from "../src/index.ts";
 
 export interface RepoFile {
   path: string;

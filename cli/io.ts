@@ -4,12 +4,9 @@
  * `nodeIo` is the only place that touches the real `process`: the entry point and the scripts under `tools/` build their
  * `Io` from it.
  */
-import type { Host } from "../src/host.ts";
-import { AppError } from "../app/errors.ts";
-import type { AppEnv } from "../app/env.ts";
-import { nodeHost } from "../hosts/node.ts";
-import type { Settings } from "../app/settings.ts";
-import { nth } from "../src/nth.ts";
+import { type Host, nth } from "../src/index.ts";
+import { type AppEnv, AppError, type Settings } from "../app/index.ts";
+import { nodeHost } from "../hosts/index.ts";
 
 /**
  * Everything the CLI needs from the process, so tests can run it in-process: where output goes, the environment, the

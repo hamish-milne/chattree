@@ -1,4 +1,4 @@
-import type { Block } from "../transcript/context-builder.ts";
+import type { Block } from "../transcript/index.ts";
 import { ProviderError, type Completed, type ModelStream, type StreamEvent } from "./types.ts";
 import { thrownText } from "./wire.ts";
 

@@ -10,7 +10,7 @@ import type { ChatEntry } from "./entries.ts";
 import type { ToolDefinition } from "./definitions.ts";
 import { elideArgs, outputLeftOut, textBytes, trimRules, type TrimRule } from "./trim.ts";
 import { chattreeEnglishV1, type Renderer, type SkillNote } from "./renderer.ts";
-import { asJson, jsonOr } from "../src/json.ts";
+import { asJson, jsonOr } from "../src/index.ts";
 
 /** Put the text back where a long string inside tool arguments was stored as a blob reference. */
 export async function inlineBlobs(v: unknown, text: (t: { sha256: string; bytes: number }) => Promise<string>): Promise<unknown> {

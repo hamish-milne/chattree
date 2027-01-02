@@ -3,10 +3,9 @@
  * `/maintain`, which repacks the repository's objects and touches nothing in the transcript. `/display` settings live in engine state and
  * apply to the live view and to what is shown when a thread opens. `ago` is shared with `/sessions`.
  */
-import type { ChatEntry } from "../../transcript/entries.ts";
-import { openEntry, parseRef } from "../../harness/search.ts";
+import type { ChatEntry } from "../../transcript/index.ts";
+import { openEntry, parseRef, verifyHistory } from "../../harness/index.ts";
 import { formatEntry, parseThinking, parseToolView, THINKING_VIEWS, TOOL_VIEWS } from "../output.ts";
-import { verifyHistory } from "../../harness/verify.ts";
 import type { Command } from "../registry.ts";
 import type { Ctx } from "../engine.ts";
 

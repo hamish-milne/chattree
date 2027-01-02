@@ -3,7 +3,7 @@
  * write it into the worktree so a YAML-aware editor can validate and complete the file; the file is derived data (git-ignored) and is regenerated on each open.
  */
 
-import type { AdapterRegistry } from "../providers/registry.ts";
+import type { AdapterRegistry } from "../providers/index.ts";
 import { harnessConfig } from "./config.ts";
 
 /** Where `create` and `open` write the generated schema (inside the ignored `.chattree/` directory). */

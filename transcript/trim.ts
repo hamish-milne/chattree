@@ -2,8 +2,7 @@ import { idOf, type ChatEntry } from "./entries.ts";
 import { contextEntries } from "./context.ts";
 import type { Static } from "typebox";
 import type { trimRule } from "./entries.ts";
-import { nth } from "../src/nth.ts";
-import { asJson } from "../src/json.ts";
+import { asJson, nth } from "../src/index.ts";
 
 /**
  * Trimming: the cheap kind of compaction. Nothing is summarised: the bulky parts of old entries (big tool output,

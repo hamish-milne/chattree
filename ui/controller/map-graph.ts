@@ -4,8 +4,7 @@
  * one is checked out). Pure: the controller reads these and hands them over.
  */
 
-import type { CommitGraph } from "../../harness/graph.ts";
-import type { BranchInfo } from "../../harness/conversation.ts";
+import type { BranchInfo, CommitGraph } from "../../harness/index.ts";
 import { GRAPH_KINDS, type GraphCommit, type GraphData, type GraphKind, type GraphThread, type ThreadStatus } from "../model/graph.ts";
 
 export interface GraphInput {

@@ -3,9 +3,9 @@
  * flow, and it leaves no entry in the transcript, so it is the user's own act. The engine's exec owns the terminal while the process runs;
  * shellStage turns the line into a POSIX `sh` invocation so that it means the same on Windows (via busybox) as elsewhere.
  */
-import { shellStage } from "../../harness/starter/portable.ts";
+import { shellStage } from "../../harness/index.ts";
 import type { Command } from "../registry.ts";
-import { busyboxFor } from "../../app/toolset.ts";
+import { busyboxFor } from "../../app/index.ts";
 import { failure } from "../turn.ts";
 
 /**

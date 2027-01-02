@@ -1,5 +1,4 @@
-import { ChangeNotAllowed } from "../transcript/setup.ts";
-import type { ChangeKind } from "../transcript/entries.ts";
+import { type ChangeKind, ChangeNotAllowed } from "../transcript/index.ts";
 import type { Ctx } from "./engine.ts";
 import type { Output } from "./output.ts";
 

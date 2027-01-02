@@ -1,5 +1,5 @@
 import type { Conversation } from "./conversation.ts";
-import type { ChatEntry } from "../transcript/entries.ts";
+import type { ChatEntry } from "../transcript/index.ts";
 import type { Tool, ToolOutput } from "./tools.ts";
 import { optNumberArg, stringArg } from "./tool-args.ts";
 

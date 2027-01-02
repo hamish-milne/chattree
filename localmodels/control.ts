@@ -7,7 +7,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { HostEvent, HostState } from "./host.ts";
 import type { InstallPlan } from "./install.ts";
 import { portOf } from "./typed.ts";
-import { jsonOr } from "../src/json.ts";
+import { jsonOr } from "../src/index.ts";
 
 export type DaemonEvent = HostEvent | { type: "consent"; plan: InstallPlan | undefined } | { type: "settings"; error: string | undefined };
 

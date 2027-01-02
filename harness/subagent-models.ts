@@ -1,5 +1,5 @@
-import type { ModelInfo } from "../providers/registry.ts";
-import type { ModelSetup } from "../transcript/setup.ts";
+import type { ModelInfo } from "../providers/index.ts";
+import type { ModelSetup } from "../transcript/index.ts";
 
 /**
  * Which models a parent may give a subagent, and how a choice becomes the child's model setting. The list is

@@ -3,8 +3,7 @@
  * and `**` (any number of directories), and follows the shell's dot rule: a wildcard never matches a name that
  * starts with a dot. It goes through `Host.fs`, so it works on whatever host the tools run on.
  */
-import type { Host } from "../../src/host.ts";
-import { nth } from "../../src/nth.ts";
+import { type Host, nth } from "../../src/index.ts";
 
 export class GlobError extends Error {
   override name = "GlobError";

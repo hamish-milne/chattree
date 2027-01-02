@@ -4,8 +4,7 @@
  * still fits the branch before using it. Lives under the git common directory, outside any commit.
  */
 
-import type { Git, Host } from "../src/index.ts";
-import { jsonOr } from "../src/json.ts";
+import { type Git, type Host, jsonOr } from "../src/index.ts";
 
 /** The part of an entry reference the cache keeps. Matches `EntryRef` in conversation.ts. */
 interface CachedRef {

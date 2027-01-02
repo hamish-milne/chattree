@@ -1,12 +1,16 @@
-import { AppError } from "../../app/errors.ts";
-import { CompactionInsufficient, ContextFull } from "../../harness/compaction.ts";
-import { JournalBusy } from "../../harness/journal.ts";
-import { ThreadBusy } from "../../harness/lease.ts";
-import { LimitExceeded } from "../../harness/limits.ts";
-import { ToolsNotSupported, ToolsOutOfSync } from "../../harness/loop.ts";
-import { ChangeNotAllowed } from "../../transcript/setup.ts";
-import { ConfigNotTrusted } from "../../harness/trust.ts";
-import { ProviderError } from "../../providers/types.ts";
+import { AppError } from "../../app/index.ts";
+import {
+  CompactionInsufficient,
+  ConfigNotTrusted,
+  ContextFull,
+  JournalBusy,
+  LimitExceeded,
+  ThreadBusy,
+  ToolsNotSupported,
+  ToolsOutOfSync,
+} from "../../harness/index.ts";
+import { ChangeNotAllowed } from "../../transcript/index.ts";
+import { ProviderError } from "../../providers/index.ts";
 
 /** A thrown error as a sentence for the person, with what to do about it when that is known. */
 export function explain(e: unknown): string {

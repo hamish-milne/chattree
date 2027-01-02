@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Host } from "../src/host.ts";
+import type { Host } from "../src/index.ts";
 
 /**
  * Converted pictures and sounds, kept so that the same file is not converted again on every request. Lives in the git directory

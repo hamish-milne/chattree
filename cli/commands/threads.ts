@@ -5,19 +5,18 @@
  * merge is checked before a summary is asked for.
  */
 import { parseArgs } from "node:util";
-import type { Conversation } from "../../harness/conversation.ts";
-import { ConversationError, WorkspaceDirty } from "../../harness/conversation.ts";
-import type { ChatEntry } from "../../transcript/entries.ts";
+import { type Conversation, ConversationError, WorkspaceDirty } from "../../harness/index.ts";
+import type { ChatEntry } from "../../transcript/index.ts";
 import { formatTranscript } from "../output.ts";
 import { askModel } from "../oneshot.ts";
-import { createFork, openThread, threadDir } from "../../app/project.ts";
+import { createFork, openThread, threadDir } from "../../app/index.ts";
 import { recentEntries } from "../recent.ts";
 import { resolveEntry } from "../refs.ts";
 import type { Command } from "../registry.ts";
 import type { Ctx } from "../engine.ts";
 import type { Output } from "../output.ts";
 import { failure } from "../turn.ts";
-import { nth } from "../../src/nth.ts";
+import { nth } from "../../src/index.ts";
 
 const entriesOf = async (c: Conversation): Promise<ChatEntry[]> => (await c.readEntries()).flatMap((e) => (e.ok ? [e.value] : []));
 

@@ -1,5 +1,5 @@
 import type { ChatEntry } from "./entries.ts";
-import { nth } from "../src/nth.ts";
+import { nth } from "../src/index.ts";
 
 /**
  * The entries a model should be shown, given a branch's full transcript. The transcript itself is never

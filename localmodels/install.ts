@@ -14,7 +14,7 @@ import { Lock, LockError } from "./lock.ts";
 import { fetchJson, type FetchFn } from "./net.ts";
 import { findGpu, type GpuFinding } from "./gpu.ts";
 import { isBuildTag, resolveBackend, resolveVersionTag, selectAsset, type Arch, type Platform, type ReleaseAsset } from "./release.ts";
-import { jsonList, jsonOr } from "../src/json.ts";
+import { jsonList, jsonOr } from "../src/index.ts";
 
 export class InstallError extends Error {
   override name = "InstallError";

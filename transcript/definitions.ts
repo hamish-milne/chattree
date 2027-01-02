@@ -1,6 +1,5 @@
 import { Type, type Static } from "typebox";
-import { sha256Hex, type BlobStore } from "../src/index.ts";
-import { safeParse } from "../src/validate.ts";
+import { type BlobStore, safeParse, sha256Hex } from "../src/index.ts";
 import { ChangeNotAllowed, stable, type AgentSetup, type Change, type PinnedDefinition } from "./setup.ts";
 import type { ChangeKind } from "./entries.ts";
 

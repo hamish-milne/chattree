@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "declaration": true,
+    "rootDir": "../..",
+    "outDir": "../../.tsbuild/ui-model",
+    "tsBuildInfoFile": "../../.tsbuild/ui-model.tsbuildinfo",
+    "types": []
+  },
+  "include": [
+    "./**/*"
+  ],
+  "references": [
+    {
+      "path": "../../src"
+    }
+  ]
+}

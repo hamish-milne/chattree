@@ -8,14 +8,13 @@
  * thread through this class, and the harness modules that work on a thread (loop, pump, turn) are its callers.
  */
 
-import { type Identity, type LockOptions, type TreeEdit } from "../src/index.ts";
+import type { Identity, LockOptions, TreeEdit } from "../src/index.ts";
 import { type AttachedState, type RestoreResult } from "./attached.ts";
 import { LeaseStore, type LeaseOwner } from "./lease.ts";
 import { type SecretSource } from "./secrets.ts";
-import { type AdapterRegistry, type BuiltProviders } from "../providers/registry.ts";
+import type { AdapterRegistry, BuiltProviders } from "../providers/index.ts";
 import { type IndexCache } from "./index-cache.ts";
-import { type ChatEntry, type PipelineConfig } from "../transcript/entries.ts";
-import { type Classifier } from "../transcript/setup.ts";
+import type { ChatEntry, Classifier, PipelineConfig } from "../transcript/index.ts";
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 /** An entry to append. The id is assigned if omitted (headers have none). */

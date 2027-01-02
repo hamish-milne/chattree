@@ -11,7 +11,7 @@
  * directory), and one that resolves inside the workspace (a planted or built `.cmd`) must also be listed in `tools.run.local`,
  * for example `./node_modules/.bin/*.cmd`, or it is refused. Without the flag the lookup is only made to say what to set.
  */
-import type { Host } from "../../src/host.ts";
+import type { Host } from "../../src/index.ts";
 import { globRegex } from "./run-keys.ts";
 
 const UNSAFE = /[%^&|<>"!\r\n\0]/;

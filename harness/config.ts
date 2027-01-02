@@ -1,5 +1,5 @@
 import { Type, type Static, type StaticDecode, type TSchema } from "typebox";
-import { pattern, record, rules, said, section, strictObject, withDefault } from "../src/validate.ts";
+import { pattern, record, rules, said, section, strictObject, withDefault } from "../src/index.ts";
 
 /**
  * The harness configuration file (`harness.yml`): the outside world only. Machine setup (which providers, the

@@ -1,4 +1,4 @@
-import { editConfig, type ConfigResult } from "../src/config.ts";
+import { type ConfigResult, editConfig } from "../src/index.ts";
 import type { Document } from "yaml";
 import { isMap, isScalar } from "yaml";
 import { harnessConfig, type HarnessConfig } from "./config.ts";

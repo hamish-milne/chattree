@@ -7,23 +7,25 @@
  * thread through this class, and the harness modules that work on a thread (loop, pump, turn) are its callers.
  */
 
-import { parseConfig, type ConfigResult } from "../src/config.ts";
-import { parse } from "../src/validate.ts";
 import {
+  acquireLock,
+  type ConfigResult,
+  type DecodeResult,
+  decodeSpan,
+  encodeEntry,
+  endsCleanly,
   FrameError,
   Git,
   GitError,
-  ParseError,
-  decodeSpan,
-  acquireLock,
-  encodeEntry,
-  endsCleanly,
-  parseFile,
-  scan,
-  type DecodeResult,
   type Host,
   type Identity,
+  nth,
+  parse,
+  parseConfig,
+  ParseError,
+  parseFile,
   type Pipeline,
+  scan,
 } from "../src/index.ts";
 import { canonicalInstructionPath, changedFiles, instructionText, isRepoPath } from "./instruction-files.ts";
 import { BLOBS_DIR, HostBlobStore, RecordingBlobStore, blobRefs, setupBlobs } from "./blob-store.ts";
@@ -50,40 +52,58 @@ import type { GrantStore } from "./approvals.ts";
 import { SCHEMA_COMMENT, SCHEMA_PATH, configJsonSchema } from "./config-schema.ts";
 import { redactionPatterns } from "./secrets.ts";
 import { ConfigNotTrusted, NO_CONFIG, TrustStore, configHash, judge, type ConfigTrust } from "./trust.ts";
-import { ProviderSetupError, buildProviders, validateProviders, type AdapterRegistry, type BuiltProviders } from "../providers/registry.ts";
-import type { ProviderAdapter } from "../providers/types.ts";
-import { tableBytes, type PriceTable } from "../providers/pricing.ts";
+import {
+  type AdapterRegistry,
+  buildProviders,
+  type BuiltProviders,
+  type ModelInfo,
+  type PriceTable,
+  type ProviderAdapter,
+  ProviderSetupError,
+  tableBytes,
+  validateProviders,
+} from "../providers/index.ts";
 import { computeLedger, priceResolver, type Ledger, type PriceResolver, type Spend } from "./ledger.ts";
 import { FileIndexCache, type IndexCache } from "./index-cache.ts";
-import { contextEntries } from "../transcript/context.ts";
-import { EntryReader, FORMAT, createPipeline, idOf, type FormatVersion, type ChangeKind, type ChatEntry } from "../transcript/entries.ts";
-import type { TrimRule } from "../transcript/trim.ts";
-import { DEFAULT_MAX_ATTACHMENT_BYTES, attachmentKind, decodeText, mimeCharset, normalizeMime } from "../transcript/attachments.ts";
-import { DEFAULT_RENDERER, findRenderer, type Renderers } from "../transcript/renderer.ts";
-import type { ModelInfo } from "../providers/registry.ts";
 import {
-  ChangeNotAllowed,
+  type AgentSetup,
   applyChange,
+  attachmentKind,
+  type Change,
+  type ChangeKind,
+  ChangeNotAllowed,
+  type ChatEntry,
+  contextEntries,
   coreClassify,
+  createPipeline,
+  createUlid,
+  decodeText,
+  DEFAULT_MAX_ATTACHMENT_BYTES,
+  DEFAULT_RENDERER,
+  EntryReader,
+  findRenderer,
   foldSetup,
+  FORMAT,
+  type FormatVersion,
   hasRequested,
+  idOf,
   inToolLoop,
+  mimeCharset,
   minimizeChange,
+  type ModelSetup,
+  normalizeMime,
   prefixLags,
+  type Renderers,
   sameSetup,
   servedModelId,
-  withDefsOf,
-  type AgentSetup,
-  type Change,
-  type ModelSetup,
   type SetupChange,
-} from "../transcript/setup.ts";
-import { createUlid } from "../transcript/ulid.ts";
+  type TrimRule,
+  withDefsOf,
+} from "../transcript/index.ts";
 import { assistantFromCompleted, toEntryBlocks } from "./blocks.ts";
 import { StreamAccumulator } from "./partial.ts";
 import { journalIsLive, readJournal, requestAbortOf } from "./journal.ts";
 import { usageRecord } from "./ledger.ts";
-import { nth } from "../src/nth.ts";
 
 /** The transcript, relative to the repository root. */
 export { CHAT_FILE };

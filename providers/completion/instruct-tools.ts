@@ -4,7 +4,7 @@
  * template, for a model with no dialect): so a model trained to call tools is asked in the way it was trained, and there is no grammar of ours to
  * teach it. The calls are the same job as the blocks: `insert` is `<insert>`, `replace_lines` and `add_after` are the two forms of `<edit>`.
  */
-import type { ToolDefinition } from "../../transcript/definitions.ts";
+import type { ToolDefinition } from "../../transcript/index.ts";
 import type { InstructFormat } from "./format.ts";
 import { finishInstruct, INSTRUCT_SYSTEM, parseInstruct, renderInstruct, type InstructAnswer, type InstructEdit } from "./instruct.ts";
 

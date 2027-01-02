@@ -11,8 +11,7 @@ import { Compile, type Validator } from "typebox/compile";
 import type { TLocalizedValidationError } from "typebox/error";
 import { Guard } from "typebox/guard";
 import { Pointer } from "typebox/schema";
-import { nth } from "../src/nth.ts";
-import { nodeAt } from "../src/validate.ts";
+import { nodeAt, nth } from "../src/index.ts";
 
 type Schema = Record<string, unknown>;
 

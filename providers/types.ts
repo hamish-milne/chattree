@@ -1,6 +1,4 @@
-import type { MediaSpec } from "../transcript/media-spec.ts";
-import type { Block, ModelContext } from "../transcript/context-builder.ts";
-import type { AgentSetup, Change } from "../transcript/setup.ts";
+import type { AgentSetup, Block, Change, MediaSpec, ModelContext } from "../transcript/index.ts";
 
 /**
  * The provider seam. An adapter is a stateless translation: it takes a `ModelContext` and the agent's setup, makes one

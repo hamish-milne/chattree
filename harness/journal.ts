@@ -1,8 +1,6 @@
 import { Type } from "typebox";
-import type { Host } from "../src/host.ts";
-import { JsonlWriter, readJsonl } from "../src/jsonl.ts";
-import { safeParse } from "../src/validate.ts";
-import type { Completed, StreamEvent } from "../providers/types.ts";
+import { type Host, JsonlWriter, readJsonl, safeParse } from "../src/index.ts";
+import type { Completed, StreamEvent } from "../providers/index.ts";
 
 /**
  * The journal of a request in flight: one append-only JSON-lines file per branch, beside the

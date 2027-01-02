@@ -1,17 +1,16 @@
-import type { Sampling } from "../localmodels/config.ts";
-import { modeSampling, type ModelEntry } from "../localmodels/config.ts";
-import { resolveName } from "../localmodels/catalog.ts";
-import { AdapterRegistry, localModelsDefinition } from "../providers/index.ts";
+import { type ModelEntry, modeSampling, resolveName, type Sampling } from "../localmodels/index.ts";
 import {
+  AdapterRegistry,
   chooseFormat,
-  completionFormat,
-  suggest,
   type CompleteOptions,
+  completionFormat,
+  localModelsDefinition,
+  suggest,
   type SuggestInput,
+  type Suggestion,
   type SuggestMode,
   type SuggestTarget,
-  type Suggestion,
-} from "../providers/completion/index.ts";
+} from "../providers/index.ts";
 import { entryDialect, localRuntime } from "./providers.ts";
 import type { AppEnv } from "./env.ts";
 

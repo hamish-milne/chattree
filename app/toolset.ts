@@ -3,28 +3,32 @@
  * the MCP servers the thread has accepted; `harness.yml` decides which of them are offered at all. The module also holds
  * the helpers that find busybox and ffmpeg for the host. The terminal's approval prompt is `cli/toolset.ts`.
  */
-import type { Conversation } from "../harness/conversation.ts";
+import {
+  type Conversation,
+  type Converter,
+  ffmpegConverter,
+  type ForkDeps,
+  forkTool,
+  JobRegistry,
+  jobTools,
+  leafTools,
+  type LoopEvent,
+  type McpDeps,
+  type McpPool,
+  McpServers,
+  mergeTool,
+  resolveSubagentModels,
+  searchTool,
+  skillTool,
+  subagentTool,
+  ThreadRuns,
+  threadTools,
+  ToolRegistry,
+} from "../harness/index.ts";
 import { localOwner } from "./owner.ts";
-import { JobRegistry, jobTools } from "../harness/jobs.ts";
-import type { LoopEvent } from "../harness/loop.ts";
-import { leafTools } from "../harness/starter/index.ts";
-import { forkTool, mergeTool, type ForkDeps } from "../harness/fork-tools.ts";
-import { ThreadRuns } from "../harness/runs.ts";
-import { skillTool } from "../harness/skill-tool.ts";
-import { subagentTool } from "../harness/subagent.ts";
-import { searchTool } from "../harness/search-tool.ts";
-import { threadTools } from "../harness/thread-tools.ts";
-import { resolveSubagentModels } from "../harness/subagent-models.ts";
 import { settingsProblems } from "../providers/index.ts";
 import { providerRegistry } from "./providers.ts";
-import type { McpPool } from "../harness/mcp/pool.ts";
-import { McpServers, type McpDeps } from "../harness/mcp/servers.ts";
-import { ToolRegistry } from "../harness/tools.ts";
-import { BUSYBOX_HINT, BusyboxError, ensureBusybox } from "../hosts/busybox.ts";
-import { FfmpegError, ensureFfmpeg } from "../hosts/ffmpeg.ts";
-import type { Converter } from "../harness/converter.ts";
-import { ffmpegConverter } from "../harness/ffmpeg-converter.ts";
-import { findBusybox } from "../hosts/node.ts";
+import { BUSYBOX_HINT, BusyboxError, ensureBusybox, ensureFfmpeg, FfmpegError, findBusybox } from "../hosts/index.ts";
 import { AppError } from "./errors.ts";
 import type { AppEnv } from "./env.ts";
 

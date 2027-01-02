@@ -78,6 +78,29 @@ export default {
       to: { path: "^(cli|extensions)/" },
     },
     {
+      name: "only-through-the-index",
+      severity: "error",
+      comment:
+        "A system's `index.ts` is its public surface (ADR 45). Code outside it imports from there, never from one of its other files; if something is missing, add it to the index.",
+      from: { path: "^([^/]+)/", pathNot: "^ui/model/" },
+      to: {
+        path: "^(src|transcript|hosts|localmodels|providers|harness|app)/",
+        pathNot: ["^$1/", "^(src|transcript|hosts|localmodels|providers|harness|app)/index\\.ts$", "^src/(validate|nth)\\.ts$"],
+      },
+    },
+    {
+      name: "ui-model-is-browser-safe",
+      severity: "error",
+      comment:
+        "ui/model runs in the webview, which is a separate bundle. By value it may use only the two pure modules of src it already does (`validate`, `nth`); a barrel such as src/index.ts would bring the schemas, git and the file system into the page. Type imports cost nothing and are free.",
+      from: { path: "^ui/model/" },
+      to: {
+        path: "^(src|transcript|hosts|localmodels|providers|harness|app|cli|ui|extensions)/",
+        pathNot: ["^ui/model/", "^src/(validate|nth)\\.ts$"],
+        dependencyTypesNot: ["type-only"],
+      },
+    },
+    {
       name: "not-to-unresolvable",
       severity: "error",
       from: {},

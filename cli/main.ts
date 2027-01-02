@@ -3,17 +3,14 @@
  * `models`, `run`, `chat`) are handled here. Every other verb is turned into a slash-command line and sent through the
  * same `Engine` a session uses, so a verb and its in-session command share one implementation and one set of rules.
  */
-import { AppError } from "../app/errors.ts";
+import { AppError, editorFor, ensureSettingsFile, findProject, loadSettings, openThread, runInit } from "../app/index.ts";
 import { parseArgs } from "node:util";
 import { describeSettings } from "./commands/settings.ts";
-import { editorFor, ensureSettingsFile, loadSettings } from "../app/settings.ts";
-import { runInit } from "../app/init.ts";
 import { runModels } from "./models.ts";
 import { CliError, type Io } from "./io.ts";
 import { Engine } from "./engine.ts";
 import { defaultCommands } from "./commands/index.ts";
 import { parseThinking, parseToolView, PlainRenderer } from "./output.ts";
-import { findProject, openThread } from "../app/project.ts";
 import { SessionStore } from "./session.ts";
 import { runChat } from "./chat.ts";
 import { runRunner } from "./run.ts";

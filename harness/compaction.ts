@@ -1,13 +1,20 @@
-import { contextEntries } from "../transcript/context.ts";
-import { buildContext, type ModelContext } from "../transcript/context-builder.ts";
+import {
+  buildContext,
+  byteLength,
+  type ChatEntry,
+  chattreeEnglishV1,
+  contextEntries,
+  idOf,
+  type ModelContext,
+  planTrim,
+  servedModelId,
+  textBytes,
+  type TrimRule,
+} from "../transcript/index.ts";
 import { NoModelPinned, type Conversation } from "./conversation.ts";
-import { idOf, type ChatEntry } from "../transcript/entries.ts";
 import { askModel } from "./oneshot.ts";
 import { prepareContext, type PrepareOptions, type Prepared } from "./request.ts";
-import { chattreeEnglishV1 } from "../transcript/renderer.ts";
-import { servedModelId } from "../transcript/setup.ts";
-import { planTrim, byteLength, textBytes, type TrimRule } from "../transcript/trim.ts";
-import { nth } from "../src/nth.ts";
+import { nth } from "../src/index.ts";
 
 /**
  * Keeping a thread inside the model's window. `compactionSettings` reads the policy from `harness.yml`; `autoCompact`

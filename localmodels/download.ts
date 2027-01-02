@@ -8,7 +8,7 @@ import { createReadStream } from "node:fs";
 import { mkdir, open, rename, rm, stat } from "node:fs/promises";
 import { dirname } from "node:path";
 import { FetchError, fetchFollow, type FetchFn } from "./net.ts";
-import { streamChunks } from "../src/stream.ts";
+import { streamChunks } from "../src/index.ts";
 
 interface Progress {
   received: number;

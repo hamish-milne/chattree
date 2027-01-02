@@ -5,10 +5,8 @@
  */
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { compactionSettings } from "../../harness/compaction.ts";
-import { planTrim } from "../../transcript/trim.ts";
-import { readCommitGraph } from "../../harness/graph.ts";
-import type { ChatEntry } from "../../transcript/entries.ts";
+import { compactionSettings, readCommitGraph } from "../../harness/index.ts";
+import { type ChatEntry, planTrim } from "../../transcript/index.ts";
 import type { Ctx } from "../engine.ts";
 import { exportMarkdown } from "../export.ts";
 import { askModel } from "../oneshot.ts";
@@ -16,7 +14,7 @@ import { formatTranscript } from "../output.ts";
 import { resolveEntry } from "../refs.ts";
 import type { Command } from "../registry.ts";
 import { failure } from "../turn.ts";
-import { nth } from "../../src/nth.ts";
+import { nth } from "../../src/index.ts";
 
 const entriesOf = async (ctx: Ctx): Promise<ChatEntry[]> => (await ctx.convo.readEntries()).flatMap((e) => (e.ok ? [e.value] : []));
 

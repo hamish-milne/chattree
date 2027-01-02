@@ -7,10 +7,8 @@ import { mkdir, open } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import type { DaemonEvent, DaemonStatus } from "./control.ts";
 import { logFile, pidAlive, readInfo, removeInfo, runDir, type DaemonInfo } from "./daemon-files.ts";
-import { streamChunks } from "../src/stream.ts";
-import { asString, jsonOr } from "../src/json.ts";
+import { asString, jsonOr, safeParse, streamChunks } from "../src/index.ts";
 import { Type, type StaticDecode, type TSchema } from "typebox";
-import { safeParse } from "../src/validate.ts";
 
 export class DaemonError extends Error {
   override name = "DaemonError";

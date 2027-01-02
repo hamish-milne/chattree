@@ -1,6 +1,6 @@
 import { hostname } from "node:os";
-import type { LeaseOwner } from "../harness/lease.ts";
-import { hasCode } from "../src/json.ts";
+import type { LeaseOwner } from "../harness/index.ts";
+import { hasCode } from "../src/index.ts";
 
 /** Who this process is, as it appears in run leases and request journals. */
 export function localOwner(session?: string): LeaseOwner & { pid: number; host: string } {

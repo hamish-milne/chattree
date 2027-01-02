@@ -1,4 +1,4 @@
-import type { Block } from "../transcript/context-builder.ts";
+import type { Block } from "../transcript/index.ts";
 import { parseSse, type SseEvent } from "./sse.ts";
 import { USER_AGENT } from "./identity.ts";
 import { ProviderError, type Completed, type ErrorKind, type ModelStream, type StreamEvent, type StreamRequest } from "./types.ts";

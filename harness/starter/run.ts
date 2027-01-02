@@ -4,7 +4,7 @@
  * `script` is the escape hatch: a string for POSIX `sh -c`, which always needs approval. Both use the host's `run` and are
  * refused on a host that cannot run commands.
  */
-import type { RunOutcome, RunSpec } from "../../src/host.ts";
+import { isJson, nth, type RunOutcome, type RunSpec } from "../../src/index.ts";
 import { JobLog } from "../job-log.ts";
 import { CommandSyntax, parseCommand, type ParsedCommand } from "./command.ts";
 import { GlobError, expandGlob } from "./glob.ts";
@@ -14,8 +14,6 @@ import { isStarted, type Tool, type ToolContext, type ToolOutput } from "../tool
 import { batchProblem, batchStage, findProgram, isBatch, localAllowed } from "./batch.ts";
 import { runAllowKeys, runCovers, validateRunKey } from "./run-keys.ts";
 import { optNumberArg, stringArg } from "../tool-args.ts";
-import { isJson } from "../../src/json.ts";
-import { nth } from "../../src/nth.ts";
 
 export interface RunToolOptions {
   /** Which environment variables `$VAR` may read, and their values. Default: none. `"*"` allows every name in `values`. */

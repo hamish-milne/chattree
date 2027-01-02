@@ -1,5 +1,5 @@
 import { release, type } from "node:os";
-import type { HostEnvironment } from "../harness/environment.ts";
+import type { HostEnvironment } from "../harness/index.ts";
 import type { AppEnv } from "./env.ts";
 
 /**

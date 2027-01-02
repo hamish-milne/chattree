@@ -1,7 +1,7 @@
 /** The terminal's approval prompt: asks about a call and parses the typed answer. The tools themselves are `app/toolset.ts`. */
-import type { Approval, ApprovalRequest } from "../harness/loop.ts";
+import type { Approval, ApprovalRequest } from "../harness/index.ts";
 import type { AskFn, Choice } from "./session-state.ts";
-import { describeCall } from "../app/tool-lines.ts";
+import { describeCall } from "../app/index.ts";
 
 /** The user's answer to "may this call run?", as a loop approval. */
 function parseAnswer(answer: string, request: Pick<ApprovalRequest, "keys">): "no" | Approval {

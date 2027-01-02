@@ -1,7 +1,7 @@
-import { loadPinned } from "../transcript/definitions.ts";
+import { loadPinned } from "../transcript/index.ts";
 import { asSkill, skillText } from "./skills.ts";
 import type { Tool, ToolOutput } from "./tools.ts";
-import { optString } from "../providers/wire.ts";
+import { optString } from "../providers/index.ts";
 
 /** How many names an error lists. */
 const LISTED = 200;

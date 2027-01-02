@@ -1,6 +1,5 @@
 import { Type, type Static, type StaticDecode, type TSchema } from "typebox";
-import type { Issue } from "../src/errors.ts";
-import { pattern, record, rules, safeParse, strictObject } from "../src/validate.ts";
+import { type Issue, pattern, record, rules, safeParse, strictObject } from "../src/index.ts";
 import { Limiter, type HttpOptions } from "./http.ts";
 import { effectiveTable, emptyTable, pricingConfig, type PriceTable } from "./pricing.ts";
 import type { ProviderAdapter } from "./types.ts";

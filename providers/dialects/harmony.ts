@@ -1,5 +1,4 @@
-import type { AttachmentPart, Turn } from "../../transcript/context-builder.ts";
-import type { ToolDefinition } from "../../transcript/definitions.ts";
+import type { AttachmentPart, ToolDefinition, Turn } from "../../transcript/index.ts";
 import type { Dialect, Emit, Parser, RenderInput } from "../dialect.ts";
 import { audioFrameOf, userContent } from "./media.ts";
 import { ProviderError } from "../types.ts";

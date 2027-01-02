@@ -3,7 +3,7 @@
  * decided, and the check a subagent makes before handing back. These work on a narrow view of the conversation, so they do not need
  * the class; they throw `AttachedError` and `Conversation` turns that into its own error.
  */
-import type { DecodeResult, Git, Host, Identity, TreeEdit } from "../src/index.ts";
+import type { ConfigResult, DecodeResult, Git, Host, Identity, TreeEdit } from "../src/index.ts";
 import {
   ATTACHED_FILE,
   CODE_DEFAULTS,
@@ -21,9 +21,8 @@ import {
   type RestoreResult,
 } from "./attached.ts";
 import type { CodePlan, CodeResult } from "./conversation-types.ts";
-import type { ChatEntry } from "../transcript/entries.ts";
+import type { ChatEntry } from "../transcript/index.ts";
 import type { HarnessConfig } from "./config.ts";
-import type { ConfigResult } from "../src/config.ts";
 
 /** What the code merge needs from the conversation it is working for. */
 export interface CodeMergeContext {

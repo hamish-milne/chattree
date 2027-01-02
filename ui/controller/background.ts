@@ -1,14 +1,20 @@
-import { localOwner } from "../../app/owner.ts";
-import { mediaFor, type ToolSet } from "../../app/toolset.ts";
-import { openThread, type Project } from "../../app/project.ts";
-import type { AppEnv } from "../../app/env.ts";
-import type { Conversation } from "../../harness/conversation.ts";
-import { SYSTEM_PROMPT, type HostEnvironment } from "../../harness/environment.ts";
-import { toolDrift, type LoopEvent } from "../../harness/loop.ts";
-import { Pump, type Question } from "../../harness/pump.ts";
-import type { CycleEnd, RunOptions } from "../../harness/runs.ts";
-import { deliverSubagents, subagentChildRegistry, subagentGrants, subagentNudge } from "../../harness/subagent.ts";
-import { thrownText } from "../../providers/wire.ts";
+import { type AppEnv, localOwner, mediaFor, openThread, type Project, type ToolSet } from "../../app/index.ts";
+import {
+  type Conversation,
+  type CycleEnd,
+  deliverSubagents,
+  type HostEnvironment,
+  type LoopEvent,
+  Pump,
+  type Question,
+  type RunOptions,
+  subagentChildRegistry,
+  subagentGrants,
+  subagentNudge,
+  SYSTEM_PROMPT,
+  toolDrift,
+} from "../../harness/index.ts";
+import { thrownText } from "../../providers/index.ts";
 
 /** What the background runner needs from the controller. */
 export interface BackgroundHost {

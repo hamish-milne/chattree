@@ -1,10 +1,17 @@
-import { localOwner } from "../../app/owner.ts";
-import { mediaFor, type ToolSet } from "../../app/toolset.ts";
-import type { AppEnv } from "../../app/env.ts";
-import type { Conversation } from "../../harness/conversation.ts";
-import { SYSTEM_PROMPT, type HostEnvironment } from "../../harness/environment.ts";
-import { unanswered } from "../../harness/tip.ts";
-import { runLoop, syncTools, toolDrift, type Approval, type ApprovalRequest, type LoopEvent, type LoopResult } from "../../harness/loop.ts";
+import { type AppEnv, localOwner, mediaFor, type ToolSet } from "../../app/index.ts";
+import {
+  type Approval,
+  type ApprovalRequest,
+  type Conversation,
+  type HostEnvironment,
+  type LoopEvent,
+  type LoopResult,
+  runLoop,
+  syncTools,
+  SYSTEM_PROMPT,
+  toolDrift,
+  unanswered,
+} from "../../harness/index.ts";
 
 export interface RunOptions {
   env: AppEnv;

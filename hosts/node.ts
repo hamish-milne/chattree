@@ -9,9 +9,19 @@ import * as fsp from "node:fs/promises";
 import * as nodePath from "node:path";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import type { ExecOptions, ExecResult, FileStat, Fs, Host, HostProcess, PathOps, RunOutcome, RunSpec } from "../src/host.ts";
-import { hasCode } from "../src/json.ts";
-import { nth } from "../src/nth.ts";
+import {
+  type ExecOptions,
+  type ExecResult,
+  type FileStat,
+  type Fs,
+  hasCode,
+  type Host,
+  type HostProcess,
+  nth,
+  type PathOps,
+  type RunOutcome,
+  type RunSpec,
+} from "../src/index.ts";
 
 const DEFAULT_MAX_OUTPUT = 256 * 1024 * 1024;
 

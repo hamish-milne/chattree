@@ -5,16 +5,15 @@
  */
 import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { decodeText, attachmentKind } from "../../transcript/attachments.ts";
-import type { NewEntry } from "../../harness/conversation.ts";
-import { ConversationError } from "../../harness/conversation.ts";
+import { attachmentKind, decodeText } from "../../transcript/index.ts";
+import { ConversationError, type NewEntry } from "../../harness/index.ts";
 import type { Command } from "../registry.ts";
 import type { Ctx } from "../engine.ts";
 import type { StagedAttachment } from "../session-state.ts";
 import { detectMime } from "../mime.ts";
 import type { Output } from "../output.ts";
 import { failure, runTurn } from "../turn.ts";
-import { nth } from "../../src/nth.ts";
+import { nth } from "../../src/index.ts";
 
 const kb = (n: number): string =>
   n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KiB` : `${(n / 1024 / 1024).toFixed(1)} MiB`;

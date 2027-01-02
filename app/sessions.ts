@@ -7,7 +7,7 @@
  *
  * Paths are whatever the editor calls a file; the same path always means the same file here.
  */
-import { EditSession, type EditSessionOptions, type InstructChange } from "../providers/completion/index.ts";
+import { EditSession, type EditSessionOptions, type InstructChange } from "../providers/index.ts";
 import type { SessionFollow, SessionStore } from "./session-store.ts";
 
 export interface SessionRegistryOptions {

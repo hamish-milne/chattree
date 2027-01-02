@@ -21,15 +21,13 @@ import { Type } from "typebox";
 import {
   applyLineHunk,
   EditSession,
-  lineHunk,
   type EditSessionOptions,
   type InstructChange,
   type LedgerEntry,
+  lineHunk,
   type MemberEvent,
-} from "../providers/completion/index.ts";
-import type { Host } from "../src/host.ts";
-import { JsonlWriter, readJsonl } from "../src/jsonl.ts";
-import { safeParse } from "../src/validate.ts";
+} from "../providers/index.ts";
+import { type Host, JsonlWriter, readJsonl, safeParse } from "../src/index.ts";
 
 type Source = NonNullable<InstructChange["source"]>;
 

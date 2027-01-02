@@ -2,8 +2,7 @@
  * Media-type detection for files the user attaches (`/attach`, `say --attach`). The harness requires the host to name each
  * attachment's type; this module makes that guess, and is the only place that knows about file extensions.
  */
-import { decodeText, normalizeMime, TextAttachmentError } from "../transcript/attachments.ts";
-import { sniffFormat } from "../transcript/formats.ts";
+import { decodeText, normalizeMime, sniffFormat, TextAttachmentError } from "../transcript/index.ts";
 
 const BY_EXTENSION: Record<string, string> = {
   png: "image/png",

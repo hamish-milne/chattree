@@ -3,8 +3,7 @@
  * else: by its dialect, through `/completion`, or by the server's chat template. What comes back is the calls it made. Like the rest of this
  * folder it is for measuring: it does not stream, and the time that matters is the whole round trip.
  */
-import type { ToolDefinition } from "../../transcript/definitions.ts";
-import { emptySetup } from "../../transcript/setup.ts";
+import { emptySetup, type ToolDefinition } from "../../transcript/index.ts";
 import { collectStream } from "../conformance.ts";
 import type { ProviderAdapter } from "../types.ts";
 import { thrownText } from "../wire.ts";

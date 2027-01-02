@@ -1,5 +1,5 @@
-import type { Block } from "../transcript/context-builder.ts";
-import type { Observed, StreamEvent, Usage } from "../providers/types.ts";
+import type { Block } from "../transcript/index.ts";
+import type { Observed, StreamEvent, Usage } from "../providers/index.ts";
 
 /**
  * Folds a stream's events into what is known so far: the complete blocks, the text received for a block that is

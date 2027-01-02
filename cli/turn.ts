@@ -1,19 +1,22 @@
-import { AppError } from "../app/errors.ts";
-import { ChangeNotAllowed } from "../transcript/setup.ts";
-import { localOwner } from "../app/owner.ts";
-import type { ChangeKind } from "../transcript/entries.ts";
-import { CompactionInsufficient, ContextFull } from "../harness/compaction.ts";
-import { LimitExceeded } from "../harness/limits.ts";
-import { JournalBusy } from "../harness/journal.ts";
-import { ThreadBusy } from "../harness/lease.ts";
-import { requestStream } from "../harness/turn.ts";
-import { ConfigNotTrusted } from "../harness/trust.ts";
-import { runLoop, syncTools, ToolsNotSupported, ToolsOutOfSync, type LoopEvent } from "../harness/loop.ts";
-import { summarizeCall } from "../app/tool-lines.ts";
-import { ProviderError, type StreamEvent } from "../providers/types.ts";
+import { AppError, localOwner, mediaFor, summarizeCall } from "../app/index.ts";
+import { type ChangeKind, ChangeNotAllowed } from "../transcript/index.ts";
+import {
+  CompactionInsufficient,
+  ConfigNotTrusted,
+  ContextFull,
+  JournalBusy,
+  LimitExceeded,
+  type LoopEvent,
+  requestStream,
+  runLoop,
+  syncTools,
+  ThreadBusy,
+  ToolsNotSupported,
+  ToolsOutOfSync,
+} from "../harness/index.ts";
+import { ProviderError, type StreamEvent } from "../providers/index.ts";
 import type { Ctx } from "./engine.ts";
 import type { Output } from "./output.ts";
-import { mediaFor } from "../app/toolset.ts";
 
 // The session-facing side of a model request. The harness throws its refusals and limits; this module turns each one into a
 // question, a notice or an error, and is where a user's "go ahead anyway" is carried into the next attempt.

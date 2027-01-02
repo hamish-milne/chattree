@@ -7,7 +7,7 @@ import { PathRefused, display, resolveInWorkspace } from "./workspace.ts";
 import type { Tool } from "../tools.ts";
 import { PATH_ALIASES, flattenArgs } from "./args.ts";
 import { ALL } from "../approvals.ts";
-import { sniffFormat } from "../../transcript/formats.ts";
+import { sniffFormat } from "../../transcript/index.ts";
 
 /** The most bytes of a picture, sound or document `mm_read` hands to the model. A larger file is refused, never cut. */
 export const MM_READ_MAX_BYTES = 5 * 1024 * 1024;

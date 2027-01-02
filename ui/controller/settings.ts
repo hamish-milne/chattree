@@ -6,13 +6,9 @@
 import { isDeepStrictEqual } from "node:util";
 import { Type } from "typebox";
 import { stringify } from "yaml";
-import type { Conversation } from "../../harness/conversation.ts";
-import { isRepoPath } from "../../harness/instruction-files.ts";
-import { configJsonSchema } from "../../harness/config-schema.ts";
-import { harnessConfig } from "../../harness/config.ts";
-import { validateProviders, type AdapterRegistry } from "../../providers/registry.ts";
-import { editConfig, parseConfig } from "../../src/config.ts";
-import { safeParse } from "../../src/validate.ts";
+import { configJsonSchema, type Conversation, harnessConfig, isRepoPath } from "../../harness/index.ts";
+import { type AdapterRegistry, validateProviders } from "../../providers/index.ts";
+import { editConfig, parseConfig, safeParse } from "../../src/index.ts";
 import type { FormIssue, FormSpec } from "../model/form.ts";
 import type { InstructionState, ModelInfo, ProviderModels, ProviderStatus } from "../model/settings.ts";
 

@@ -1,10 +1,18 @@
-import { base64 } from "../transcript/attachments.ts";
+import {
+  type AgentSetup,
+  type AttachmentPart,
+  base64,
+  type Block,
+  type Change,
+  type ModelContext,
+  servedModelId,
+  stable,
+  type ToolDefinition,
+  type Turn,
+} from "../transcript/index.ts";
 import { ANTHROPIC_MEDIA } from "./media-specs.ts";
 import { Type, type Static } from "typebox";
-import type { AttachmentPart, Block, ModelContext, Turn } from "../transcript/context-builder.ts";
-import type { ToolDefinition } from "../transcript/definitions.ts";
-import { servedModelId, stable, type AgentSetup, type Change } from "../transcript/setup.ts";
-import { safeParse, strictObject } from "../src/validate.ts";
+import { safeParse, strictObject } from "../src/index.ts";
 import { defineAdapter, commonProviderFields, envName, httpOptionsFor, modelsFor, pricesFor } from "./registry.ts";
 import { ANTHROPIC_MODELS, ANTHROPIC_PRICES } from "./pricing-data.ts";
 import { httpStream, jsonRequest, type HttpMapper, type HttpOptions, type HttpRequestSpec } from "./http.ts";

@@ -3,14 +3,13 @@
  * thread has accepted them, and a server whose configuration or tool list changed must be accepted again; each tool call still asks.
  * `forget` unpins a server from the thread, and `refresh` reconnects the accepted ones.
  */
-import { toolDrift, syncMcpTools } from "../../harness/loop.ts";
-import { describeServer, pinServer, serverOf, serverState, type ServerStatus } from "../../harness/mcp/servers.ts";
+import { describeServer, pinServer, serverOf, serverState, type ServerStatus, syncMcpTools, toolDrift } from "../../harness/index.ts";
 import type { Ctx } from "../engine.ts";
 import type { Command } from "../registry.ts";
 import type { Output } from "../output.ts";
 import { withConfirmation } from "../changes.ts";
 import { failure } from "../turn.ts";
-import { nth } from "../../src/nth.ts";
+import { nth } from "../../src/index.ts";
 
 const flat = (s: string, max: number): string => {
   const t = s.replace(/\s+/g, " ").trim();

@@ -1,4 +1,4 @@
-import type { AttachmentPart, Block } from "../../transcript/context-builder.ts";
+import type { AttachmentPart, Block } from "../../transcript/index.ts";
 import type { Dialect, Emit, Parser, RenderInput } from "../dialect.ts";
 import { audioFrameOf, resultContent, userContent } from "./media.ts";
 import { nextMarker, safeLength, Trimmer } from "./scan.ts";

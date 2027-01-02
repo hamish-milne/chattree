@@ -18,7 +18,8 @@
   },
   "ignorePatterns": [
     "node_modules/**",
-    "vendor/**"
+    "vendor/**",
+    ".tsbuild/**"
   ],
   "rules": {
     "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],

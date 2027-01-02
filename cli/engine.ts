@@ -3,34 +3,49 @@
  * that thread's tools, and the pump that runs the project's other threads. Commands and the terminal, plain and headless
  * hosts all drive it through `submit` and its methods; nothing here touches a terminal.
  */
-import type { Conversation } from "../harness/conversation.ts";
-import { localOwner } from "../app/owner.ts";
-import type { ChangeKind } from "../transcript/entries.ts";
+import {
+  type Approval,
+  type Conversation,
+  deliverSubagents,
+  type HostEnvironment,
+  type LoopEvent,
+  McpPool,
+  McpServers,
+  Pump,
+  type Question,
+  type RunOptions,
+  subagentChildRegistry,
+  subagentGrants,
+  subagentNudge,
+  syncMcpTools,
+  syncTools,
+  SYSTEM_PROMPT,
+  toolDrift,
+} from "../harness/index.ts";
+import {
+  buildToolSet,
+  createFork,
+  editorFor,
+  hostEnvironment,
+  localOwner,
+  mcpDeps,
+  type OpenedThread,
+  openThread,
+  type Project,
+  summarizeCall,
+  type ToolSet,
+} from "../app/index.ts";
+import type { ChangeKind, ChatEntry } from "../transcript/index.ts";
 import { CliError, type Io } from "./io.ts";
 import { ensureLocalModels } from "./models.ts";
-import type { OpenedThread, Project } from "../app/project.ts";
 import { plainStyle, type Output, type Style } from "./output.ts";
 import { parseCommand, Registry, tokenize, type Command } from "./registry.ts";
 import { emptyState, type AskFn, type Choice, type SessionState } from "./session-state.ts";
 import type { Session, SessionStore } from "./session.ts";
-import { summarizeCall } from "../app/tool-lines.ts";
-import { createFork } from "../app/project.ts";
 import { makeApprover } from "./toolset.ts";
-import { buildToolSet, mcpDeps, type ToolSet } from "../app/toolset.ts";
-import { syncMcpTools, syncTools, toolDrift, type Approval, type LoopEvent } from "../harness/loop.ts";
-import { McpPool } from "../harness/mcp/pool.ts";
-import { McpServers } from "../harness/mcp/servers.ts";
-import { Pump, type Question } from "../harness/pump.ts";
-import type { RunOptions } from "../harness/runs.ts";
 import { formatAge } from "./age.ts";
-import { deliverSubagents, subagentChildRegistry, subagentGrants, subagentNudge } from "../harness/subagent.ts";
-import type { ChatEntry } from "../transcript/entries.ts";
-import { openThread } from "../app/project.ts";
 import { followSkills, skillsWaiting } from "./skills.ts";
-import { SYSTEM_PROMPT, type HostEnvironment } from "../harness/environment.ts";
-import { hostEnvironment } from "../app/environment.ts";
-import { editorFor } from "../app/settings.ts";
-import { thrownText } from "../providers/wire.ts";
+import { thrownText } from "../providers/index.ts";
 
 const choiceMenu = (choices: readonly Choice[]): string => choices.map((c) => `[${c.key}] ${c.label}`).join("  ");
 

@@ -15,9 +15,9 @@
     "./ui/model/*": "./ui/model/*.ts",
     "./ui/fixtures/*": "./ui/fixtures/*.ts",
     "./ui/controller/*": "./ui/controller/*.ts",
-    "./hosts/*": "./hosts/*.ts",
-    "./app/*": "./app/*.ts",
-    "./providers/completion": "./providers/completion/index.ts",
+    "./hosts": "./hosts/index.ts",
+    "./app": "./app/index.ts",
+    "./providers": "./providers/index.ts",
     "./ui/host/*": "./ui/host/*.ts"
   },
   "scripts": {
@@ -25,7 +25,7 @@
     "test:slow": "node --no-warnings tools/test.ts slow",
     "test:all": "node --no-warnings tools/test.ts all",
     "test:perf": "node --no-warnings tools/test.ts perf",
-    "typecheck": "tsc -p tsconfig.src.json && tsc -p tsconfig.json && pnpm --filter chattree-vscode typecheck",
+    "typecheck": "tsc -b tsconfig.build.json && pnpm --filter chattree-vscode typecheck",
     "bench": "node --no-warnings bench/bench.ts",
     "catalog": "node --no-warnings scripts/catalog.ts",
     "chattree": "node --no-warnings cli/chattree.ts",

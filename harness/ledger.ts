@@ -1,7 +1,6 @@
-import { costOf, findModel, parseTable, tableHash, ttlMinutes, type PriceTable, type Tokens } from "../providers/pricing.ts";
-import type { ChatEntry } from "../transcript/entries.ts";
-import { applyChange, emptySetup, type AgentSetup } from "../transcript/setup.ts";
-import { nth } from "../src/nth.ts";
+import { costOf, findModel, parseTable, type PriceTable, tableHash, type Tokens, ttlMinutes } from "../providers/index.ts";
+import { type AgentSetup, applyChange, type ChatEntry, emptySetup } from "../transcript/index.ts";
+import { nth } from "../src/index.ts";
 
 /**
  * What a conversation has cost. Derived, never stored per entry: each response's usage is

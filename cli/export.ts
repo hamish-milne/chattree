@@ -1,6 +1,5 @@
-import type { Conversation } from "../harness/conversation.ts";
-import type { ChatEntry } from "../transcript/entries.ts";
-import { inlineBlobs } from "../transcript/context-builder.ts";
+import type { Conversation } from "../harness/index.ts";
+import { type ChatEntry, inlineBlobs } from "../transcript/index.ts";
 
 /**
  * Thread export to Markdown, for sharing. It is a read-only rendering of the transcript: the thread's own record is not

@@ -4,7 +4,7 @@
  * The refusal text goes back to the model as the tool's error. The file tools, and `run` for its input and output files,
  * call `resolveInWorkspace`; run-keys.ts applies it to the arguments of a `run` call before it can be approved.
  */
-import type { Host } from "../../src/host.ts";
+import type { Host } from "../../src/index.ts";
 
 export class PathRefused extends Error {
   override name = "PathRefused";

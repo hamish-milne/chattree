@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Host } from "../src/host.ts";
+import type { Host } from "../src/index.ts";
 
 /**
  * Which `harness.yml` each thread has been approved to run with. The file decides which providers get which

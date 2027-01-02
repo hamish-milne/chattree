@@ -1,5 +1,4 @@
-import type { Format } from "../transcript/formats.ts";
-import type { MediaTarget } from "../transcript/media-spec.ts";
+import type { Format, MediaTarget } from "../transcript/index.ts";
 
 /**
  * Turns a picture or sound into another format, so that a sink that does not take what the user has can be given

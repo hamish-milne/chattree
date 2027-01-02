@@ -8,7 +8,7 @@
  */
 import type { Conversation } from "./conversation.ts";
 import { PathRefused, resolveInWorkspace, unreadableRelative } from "./starter/workspace.ts";
-import type { Host } from "../src/host.ts";
+import type { Host } from "../src/index.ts";
 
 export interface FileOpenRequest {
   /** The thread (branch) the reference is from. */

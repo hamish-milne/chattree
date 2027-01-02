@@ -1,5 +1,5 @@
 import { Type } from "typebox";
-import { strictObject } from "../src/validate.ts";
+import { strictObject } from "../src/index.ts";
 import { defineAdapter, commonProviderFields, envName, httpOptionsFor, modelsFor, pricesFor, type ModelInfo } from "./registry.ts";
 import { compatibleSettings, openaiCompatibleAdapter } from "./openai-compatible.ts";
 import type { ModelPrice, PriceTable } from "./pricing.ts";

@@ -4,18 +4,15 @@
  * confirmation. A change the provider made to the agent itself (a model alias moving to a new version) waits to be accepted with
  * /accept, and requests do not go ahead until it is.
  */
-import type { Conversation } from "../../harness/conversation.ts";
-import { pinDefinition, loadDefinitions } from "../../transcript/definitions.ts";
-import { prefixLags, type AgentSetup, type ModelSetup } from "../../transcript/setup.ts";
-import { tableHash } from "../../providers/pricing.ts";
+import type { Conversation } from "../../harness/index.ts";
+import { type AgentSetup, loadDefinitions, type ModelSetup, pinDefinition, prefixLags } from "../../transcript/index.ts";
+import { type AdapterRegistry, settingsProblems, tableHash } from "../../providers/index.ts";
 import { IsObject } from "typebox";
-import { settingsProblems, type AdapterRegistry } from "../../providers/index.ts";
-import { providerRegistry } from "../../app/providers.ts";
+import { openThread, providerRegistry } from "../../app/index.ts";
 import { withConfirmation } from "../changes.ts";
-import { openThread } from "../../app/project.ts";
 import type { Command } from "../registry.ts";
 import { failure } from "../turn.ts";
-import { nth } from "../../src/nth.ts";
+import { nth } from "../../src/index.ts";
 
 const providersOf = async (convo: Conversation): Promise<Record<string, { $tag: string; [k: string]: unknown }>> => {
   const cfg = await convo.readConfig();

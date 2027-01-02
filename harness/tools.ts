@@ -1,11 +1,7 @@
 import type { JobLog } from "./job-log.ts";
-import type { BlobStore } from "../src/index.ts";
-import type { Host } from "../src/host.ts";
-import { pinDefinition, type ToolDefinition } from "../transcript/definitions.ts";
-import type { AgentSetup, PinnedDefinition } from "../transcript/setup.ts";
+import { asJson, type BlobStore, type Host, jsonOr, nth } from "../src/index.ts";
+import { type AgentSetup, pinDefinition, type PinnedDefinition, type ToolDefinition } from "../transcript/index.ts";
 import { coerceArgs, schemaProblems, validateArgs } from "./tool-schema.ts";
-import { nth } from "../src/nth.ts";
-import { asJson, jsonOr } from "../src/json.ts";
 
 /**
  * The host's tool registry: what a tool is, how its call is checked, and how

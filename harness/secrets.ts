@@ -1,5 +1,4 @@
-import { Git, type Host } from "../src/index.ts";
-import { nth } from "../src/nth.ts";
+import { Git, type Host, nth } from "../src/index.ts";
 
 /**
  * Where secret values come from. `harness.yml` holds only the *names* of environment

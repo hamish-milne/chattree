@@ -25,7 +25,7 @@ src/            runtime-independent core: codec, validation, blobs, Host seam, G
 hosts/          the Host implementations for a machine (Node)
 ```
 
-Dependencies point down, and `pnpm deps` checks it (ADR 45). `src/` imports nothing from the rest of the repository and is typechecked without Node types. `transcript/` imports only `src/`. `harness/` does not know about terminals. `providers/` does not know about git or the harness: what they take of a conversation comes from `transcript/`.
+Dependencies point down, and `pnpm deps` checks it (ADR 45). Each of `src/`, `transcript/`, `hosts/`, `localmodels/`, `providers/`, `harness/` and `app/` has an `index.ts`, which is its public surface: code in another system imports from there and from no other file of it (tests, tools and benchmarks may reach in). When something is missing, add it to the index in the same change. `src/` imports nothing from the rest of the repository and is typechecked without Node types. `transcript/` imports only `src/`. `harness/` does not know about terminals. `providers/` does not know about git or the harness: what they take of a conversation comes from `transcript/`.
 
 ## Topics
 

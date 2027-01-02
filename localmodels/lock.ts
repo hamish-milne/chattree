@@ -6,7 +6,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { Type } from "typebox";
-import { safeParse, withDefault } from "../src/validate.ts";
+import { safeParse, withDefault } from "../src/index.ts";
 
 export interface LockedFile {
   sha256: string;

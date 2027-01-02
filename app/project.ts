@@ -1,7 +1,5 @@
-import { Conversation, ConversationError, type ConversationOptions, type EntryRef } from "../harness/conversation.ts";
+import { CONFIG_FILE, Conversation, ConversationError, type ConversationOptions, type EntryRef, envSource } from "../harness/index.ts";
 import { ownerIsDead } from "./owner.ts";
-import { CONFIG_FILE } from "../harness/conversation.ts";
-import { envSource } from "../harness/secrets.ts";
 import { providerRegistry } from "./providers.ts";
 import { Git, GitError } from "../src/index.ts";
 import { AppError } from "./errors.ts";

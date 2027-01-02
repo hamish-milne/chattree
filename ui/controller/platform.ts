@@ -1,4 +1,4 @@
-import { AppError } from "../../app/errors.ts";
+import { AppError } from "../../app/index.ts";
 
 /** A file the person picked to attach to a message. */
 export interface PickedFile {

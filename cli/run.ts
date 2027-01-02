@@ -1,9 +1,8 @@
 import { Engine } from "./engine.ts";
 import { defaultCommands } from "./commands/index.ts";
 import { CliError, type Io } from "./io.ts";
-import { findProject, openThread } from "../app/project.ts";
+import { describeCall, findProject, openThread } from "../app/index.ts";
 import { formatAge } from "./age.ts";
-import { describeCall } from "../app/tool-lines.ts";
 
 export interface RunOptions {
   /** The thread whose tools and settings the runner uses (default: the working tree's). Every thread of the project is looked at. */

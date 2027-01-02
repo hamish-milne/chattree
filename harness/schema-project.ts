@@ -1,9 +1,7 @@
-import type { ModelInfo } from "../providers/registry.ts";
-import type { ProviderAdapter } from "../providers/types.ts";
-import type { ToolDefinition } from "../transcript/definitions.ts";
-import { servedModelId, type ModelSetup } from "../transcript/setup.ts";
+import type { ModelInfo, ProviderAdapter } from "../providers/index.ts";
+import { type ModelSetup, servedModelId, type ToolDefinition } from "../transcript/index.ts";
 import { checkSchema, schemaProblems } from "./tool-schema.ts";
-import { nth } from "../src/nth.ts";
+import { nth } from "../src/index.ts";
 
 /**
  * What a model is shown of a tool's schema. A tool definition keeps its schema as written (any JSON Schema); what goes into a request depends on

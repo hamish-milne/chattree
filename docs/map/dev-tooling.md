@@ -30,6 +30,7 @@ Probes and benchmarks used to decide dialects and defaults (ADR 32, 33): `dialec
 | Path | Role |
 |---|---|
 | `scripts/catalog.ts` | `npm run catalog -- opencode-go\|gemini`: refresh the bundled model snapshots from the services' model lists (a network call; review the diff before committing). |
+| `tsconfig.build.json`, `<system>/tsconfig.json`, `tsconfig.dev.json` | `pnpm typecheck` builds one composite TypeScript project per system (`tsc -b`, declarations only, into `.tsbuild/`, which is not committed). Each lists the projects it may import in `references`; importing a file of a project that is not listed is error TS6307, and a project cannot reference one that references it. `src/` and `ui/model/` have no Node types. `tsconfig.dev.json` is the tests, tools, benchmarks and scripts, which may import anything. The root `tsconfig.json` is the whole repository in one program, for the editor and the linter where they find no nearer file. Adding a file needs no change; importing a new system does: add it to that system's `references`. |
 | `.dependency-cruiser.mjs`, `.dependency-cruiser-known-violations.json` | `pnpm deps`: the layering and no-cycle rules (ADR 45). The known-violations list may only shrink; `pnpm deps:baseline` rewrites it. |
 | `bench/bench.ts` | `npm run bench`: strings versus bytes in the codec. |
 | `templates/` | Patched copies of a model's own chat template (`gpt-oss.jinja`), used through a model entry's `chat_template`. Its README says what was changed and why. |

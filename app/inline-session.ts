@@ -4,7 +4,7 @@
  * session as the suggestion's own change (a next edit should not be made from a change the model itself made as if the person had asked
  * for it). Nothing here knows the editor: the VS Code extension (`extensions/vscode/src/completions.ts`) feeds it and shows what it returns.
  */
-import { advanceSuggestion, applyEdits, type ContextFile, type SuggestMode, type Suggestion } from "../providers/completion/index.ts";
+import { advanceSuggestion, applyEdits, type ContextFile, type Suggestion, type SuggestMode } from "../providers/index.ts";
 import type { CompletionService } from "./completions.ts";
 import { SessionRegistry } from "./sessions.ts";
 

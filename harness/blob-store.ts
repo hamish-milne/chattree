@@ -5,8 +5,7 @@
  * refers to.
  */
 
-import { BlobError, sha256Hex, type BlobStore, type Host } from "../src/index.ts";
-import { isJson } from "../src/json.ts";
+import { BlobError, type BlobStore, type Host, isJson, sha256Hex } from "../src/index.ts";
 
 /** Where blobs live, relative to the repository root. */
 export const BLOBS_DIR = "blobs";

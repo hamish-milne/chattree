@@ -3,7 +3,7 @@
  * how a name or an alias resolves to the model's own name. Pure: it reads the settings and nothing else, so the catalog and the agent
  * setup agree with what config.ts parsed.
  */
-import type { ModelInfo } from "../providers/registry.ts";
+import type { ModelInfo } from "../providers/index.ts";
 import type { LocalModels, Sampling } from "./config.ts";
 
 /** What the settings say about each model, under its name and each of its aliases. */

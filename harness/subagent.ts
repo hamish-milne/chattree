@@ -6,12 +6,9 @@ import { ToolRegistry, type StartedJob, type Tool, type ToolOutput } from "./too
 import { toolConventionProblems } from "./loop.ts";
 import { globRegex } from "./starter/run-keys.ts";
 import { approvalKey, childModel, describeModels, modelProperties, type ChildModel, type SubagentModel } from "./subagent-models.ts";
-import type { ModelSetup } from "../transcript/setup.ts";
-import type { ChatEntry } from "../transcript/entries.ts";
-import { inlineBlobs } from "../transcript/context-builder.ts";
+import { type ChatEntry, inlineBlobs, type ModelSetup } from "../transcript/index.ts";
 import { optStringArg, stringArg } from "./tool-args.ts";
-import { nth } from "../src/nth.ts";
-import { jsonOr } from "../src/json.ts";
+import { jsonOr, nth } from "../src/index.ts";
 
 /**
  * The `subagent` tool. It hands a self-contained task to a fresh-context child on its own branch and

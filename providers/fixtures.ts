@@ -1,4 +1,4 @@
-import { streamChunks } from "../src/stream.ts";
+import { streamChunks } from "../src/index.ts";
 /**
  * Recorded provider responses, for tests that must not call a provider. A fixture is
  * one HTTP response, secrets scrubbed, stored as JSON; replaying it lets a test choose how the bytes are split

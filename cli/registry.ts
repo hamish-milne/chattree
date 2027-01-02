@@ -5,7 +5,7 @@
  */
 import type { Output } from "./output.ts";
 import type { Ctx } from "./engine.ts";
-import { nth } from "../src/nth.ts";
+import { nth } from "../src/index.ts";
 
 /**
  * A slash command. `busy` says whether it may run while a request is in flight ("blocked" commands answer with the

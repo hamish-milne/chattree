@@ -1,35 +1,51 @@
-import { canonicalInstructionPath } from "../../harness/instruction-files.ts";
+import {
+  type Approval,
+  type ApprovalRequest,
+  canonicalInstructionPath,
+  type Conversation,
+  type EntryRef,
+  entrySpends,
+  externalTarget,
+  type HostEnvironment,
+  type JobsEvent,
+  type LoopEvent,
+  readCommitGraph,
+  type RestoreResult,
+  WorkspaceDirty,
+} from "../../harness/index.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { isDeepStrictEqual } from "node:util";
-import { DEFAULT_MODEL, runInit } from "../../app/init.ts";
-import { providerRegistry } from "../../app/providers.ts";
-import type { AdapterRegistry } from "../../providers/registry.ts";
-import { hostEnvironment } from "../../app/environment.ts";
-import { createFork, findProject, nextForkName, openThread, threadDir, type Project } from "../../app/project.ts";
-import { buildToolSet, type ToolSet } from "../../app/toolset.ts";
-import { localOwner } from "../../app/owner.ts";
-import type { AppEnv } from "../../app/env.ts";
-import { AppError } from "../../app/errors.ts";
-import { inspectWorkspace, type WorkspaceFolder, type WorkspaceLink } from "../../app/workspace.ts";
-import { ChangeNotAllowed } from "../../transcript/setup.ts";
-import type { RestoreResult } from "../../harness/attached.ts";
-import { externalTarget } from "../../harness/external.ts";
-import { WorkspaceDirty, type Conversation, type EntryRef } from "../../harness/conversation.ts";
-import type { ChatEntry } from "../../transcript/entries.ts";
-import { readCommitGraph } from "../../harness/graph.ts";
-import { entrySpends } from "../../harness/ledger.ts";
-import type { HostEnvironment } from "../../harness/environment.ts";
-import type { Approval, ApprovalRequest, LoopEvent } from "../../harness/loop.ts";
-import { attachmentKind } from "../../transcript/attachments.ts";
+import {
+  type AppEnv,
+  AppError,
+  buildToolSet,
+  createFork,
+  DEFAULT_MODEL,
+  findProject,
+  hostEnvironment,
+  inspectWorkspace,
+  linkNameFor,
+  localOwner,
+  nextForkName,
+  openThread,
+  type Project,
+  providerRegistry,
+  quickStart,
+  runInit,
+  summarizeCall,
+  threadDir,
+  type ToolSet,
+  type WorkspaceFolder,
+  type WorkspaceLink,
+} from "../../app/index.ts";
+import { type AdapterRegistry, traceHttp } from "../../providers/index.ts";
+import { attachmentKind, ChangeNotAllowed, type ChatEntry } from "../../transcript/index.ts";
 import type { HostedController } from "../host/web-host.ts";
 import type { Activity, ChatState, Composer, JobView, LogChunk, ModelChoice, StatusBar } from "../model/chat.ts";
-import type { JobsEvent } from "../../harness/jobs.ts";
 import type { GraphData, RepoEntry, ThreadStatus } from "../model/graph.ts";
 import type { UiEvent, UiIntent } from "../model/protocol.ts";
 import { diffBlocks } from "./diff-blocks.ts";
 import { Background } from "./background.ts";
-import { summarizeCall } from "../../app/tool-lines.ts";
-import { traceHttp } from "../../providers/http.ts";
 import { describeError, explain } from "./explain.ts";
 import { mapEntries, type MapItem } from "./map-chat.ts";
 import { runThread } from "./run-thread.ts";
@@ -51,7 +67,6 @@ import {
   readHarness,
   withValue,
 } from "./settings.ts";
-import { linkNameFor, quickStart } from "../../app/quick-start.ts";
 import { headlessPlatform, type Platform } from "./platform.ts";
 
 export interface ControllerOptions {

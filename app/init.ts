@@ -1,15 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
-import { Conversation, ConversationError } from "../harness/conversation.ts";
-import { envSource } from "../harness/secrets.ts";
-import { catalog, samplingSettings } from "../localmodels/catalog.ts";
-import { resolveName } from "../localmodels/catalog.ts";
+import { Conversation, ConversationError, envSource } from "../harness/index.ts";
+import { catalog, resolveName, samplingSettings } from "../localmodels/index.ts";
 import { providerRegistry, lookupSampling, effectiveDialect } from "./providers.ts";
 import { initSettingsFile, loadSettings } from "./settings.ts";
-import { Git } from "../src/index.ts";
+import { Git, nth } from "../src/index.ts";
 import { AppError } from "./errors.ts";
 import type { AppEnv } from "./env.ts";
-import { nth } from "../src/nth.ts";
 
 /**
  * `chattree init`'s work: choose a provider, write the project's config, start the conversation (a new repository, or the

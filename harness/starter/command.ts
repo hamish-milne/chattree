@@ -9,7 +9,7 @@
  * `||`, `&`, backticks, `$(...)`, subshells, heredocs, `VAR=x cmd`, `~`, redirecting stderr to a file) is refused with
  * a message that points to the `script` tool, never guessed at.
  */
-import { nth } from "../../src/nth.ts";
+import { nth } from "../../src/index.ts";
 
 export interface Word {
   text: string;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { minimalChange, panelState, MAX_ROWS } from "../../app/session-panel.ts";
+import { minimalChange, panelState, MAX_ROWS } from "../../ui/controller/session-panel.ts";
 import { EditSession } from "../../providers/completion/index.ts";
 
 const ok = { ok: true } as const;

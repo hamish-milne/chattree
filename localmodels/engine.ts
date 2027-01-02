@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import type { LocalModels } from "./config.ts";
 import { routerArgs } from "./plan.ts";
-import { asJson, jsonList } from "../src/json.ts";
+import { asJson, jsonList } from "../src/index.ts";
 
 type ModelState = "unloaded" | "loading" | "loaded" | "sleeping" | "unknown";
 

@@ -6,29 +6,35 @@
  */
 import { createHash } from "node:crypto";
 import { NoModelPinned, type Conversation } from "./conversation.ts";
-import { buildContext, type ModelContext } from "../transcript/context-builder.ts";
-import type { ToolDefinition } from "../transcript/definitions.ts";
 import {
+  type AgentSetup,
   assertDefinitions,
+  buildContext,
+  type ChangeKind,
+  ChangeNotAllowed,
+  DEFAULT_RENDERER,
+  type DefinitionSource,
+  findRenderer,
   INSTRUCTIONS_NAME,
   instructionsOf,
   loadDefinitions,
   loadPinned,
-  type DefinitionSource,
-} from "../transcript/definitions.ts";
-import type { ChangeKind } from "../transcript/entries.ts";
-import { DEFAULT_RENDERER, findRenderer, type Renderers } from "../transcript/renderer.ts";
+  type ModelContext,
+  pendingAppends,
+  type Renderers,
+  servedModelId,
+  takesMedia,
+  type ToolDefinition,
+} from "../transcript/index.ts";
 import { contextJson, estimateRequest, type Estimate } from "./estimate.ts";
 import { computeLedger, type Ledger } from "./ledger.ts";
 import { checkLimits, LimitExceeded, type CostWarning } from "./limits.ts";
-import { ChangeNotAllowed, pendingAppends, servedModelId, type AgentSetup } from "../transcript/setup.ts";
 import { projectDefinitions, toolSchemaLevel } from "./schema-project.ts";
 import { fileUpdates, loadInstructionFiles, withFiles } from "./instruction-files.ts";
 import { hasSkillTool, skillCatalog, skillUpdates, withCatalog } from "./skills.ts";
-import { tableHash } from "../providers/pricing.ts";
+import { tableHash } from "../providers/index.ts";
 import { hostConvertCache, type ConvertCache } from "./convert-cache.ts";
 import type { Converter } from "./converter.ts";
-import { takesMedia } from "../transcript/media-spec.ts";
 import { prepareMedia, type MediaConversion } from "./prepare-media.ts";
 
 export interface PrepareOptions {

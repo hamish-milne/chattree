@@ -7,8 +7,7 @@
  * A link that is gone or points somewhere else is made again by `relinkExternal`, which is how a code repository that was moved or
  * renamed is found: whoever knows where it is now says so.
  */
-import type { Host } from "../src/index.ts";
-import { Git } from "../src/index.ts";
+import { Git, type Host } from "../src/index.ts";
 import { AttachedError, EXTERNAL_KEY, externalAttached } from "./attached.ts";
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;

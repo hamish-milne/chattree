@@ -5,19 +5,16 @@
  * connection sharing in pool.ts.
  */
 import { createHash } from "node:crypto";
-import type { BlobStore } from "../../src/index.ts";
-import type { Host } from "../../src/host.ts";
+import { asJson, type BlobStore, type Host } from "../../src/index.ts";
 import type { HarnessConfig } from "../config.ts";
-import { hashDefinition, pinDefinition, type ToolDefinition } from "../../transcript/definitions.ts";
-import type { AgentSetup, PinnedDefinition } from "../../transcript/setup.ts";
+import { type AgentSetup, hashDefinition, pinDefinition, type PinnedDefinition, type ToolDefinition } from "../../transcript/index.ts";
 import type { Tool, ToolOutput } from "../tools.ts";
 import { httpTransport, McpClient, McpError, stdioTransport, type McpCallResult, type McpTool, type McpTransport } from "./client.ts";
 import type { ConnectedServer, McpPool, ServerStatus } from "./pool.ts";
 export type { ConnectedServer, ServerStatus };
 import { toPortableSchema } from "../schema-project.ts";
 import { schemaProblems } from "../tool-schema.ts";
-import { optString } from "../../providers/wire.ts";
-import { asJson } from "../../src/json.ts";
+import { optString } from "../../providers/index.ts";
 
 export type McpServerConfig = HarnessConfig["mcp"][string];
 

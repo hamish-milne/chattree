@@ -1,4 +1,4 @@
-import type { Host } from "../src/host.ts";
+import type { Host } from "../src/index.ts";
 import type { Settings } from "./settings.ts";
 
 /**

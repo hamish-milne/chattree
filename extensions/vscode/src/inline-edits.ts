@@ -7,7 +7,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import * as vscode from "vscode";
-import { enableProposedApi } from "chattree/app/argv-json";
+import { enableProposedApi } from "chattree/app";
 
 /** The folder where each build of the editor keeps `argv.json`, by the name it gives itself. */
 const DATA_FOLDERS: Record<string, string> = {

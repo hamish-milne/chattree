@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { Type, type Static, type StaticDecode } from "typebox";
-import { stable } from "../transcript/setup.ts";
-import { pattern, record, safeParse, strictObject } from "../src/validate.ts";
+import { stable } from "../transcript/index.ts";
+import { pattern, record, safeParse, strictObject } from "../src/index.ts";
 
 /**
  * Prices. A price table is plain data: per model, dollars per million tokens for each meter

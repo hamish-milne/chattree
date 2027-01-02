@@ -5,8 +5,7 @@
  */
 import { chmod, mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { hasCode } from "../src/json.ts";
-import { jsonOr } from "../src/json.ts";
+import { hasCode, jsonOr } from "../src/index.ts";
 
 export interface DaemonInfo {
   pid: number;

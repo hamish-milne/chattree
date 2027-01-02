@@ -8,18 +8,19 @@
 
 import { Type, type Static } from "typebox";
 import {
-  Pipeline,
-  Tagged,
-  defineEntry,
-  externalizeLarge,
-  redact,
   type BlobStore,
   type DecodeResult,
+  defineEntry,
   type Entry,
   type EntryType,
+  externalizeLarge,
+  pattern,
+  Pipeline,
+  redact,
+  strictObject,
+  Tagged,
   type Transform,
 } from "../src/index.ts";
-import { pattern, strictObject } from "../src/validate.ts";
 import { ULID_RE } from "./ulid.ts";
 
 /**

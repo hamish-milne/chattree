@@ -1,20 +1,20 @@
-import type { Conversation } from "../harness/conversation.ts";
 import {
+  type Conversation,
   driftSize,
   scanSkills,
   skillDrift,
+  type SkillDrift,
   skillRoots,
+  type SkillScan,
   syncSkills,
   userSkillsDir,
-  type SkillDrift,
-  type SkillScan,
-} from "../harness/skills.ts";
+} from "../harness/index.ts";
 /**
  * How the CLI keeps a thread's skills in step with the skill files on disk. The harness does the scanning and syncing; this
  * module decides when to do it, from the `skills.follow` policy, and words the result for the user.
  */
 import type { Io } from "./io.ts";
-import type { Project } from "../app/project.ts";
+import type { Project } from "../app/index.ts";
 
 /** Read the skills on disk for this project: the user's directory and the project root's `.agents/skills` and `.chattree/skills`. */
 export const scanProjectSkills = (io: Io, project: Project): Promise<SkillScan> =>

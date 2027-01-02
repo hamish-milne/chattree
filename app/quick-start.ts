@@ -8,11 +8,11 @@
  * renamed takes its link with it, and the link in the conversation is made again at the new place (`WorkspaceLink`).
  */
 import { createHash } from "node:crypto";
-import { dataDir } from "../localmodels/plan.ts";
+import { dataDir } from "../localmodels/index.ts";
 import { AppError } from "./errors.ts";
 import { runInit, type InitEnv } from "./init.ts";
 import { findProject, openThread, safeDirName } from "./project.ts";
-import { CONFIG_FILE } from "../harness/conversation.ts";
+import { CONFIG_FILE } from "../harness/index.ts";
 
 /** What the conversation calls a linked repository: for the workspace folder itself `code`, for another path its name with `-` for `/`. */
 export function linkNameFor(key: string): string {

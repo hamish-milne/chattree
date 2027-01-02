@@ -5,7 +5,7 @@
  * not how to do it: rewinding, forking and merging are carried out by the controller through the conversation.
  */
 import { Type, type Static } from "typebox";
-import { safeParse, strictObject, type ParseResult } from "../../src/validate.ts";
+import { type ParseResult, safeParse, strictObject } from "../../src/validate.ts";
 import { THREAD_STATUSES, graphData, graphThread, hash, repoList } from "./graph.ts";
 import {
   activity,

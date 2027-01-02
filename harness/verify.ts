@@ -3,12 +3,10 @@
  * against the format's promises, and returns what it finds as `Problem`s instead of throwing, so a damaged conversation can
  * still be examined. Nothing is repaired or written here.
  */
-import { FrameError, ParseError, decodeSpan, scan, sha256Hex, type CommitInfo } from "../src/index.ts";
+import { type CommitInfo, decodeSpan, FrameError, nth, ParseError, scan, sha256Hex } from "../src/index.ts";
 import { HostBlobStore, blobRefs } from "./blob-store.ts";
-import { contextEntries } from "../transcript/context.ts";
+import { type ChatEntry, contextEntries, EntryReader, idOf } from "../transcript/index.ts";
 import { CHAT_FILE, Conversation } from "./conversation.ts";
-import { EntryReader, idOf, type ChatEntry } from "../transcript/entries.ts";
-import { nth } from "../src/nth.ts";
 
 export interface Problem {
   severity: "error" | "warning";

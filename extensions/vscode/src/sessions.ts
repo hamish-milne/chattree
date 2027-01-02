@@ -4,10 +4,8 @@
  * is, which files are in which, and what is kept on disk is in `app/sessions.ts`; this turns the person's choices into calls on it.
  */
 import * as vscode from "vscode";
-import type { MultiFileSupport } from "chattree/app/completions";
-import type { InlineSession } from "chattree/app/inline-session";
-import type { SessionRegistry } from "chattree/app/sessions";
-import type { ContextFile, EditSession } from "chattree/providers/completion";
+import type { InlineSession, MultiFileSupport, SessionRegistry } from "chattree/app";
+import type { ContextFile, EditSession } from "chattree/providers";
 
 /** What the commands need from the completions that are set up (they are not, until the settings have been read). */
 export interface SessionsDeps {

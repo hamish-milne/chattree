@@ -1,0 +1,23 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "declaration": true,
+    "rootDir": "..",
+    "outDir": "../.tsbuild/localmodels",
+    "tsBuildInfoFile": "../.tsbuild/localmodels.tsbuildinfo"
+  },
+  "include": [
+    "./**/*"
+  ],
+  "references": [
+    {
+      "path": "../src"
+    },
+    {
+      "path": "../providers"
+    }
+  ]
+}

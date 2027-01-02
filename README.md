@@ -29,7 +29,7 @@ pnpm test          # the quick group (about 5 minutes), one process per test fil
 pnpm test:slow     # the [slow] suites: exhaustive crash injection, random operations
 pnpm test:perf     # timing of the views with a long conversation (run alone; needs Chromium)
 pnpm test:all      # both
-pnpm typecheck     # src is checked with no Node types; the rest with @types/node
+pnpm typecheck     # tsc -b over one project per system (references enforce the layering); src and ui/model have no Node types
 pnpm lint          # oxlint, type-aware
 pnpm deps          # the import rules: layering and no cycles (dependency-cruiser)
 pnpm format        # oxfmt (format:check to verify)

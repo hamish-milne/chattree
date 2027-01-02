@@ -4,10 +4,9 @@
  * transcript reads, and on the entry types from `entries.ts`.
  */
 
-import type { CommitInfo } from "../src/index.ts";
+import { type CommitInfo, nth } from "../src/index.ts";
 import type { Conversation } from "./conversation.ts";
-import type { ChatEntry } from "../transcript/entries.ts";
-import { nth } from "../src/nth.ts";
+import type { ChatEntry } from "../transcript/index.ts";
 
 /** One commit of a conversation repository, placed on the branch that owns it. */
 interface GraphCommit {

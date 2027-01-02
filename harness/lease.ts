@@ -1,6 +1,5 @@
 import { Type, type Static } from "typebox";
-import type { Fs } from "../src/host.ts";
-import { safeParse, strictObject } from "../src/validate.ts";
+import { type Fs, safeParse, strictObject } from "../src/index.ts";
 
 /**
  * The run lease: who is running a thread, and until when. It is separate from the append lock (`lock.ts`), which is

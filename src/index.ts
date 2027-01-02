@@ -60,3 +60,23 @@ export { canonicalText, hashValue, sortKeysDeep } from "./hash.ts";
 export type { ExecOptions, ExecResult, FileStat, Fs, Host, HostProcess, PathOps, RunOutcome, RunSpec } from "./host.ts";
 export * from "./git/index.ts";
 export { LockHeldError, acquireLock, withLock, type Lock, type LockInfo, type LockOptions } from "./lock.ts";
+
+// What the other systems need as well (added by need, ADR 45).
+export { type ConfigResult, editConfig, loadConfigDocument, parseConfig } from "./config.ts";
+export { asJson, asString, hasCode, isJson, type Json, jsonList, jsonOr, parseJsonObject, wireIndex } from "./json.ts";
+export { JsonlWriter, readJsonl } from "./jsonl.ts";
+export { nth } from "./nth.ts";
+export { streamChunks } from "./stream.ts";
+export {
+  nodeAt,
+  parse,
+  type ParseResult,
+  pattern,
+  record,
+  rules,
+  safeParse,
+  said,
+  section,
+  strictObject,
+  withDefault,
+} from "./validate.ts";

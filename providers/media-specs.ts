@@ -1,4 +1,4 @@
-import type { MediaSpec } from "../transcript/media-spec.ts";
+import type { MediaSpec } from "../transcript/index.ts";
 
 /**
  * What each wire carries (transcript/media-spec.ts). This is the endpoint, not the model: whether a particular model takes pictures or

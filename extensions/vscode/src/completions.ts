@@ -8,13 +8,17 @@ import * as vscode from "vscode";
 import { registerEnableInlineEdits } from "./inline-edits.ts";
 import { registerSessions } from "./sessions.ts";
 import { registerSessionsPanel } from "./sessions-panel.ts";
-import { nodeHost } from "chattree/hosts/node";
-import { createCompletionService, type CompletionService } from "chattree/app/completions";
-import { InlineSession, type DocState } from "chattree/app/inline-session";
-import { SessionStore } from "chattree/app/session-store";
-import { SessionRegistry } from "chattree/app/sessions";
-import { loadSettings } from "chattree/app/settings";
-import { diffEdits, joinEdits, type SuggestMode, type Suggestion, type TextEdit } from "chattree/providers/completion";
+import { nodeHost } from "chattree/hosts";
+import {
+  type CompletionService,
+  createCompletionService,
+  type DocState,
+  InlineSession,
+  loadSettings,
+  SessionRegistry,
+  SessionStore,
+} from "chattree/app";
+import { diffEdits, joinEdits, type Suggestion, type SuggestMode, type TextEdit } from "chattree/providers";
 
 const PENDING = "chattree.pendingEdit";
 

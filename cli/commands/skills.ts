@@ -3,11 +3,17 @@
  * model as the user's message. A thread pins a skill's text when it is accepted, so the thread does not change when files on disk do;
  * the difference is reported as drift until a sync pins the new text.
  */
-import type { Conversation } from "../../harness/conversation.ts";
-import { loadPinned } from "../../transcript/definitions.ts";
-import { hasSkillTool, asSkill, driftSize, skillDrift, skillText, syncSkills, type SkillValue } from "../../harness/skills.ts";
-import type { AgentSetup } from "../../transcript/setup.ts";
-import { stable } from "../../transcript/setup.ts";
+import {
+  asSkill,
+  type Conversation,
+  driftSize,
+  hasSkillTool,
+  skillDrift,
+  skillText,
+  type SkillValue,
+  syncSkills,
+} from "../../harness/index.ts";
+import { type AgentSetup, loadPinned, stable } from "../../transcript/index.ts";
 import { describeDrift, scanProjectSkills, skillPolicy } from "../skills.ts";
 import type { Command } from "../registry.ts";
 import type { Output } from "../output.ts";

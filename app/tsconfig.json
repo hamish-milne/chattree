@@ -1,0 +1,35 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "declaration": true,
+    "rootDir": "..",
+    "outDir": "../.tsbuild/app",
+    "tsBuildInfoFile": "../.tsbuild/app.tsbuildinfo"
+  },
+  "include": [
+    "./**/*"
+  ],
+  "references": [
+    {
+      "path": "../src"
+    },
+    {
+      "path": "../transcript"
+    },
+    {
+      "path": "../hosts"
+    },
+    {
+      "path": "../localmodels"
+    },
+    {
+      "path": "../providers"
+    },
+    {
+      "path": "../harness"
+    }
+  ]
+}

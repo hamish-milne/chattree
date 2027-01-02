@@ -3,10 +3,10 @@
  * decides which providers get keys, what runs without asking and which programs start, so until it is given none of that is used.
  * Approving reopens the thread, because providers are built when a thread is opened.
  */
-import { configHash } from "../../harness/trust.ts";
+import { configHash } from "../../harness/index.ts";
 import type { Ctx } from "../engine.ts";
 import type { Output } from "../output.ts";
-import { openThread } from "../../app/project.ts";
+import { openThread } from "../../app/index.ts";
 import type { Command } from "../registry.ts";
 import { failure } from "../turn.ts";
 

@@ -2,7 +2,7 @@
  * `/push [remote]`: push the code in the attached repositories (ADR 38), then the conversation's own branch if it has a remote. The
  * code goes first, so what the conversation records is there for anyone who fetches it. See `pushAttached`.
  */
-import { pushAttached } from "../../harness/attached.ts";
+import { pushAttached } from "../../harness/index.ts";
 import type { Command } from "../registry.ts";
 import { failure } from "../turn.ts";
 

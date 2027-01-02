@@ -3,7 +3,7 @@ import { defaultCommands } from "./commands/index.ts";
 import { hasPendingState } from "./session-state.ts";
 import { CliError, type Io } from "./io.ts";
 import { ansiStyle, PlainRenderer, plainStyle, type Thinking, type ToolView } from "./output.ts";
-import { findProject, openThread } from "../app/project.ts";
+import { findProject, openThread } from "../app/index.ts";
 import { SessionStore, type Session } from "./session.ts";
 import { Terminal } from "./terminal.ts";
 import { recentEntries } from "./recent.ts";

@@ -4,3 +4,4 @@ vendor/
 dist/
 .wdio-vscode-service/
 probe-runs/
+.tsbuild/

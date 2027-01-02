@@ -1,11 +1,11 @@
 import type { Conversation } from "./conversation.ts";
-import type { ChatEntry } from "../transcript/entries.ts";
+import type { ChatEntry } from "../transcript/index.ts";
 import type { JobLog, LogChunk } from "./job-log.ts";
 import type { StartedJob, Tool, ToolOutput } from "./tools.ts";
 import { ALL } from "./approvals.ts";
 import type { LeaseOwner } from "./lease.ts";
 import { optNumberArg, stringArg } from "./tool-args.ts";
-import { nth } from "../src/nth.ts";
+import { nth } from "../src/index.ts";
 
 /**
  * Background jobs. A tool called with `background: true` returns a `StartedJob` at once; the registry keeps it running in this

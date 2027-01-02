@@ -1,4 +1,4 @@
-import type { Git } from "../src/git/git.ts";
+import type { Git } from "../src/index.ts";
 import type { LeaseBackend } from "./lease.ts";
 
 /**

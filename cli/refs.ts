@@ -2,7 +2,7 @@
  * How the user names an entry in a command (`/show 3`, `/show 01HX...`). Pure lookups over an entry list the caller already
  * holds. The header is not nameable because it has no id.
  */
-import type { ChatEntry } from "../transcript/entries.ts";
+import type { ChatEntry } from "../transcript/index.ts";
 
 /** Entries that can be named: everything but the header, which has no id. */
 const nameable = (entries: readonly ChatEntry[]): ChatEntry[] => entries.filter((e) => e.$tag !== "header" && e.$tag !== "file_touch");

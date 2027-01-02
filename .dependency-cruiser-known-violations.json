@@ -1,20 +1,5 @@
 [
   {
-    "type": "dependency",
-    "from": "app/session-panel.ts",
-    "to": "ui/model/session-panel.ts",
-    "unresolvedTo": "../ui/model/session-panel.ts",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "app-does-not-know-hosts"
-    }
-  },
-  {
     "type": "cycle",
     "from": "cli/engine.ts",
     "to": "cli/registry.ts",

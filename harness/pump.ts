@@ -1,11 +1,10 @@
 import type { Conversation } from "./conversation.ts";
-import type { ChatEntry } from "../transcript/entries.ts";
+import { type ChatEntry, ulidTime } from "../transcript/index.ts";
 import { keyProblem, untilAfter } from "./approvals.ts";
 import { ThreadRuns, type CycleEnd, type Run, type RunOptions } from "./runs.ts";
 import type { Approval, LoopEvent } from "./loop.ts";
-import { ulidTime } from "../transcript/ulid.ts";
 import { decisionsIn, foldTip, unanswered, type CallNeed, type TipState } from "./tip.ts";
-import { thrownText } from "../providers/wire.ts";
+import { thrownText } from "../providers/index.ts";
 
 /**
  * The pump. It looks at the threads of a project, works out from each tip what is needed next (`foldTip`) and does

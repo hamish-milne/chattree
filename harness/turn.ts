@@ -10,9 +10,9 @@ import { autoCompact, compactionSettings } from "./compaction.ts";
 import { EXTERNAL_DEFAULTS, syncExternalFiles, type ExternalSettings } from "./external-changes.ts";
 import { compactionRule, rulesFromConfig, runInjections, type InjectionRule } from "./injections.ts";
 import { usageRecord } from "./ledger.ts";
-import { servedModelId, stable } from "../transcript/setup.ts";
-import { sha256Hex } from "../src/blobs.ts";
-import { ProviderError, type Completed, type StreamEvent } from "../providers/types.ts";
+import { servedModelId, stable } from "../transcript/index.ts";
+import { sha256Hex } from "../src/index.ts";
+import { type Completed, ProviderError, type StreamEvent } from "../providers/index.ts";
 
 /**
  * One request to a model, from the transcript to the transcript: check and build the

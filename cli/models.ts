@@ -2,29 +2,32 @@ import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseDocument } from "yaml";
-import { Daemon, DaemonRunning } from "../localmodels/daemon.ts";
 import {
+  type ClientEvent,
+  Daemon,
+  type DaemonClient,
+  DaemonError,
+  DaemonRunning,
+  type DaemonStatus,
+  dataDir,
   ensureDaemon,
   findDaemon,
+  type InstallPlan,
+  inventory,
+  latestTag,
   launchDetached,
+  LocalModelHost,
+  Lock,
+  logFile,
+  type ModelInfo,
+  pruneFiles,
+  samplingYaml,
+  thisMachine,
   waitGone,
-  DaemonError,
-  type ClientEvent,
-  type DaemonClient,
-} from "../localmodels/client.ts";
-import { logFile } from "../localmodels/daemon-files.ts";
-import { LocalModelHost } from "../localmodels/host.ts";
-import { latestTag, type InstallPlan } from "../localmodels/install.ts";
-import { inventory, pruneFiles, type ModelInfo } from "../localmodels/inventory.ts";
-import { Lock } from "../localmodels/lock.ts";
-import { dataDir } from "../localmodels/plan.ts";
-import type { DaemonStatus } from "../localmodels/control.ts";
-import { samplingYaml } from "../localmodels/sampling.ts";
-import { thisMachine } from "../localmodels/release.ts";
+} from "../localmodels/index.ts";
 import { CliError, type Io } from "./io.ts";
-import { effectiveDialect, lookupSampling } from "../app/providers.ts";
-import { loadSettings, settingsPath } from "../app/settings.ts";
-import { nth } from "../src/nth.ts";
+import { effectiveDialect, loadSettings, lookupSampling, settingsPath } from "../app/index.ts";
+import { nth } from "../src/index.ts";
 
 /**
  * `chattree models ...`: the local model host, which runs as a daemon of its own. This module is the command-line side:

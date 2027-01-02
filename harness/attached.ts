@@ -16,8 +16,7 @@
  * `refs/chattree/undone/<thread>/`.
  */
 import { parse, stringify } from "yaml";
-import { GitError, type Git, type Identity } from "../src/index.ts";
-import type { Host } from "../src/host.ts";
+import { type Git, GitError, type Host, type Identity } from "../src/index.ts";
 
 /** The record, at the top of the thread's worktree. Generated: the harness rewrites it from the repositories' state. */
 export const ATTACHED_FILE = "attached.yml";

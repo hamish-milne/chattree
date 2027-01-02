@@ -4,7 +4,7 @@
  * not depend on it.
  */
 import type { Thinking, ToolView } from "./output.ts";
-import type { Settings } from "../app/settings.ts";
+import type { Settings } from "../app/index.ts";
 
 /** A file staged for the next prompt. Only the path and what was decided about it are kept; the blob is made when the prompt is sent. */
 export interface StagedAttachment {

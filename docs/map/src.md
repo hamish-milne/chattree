@@ -1,6 +1,6 @@
 # `src/`: the core library
 
-**Purpose.** The runtime-independent core: the transcript codec, schema validation, content-addressed blobs, the `Host` seam and the Git layer. It is typechecked with no Node types (`tsconfig.src.json`), so it only uses web-standard globals and could run unchanged on Deno, Bun or a browser. Everything else in the project is built on it. Public entry: `src/index.ts` (and `./config` for `src/config.ts`, the only file that needs `yaml`).
+**Purpose.** The runtime-independent core: the transcript codec, schema validation, content-addressed blobs, the `Host` seam and the Git layer. It is typechecked with no Node types (`src/tsconfig.json`), so it only uses web-standard globals and could run unchanged on Deno, Bun or a browser. Everything else in the project is built on it. Public entry: `src/index.ts` (and `./config` for `src/config.ts`, the only file that needs `yaml`).
 
 **Sits under:** `transcript/`, `harness/`, `providers/`, `cli/`. **Depends on:** nothing in the repo; `typebox` (through `validate.ts` only) and `yaml` (`config.ts` only).
 

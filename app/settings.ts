@@ -1,8 +1,6 @@
 import { Type, type StaticDecode } from "typebox";
-import { parseConfig } from "../src/config.ts";
-import type { Host } from "../src/host.ts";
-import { localModelsSchema } from "../localmodels/config.ts";
-import { strictObject } from "../src/validate.ts";
+import { type Host, parseConfig, strictObject } from "../src/index.ts";
+import { localModelsSchema } from "../localmodels/index.ts";
 import { AppError } from "./errors.ts";
 
 /**

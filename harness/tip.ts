@@ -1,8 +1,8 @@
-import type { ChatEntry } from "../transcript/entries.ts";
+import type { ChatEntry } from "../transcript/index.ts";
 import { permitted, untilMs, type AllowMap } from "./approvals.ts";
 import type { ApprovalContext, ToolRegistry } from "./tools.ts";
 import type { LeaseOwner, LeaseState } from "./lease.ts";
-import { nth } from "../src/nth.ts";
+import { nth } from "../src/index.ts";
 
 /**
  * What a thread's tip needs: worked out by reading its history, the way the model's context is, so it is the same

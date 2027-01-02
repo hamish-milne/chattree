@@ -1,7 +1,6 @@
-import type { Block } from "../transcript/context-builder.ts";
-import type { ChatEntry } from "../transcript/entries.ts";
+import type { Block, ChatEntry } from "../transcript/index.ts";
 import { usageRecord } from "./ledger.ts";
-import type { Completed } from "../providers/types.ts";
+import type { Completed } from "../providers/index.ts";
 
 /**
  * Conversion from the provider-neutral blocks a turn produces to the entry shapes the transcript commits. Live turns,

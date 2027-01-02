@@ -4,9 +4,9 @@
  * between, and the start closes the list. A row says whether a prompt is made from it (`inWindow`) and the point in the session going
  * back to it means.
  */
-import { lineHunk, type EditSession, type LedgerEntry } from "../providers/completion/index.ts";
-import type { MultiFileSupport } from "./completions.ts";
-import type { PanelFile, PanelRow, PanelState } from "../ui/model/session-panel.ts";
+import { type EditSession, type LedgerEntry, lineHunk } from "../../providers/index.ts";
+import type { MultiFileSupport } from "../../app/index.ts";
+import type { PanelFile, PanelRow, PanelState } from "../model/session-panel.ts";
 
 /** How many rows are sent: a session can hold ten thousand changes. */
 export const MAX_ROWS = 300;

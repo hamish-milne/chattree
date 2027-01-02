@@ -8,7 +8,7 @@ import { open } from "node:fs/promises";
 import { modelSource, type ModelEntry, type Sampling } from "./config.ts";
 import { listRepoFiles, pickGguf } from "./hf.ts";
 import { fetchFollow, fetchJson, type FetchFn } from "./net.ts";
-import { asJson } from "../src/json.ts";
+import { asJson } from "../src/index.ts";
 
 type SamplingSource = "settings" | "gguf" | "generation_config";
 

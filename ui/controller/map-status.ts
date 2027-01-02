@@ -4,14 +4,10 @@
  * has read; nothing here reads a file, a lease or a clock.
  */
 
-import { summarizeCall } from "../../app/tool-lines.ts";
-import type { ChangeKind, ChatEntry } from "../../transcript/entries.ts";
-import type { Ledger } from "../../harness/ledger.ts";
-import type { LeaseOwner, LeaseState } from "../../harness/lease.ts";
-import type { AgentSetup } from "../../transcript/setup.ts";
-import { unanswered, type CallNeed } from "../../harness/tip.ts";
-import type { ConfigTrust } from "../../harness/trust.ts";
-import type { ModelInfo } from "../../providers/registry.ts";
+import { summarizeCall } from "../../app/index.ts";
+import type { AgentSetup, ChangeKind, ChatEntry } from "../../transcript/index.ts";
+import { type CallNeed, type ConfigTrust, type LeaseOwner, type LeaseState, type Ledger, unanswered } from "../../harness/index.ts";
+import type { ModelInfo } from "../../providers/index.ts";
 import type { Approval, ChatBanner, StatusBar } from "../model/chat.ts";
 import type { ThreadStatus } from "../model/graph.ts";
 

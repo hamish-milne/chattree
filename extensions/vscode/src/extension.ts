@@ -6,9 +6,8 @@
 import { randomBytes } from "node:crypto";
 import { basename, dirname, resolve } from "node:path";
 import * as vscode from "vscode";
-import { nodeHost } from "chattree/hosts/node";
-import type { AppEnv } from "chattree/app/env";
-import { loadSettings, settingsPath } from "chattree/app/settings";
+import { nodeHost } from "chattree/hosts";
+import { type AppEnv, loadSettings, settingsPath } from "chattree/app";
 import { Controller } from "chattree/ui/controller/controller";
 import type { UiEvent } from "chattree/ui/model/protocol";
 import { Bridge } from "chattree/ui/host/bridge";

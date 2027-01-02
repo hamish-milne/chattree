@@ -3,8 +3,8 @@
  * (grants, kept per thread), the background jobs and runs the model started, and the views onto output that did not fit: a tool result
  * in full and the next page of text.
  */
-import { keyProblem, liveKeys, untilAfter } from "../../harness/approvals.ts";
-import type { ChatEntry } from "../../transcript/entries.ts";
+import { keyProblem, liveKeys, untilAfter } from "../../harness/index.ts";
+import type { ChatEntry } from "../../transcript/index.ts";
 import type { Ctx } from "../engine.ts";
 import type { Command } from "../registry.ts";
 

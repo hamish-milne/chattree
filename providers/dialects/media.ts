@@ -7,7 +7,7 @@
  * `marker` is undefined when the transport has not been told one (render is pure and the marker belongs to the server); a turn with
  * media then cannot be written.
  */
-import type { AttachmentPart, UserPart } from "../../transcript/context-builder.ts";
+import type { AttachmentPart, UserPart } from "../../transcript/index.ts";
 import { ProviderError } from "../types.ts";
 
 /** The text of a tool result, and the server's marker after it for each picture or sound it shows (`media` gets them, in order). */

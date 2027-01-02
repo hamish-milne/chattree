@@ -5,12 +5,9 @@
  * into a notice. Output is checked against the `Block` schema by the tests, so a shape the view cannot draw fails there.
  */
 
-import { summarizeCall } from "../../app/tool-lines.ts";
-import { attachmentKind } from "../../transcript/attachments.ts";
-import { inlineBlobs } from "../../transcript/context-builder.ts";
-import type { EntryRef } from "../../harness/conversation.ts";
-import type { ChatEntry } from "../../transcript/entries.ts";
-import type { EntrySpend } from "../../harness/ledger.ts";
+import { summarizeCall } from "../../app/index.ts";
+import { attachmentKind, type ChatEntry, inlineBlobs } from "../../transcript/index.ts";
+import type { EntryRef, EntrySpend } from "../../harness/index.ts";
 import type { AttachmentView, Block } from "../model/transcript.ts";
 
 /** An entry with its place in the history; `ref.commit` is the anchor a block carries. */

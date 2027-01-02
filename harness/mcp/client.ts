@@ -5,8 +5,8 @@
  * server that asks for them is told the method is unknown.
  * Used by servers.ts, which turns the tools into registry tools.
  */
-import type { Host, HostProcess } from "../../src/host.ts";
-import { SseParser } from "../../providers/sse.ts";
+import type { Host, HostProcess } from "../../src/index.ts";
+import { SseParser } from "../../providers/index.ts";
 
 // The newest protocol version this client asks for; `connect` also accepts the two older versions listed there.
 const PROTOCOL_VERSION = "2025-06-18";

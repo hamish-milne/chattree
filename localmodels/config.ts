@@ -5,7 +5,7 @@
  * for each.
  */
 import { Type, type Static, type StaticDecode } from "typebox";
-import { record, rules, said, section, strictObject, withDefault } from "../src/validate.ts";
+import { record, rules, said, section, strictObject, withDefault } from "../src/index.ts";
 
 const opt = Type.Optional;
 const pattern = (re: RegExp, message: string) => said(message, Type.String({ pattern: re.source }));

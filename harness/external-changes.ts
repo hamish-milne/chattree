@@ -10,7 +10,7 @@
  * since it was seen), whose diff is too large, that is binary or deleted, is not diffed: the model is told its version is no longer
  * valid and must read it again. The new version is never given then, so `edit` cannot be used on text the model has not seen.
  */
-import type { ChatEntry } from "../transcript/entries.ts";
+import type { ChatEntry } from "../transcript/index.ts";
 import type { Conversation } from "./conversation.ts";
 import { versionOf } from "./starter/version.ts";
 

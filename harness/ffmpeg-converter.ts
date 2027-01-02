@@ -1,8 +1,6 @@
 import { ConversionError, type Converter } from "./converter.ts";
-import { formatOf, type Format } from "../transcript/formats.ts";
-import type { MediaTarget } from "../transcript/media-spec.ts";
-import type { Host } from "../src/host.ts";
-import { nth } from "../src/nth.ts";
+import { type Format, formatOf, type MediaTarget } from "../transcript/index.ts";
+import { type Host, nth } from "../src/index.ts";
 
 /**
  * The converter that runs ffmpeg (`hosts/ffmpeg.ts` finds or fetches it). It asks the program once what it can decode and encode, so `can`

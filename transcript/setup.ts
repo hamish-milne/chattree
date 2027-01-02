@@ -1,7 +1,6 @@
 import { CHANGE_KINDS, type ChangeKind, type ChatEntry } from "./entries.ts";
 import { DEFAULT_RENDERER } from "./renderer.ts";
-import { nth } from "../src/nth.ts";
-import { isJson } from "../src/json.ts";
+import { isJson, nth } from "../src/index.ts";
 
 /**
  * An agent's state, as folded from the `agent_setup` entries on its branch. Agents are

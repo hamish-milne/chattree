@@ -18,7 +18,7 @@ import type { ApprovalContext } from "../tools.ts";
 import { CommandSyntax, parseCommand } from "./command.ts";
 import { expandGlob } from "./glob.ts";
 import { PathRefused, resolveInWorkspace } from "./workspace.ts";
-import { nth } from "../../src/nth.ts";
+import { nth } from "../../src/index.ts";
 
 /** Programs that run other programs or write files whatever their arguments: never grantable with a wildcard. */
 const RUNNERS = new Set([
