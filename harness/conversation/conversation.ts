@@ -11,38 +11,36 @@ import {
   acquireLock,
   type ConfigResult,
   type DecodeResult,
-  decodeSpan,
   encodeEntry,
   endsCleanly,
-  FrameError,
   Git,
   GitError,
   type Host,
-  type Identity,
   nth,
   parse,
   parseConfig,
-  ParseError,
   parseFile,
   type Pipeline,
-  scan,
 } from "../../src/index.ts";
 import { canonicalInstructionPath, changedFiles, instructionText, isRepoPath } from "../config/index.ts";
-import { BLOBS_DIR, HostBlobStore, RecordingBlobStore, blobRefs, setupBlobs } from "./blob-store.ts";
+import { BLOBS_DIR, HostBlobStore, RecordingBlobStore, setupBlobs } from "./blob-store.ts";
 import { isMcpTool } from "../mcp/index.ts";
 import { harnessConfig, type HarnessConfig } from "../config/index.ts";
-import { addGrants, revokeGrants, untilMs } from "../tools/index.ts";
-import { swapIgnored } from "./workspace-swap.ts";
+import { switchWorkspace } from "./switch-workspace.ts";
+import { assertMergeable, mergeBranch, type MergeFacts } from "./merge.ts";
+import { commitFor, dateOpt, DEFAULT_COMMITTER } from "./commit-info.ts";
+import { listBranches, markArchived, mergedBranches } from "./branches.ts";
+import { planRebuild, planResponse, planSetupChange, type FoldedSetup } from "./setup-plan.ts";
+import { ThreadConfig } from "./thread-config.ts";
+import { recoverJournal, recoverTranscript, tidy } from "./recover.ts";
+import { gcBlobs, pruneWorktrees, removeWorktree } from "./housekeeping.ts";
 import {
-  ATTACHED_FILE,
   mayHaveAttached,
   AttachedError,
   attachCodeWorktrees,
   recordedAttached,
-  removeCodeWorktrees,
   restoreAttached,
   syncAttached,
-  tradeCode,
   type RestoreResult,
 } from "./attached.ts";
 import { relinkExternal } from "./external.ts";
@@ -51,7 +49,7 @@ import { refLeaseBackend } from "../lease/index.ts";
 import type { GrantStore } from "../tools/index.ts";
 import { SCHEMA_COMMENT, SCHEMA_PATH, configJsonSchema } from "../config/index.ts";
 import { redactionPatterns } from "../config/index.ts";
-import { ConfigNotTrusted, NO_CONFIG, TrustStore, configHash, judge, type ConfigTrust } from "../config/index.ts";
+import { NO_CONFIG, TrustStore, configHash, judge, type ConfigTrust } from "../config/index.ts";
 import {
   type AdapterRegistry,
   buildProviders,
@@ -61,20 +59,16 @@ import {
   type ProviderAdapter,
   ProviderSetupError,
   tableBytes,
-  validateProviders,
 } from "../../providers/index.ts";
 import { computeLedger, priceResolver, type Ledger, type PriceResolver, type Spend } from "../cost/index.ts";
 import { FileIndexCache, type IndexCache } from "./index-cache.ts";
 import {
   type AgentSetup,
-  applyChange,
   attachmentKind,
-  type Change,
   type ChangeKind,
   ChangeNotAllowed,
   type ChatEntry,
   contextEntries,
-  coreClassify,
   createPipeline,
   createUlid,
   decodeText,
@@ -85,31 +79,21 @@ import {
   foldSetup,
   FORMAT,
   type FormatVersion,
-  hasRequested,
   idOf,
-  inToolLoop,
   mimeCharset,
-  minimizeChange,
   type ModelSetup,
   normalizeMime,
-  prefixLags,
   type Renderers,
-  sameSetup,
-  servedModelId,
   type SetupChange,
   type TrimRule,
-  withDefsOf,
 } from "../../transcript/index.ts";
-import { assistantFromCompleted, toEntryBlocks } from "./blocks.ts";
-import { StreamAccumulator } from "./partial.ts";
 import { journalIsLive, readJournal, requestAbortOf } from "./journal.ts";
-import { usageRecord } from "../cost/index.ts";
 
 /** The transcript, relative to the repository root. */
 export { CHAT_FILE };
 export { BLOBS_DIR };
 /** The harness configuration, relative to the repository root. */
-export const CONFIG_FILE = "harness.yml";
+export { CONFIG_FILE };
 
 const GITIGNORE = `# chattree: generated files and local secrets stay out of the repository
 /.chattree/
@@ -140,9 +124,7 @@ import type {
   ForkOptions,
   SpawnOptions,
   FinishOptions,
-  MergeConflict,
   MergeOutcome,
-  CodeResult,
   MergeForkOptions,
   BlobGcOptions,
   BlobGcReport,
@@ -153,31 +135,12 @@ import type {
 } from "./conversation-types.ts";
 export { ConversationError, NoModelPinned, WorkspaceDirty };
 export * from "./conversation-types.ts";
-import { applyCode, codeMergeProblem, planCode, type CodeMergeContext } from "./code-merge.ts";
-import { CHAT_FILE, describeEntry, slug, summarizeMerge } from "./entry-text.ts";
+import { codeMergeProblem, type CodeMergeContext } from "./code-merge.ts";
+import { CHAT_FILE, CONFIG_FILE, describeEntry, summarizeMerge } from "./entry-text.ts";
 export { describeEntry, summarizeMerge };
 
-const DEFAULT_COMMITTER: Identity = { name: "chattree", email: "chattree@localhost.invalid" };
 const enc = new TextEncoder();
 const dec = new TextDecoder();
-
-/**
- * The kinds of change that lose the cached prefix anyway. When the prefix is lagging behind the setup, a change of these
- * kinds rewrites it at no extra cost, since the cache is lost either way.
- */
-const PREFIX_BREAKING: readonly ChangeKind[] = ["cache_break", "tools_changed", "renderer_changed", "model_changed", "provider_changed"];
-
-const HEADER_START = new TextEncoder().encode("- !header");
-/** Whether the entry at this span is a header, from its first bytes alone (so the whole file need not be parsed to find the headers). */
-function isHeaderSpan(bytes: Uint8Array, span: { start: number }): boolean {
-  return startsWith(bytes.subarray(span.start, span.start + HEADER_START.length), HEADER_START);
-}
-
-function startsWith(bytes: Uint8Array, prefix: Uint8Array): boolean {
-  if (prefix.length > bytes.length) return false;
-  for (let i = 0; i < prefix.length; i++) if (bytes[i] !== prefix[i]) return false;
-  return true;
-}
 
 /** What `fork` and `spawnSubagent` give back: the new branch, where it starts, and a handle on its worktree. */
 export interface ForkResult {
@@ -493,8 +456,8 @@ export class Conversation {
     const lock = await acquireLock(host.fs, lockPath, { ...opts.lock, ...(opts.now === undefined ? {} : { now: opts.now }) });
     let convo: Conversation;
     try {
-      const cleaned = await Conversation.#tidy(host, git, dir, opts);
-      const { size, report, recoveredEntries, version } = await Conversation.#recover(host, git, dir, opts);
+      const cleaned = await tidy(host, git, dir, opts);
+      const { size, report, recoveredEntries, version } = await recoverTranscript(host, git, dir, opts);
       report.cleaned = cleaned;
       convo = await Conversation.#load(host, git, dir, branch, opts, size, report, version);
       if (report.truncatedBytes > 0 || report.recovered.length > 0 || report.cleaned.length > 0)
@@ -565,77 +528,23 @@ export class Conversation {
    * and the id is known), else an `interrupted` entry holding what had arrived. A journal recent enough that its
    * owner may be alive is left alone.
    */
-  async #recoverJournal(): Promise<void> {
-    const path = await this.journalPath();
-    if ((await this.host.fs.stat(path)) === undefined) return;
-    const stale = this.#opts.journalStaleMs ?? 60_000;
-    const report = this.recovery;
-    const finish = (r: JournalRecovery): void => {
-      report.journal = r;
-      this.#emit({ type: "recovery", branch: this.branch, report });
-    };
-    if (await journalIsLive(this.host, path, stale, this.#opts.now))
-      return finish({ outcome: "in_flight", entries: [], note: "a request on this branch is probably still running in another process" });
-    const j = await readJournal(this.host, path);
-    if (j === undefined) {
-      await this.host.fs.remove(path);
-      return finish({ outcome: "discarded", entries: [], note: "the journal had no usable start record" });
-    }
-    const acc = new StreamAccumulator();
-    for (const e of j.events) acc.add(e);
-    const { provider, model } = j.start;
-    const committed = async (entries: readonly ChatEntry[]): Promise<boolean | "gone"> => {
-      const at = j.start.after === undefined ? 0 : entries.findIndex((e) => idOf(e) === j.start.after);
-      if (at < 0) return "gone";
-      return entries.slice(at + 1).some((e) => e.$tag === "assistant" || e.$tag === "interrupted");
-    };
-    const readAll = async (): Promise<ChatEntry[]> => (await this.readEntries()).flatMap((e) => (e.ok ? [e.value] : []));
-
-    // The network, if it is needed, before the lock is taken.
-    let completed = j.done;
-    let how: "completed" | "retrieved" = "completed";
-    let note: string | undefined;
-    if (completed === undefined && acc.observed.response_id !== undefined && (await committed(await readAll())) === false) {
-      const adapter = this.providers.get(provider);
-      if (adapter?.retrieve !== undefined) {
-        try {
-          const setup = await this.setup();
-          completed = await adapter.retrieve({
-            responseId: acc.observed.response_id,
-            setup,
-            signal: AbortSignal.timeout(this.#opts.recoveryTimeoutMs ?? 10_000),
-          });
-          how = "retrieved";
-          if (completed === undefined) note = "the provider no longer has the response";
-        } catch (e) {
-          note = `the response could not be retrieved: ${e instanceof Error ? e.message : String(e)}`;
-        }
-      }
-    }
-
-    const result = await this.#transaction(async (): Promise<JournalRecovery> => {
-      const state = await committed(await readAll());
-      if (state === true) return { outcome: "already_committed", entries: [] };
-      if (state === "gone")
-        return { outcome: "discarded", entries: [], note: "the branch no longer contains the entry the request followed" };
-      if (completed !== undefined) {
-        const entries = await this.#appendResponseLocked(assistantFromCompleted(provider, model, completed), {
-          model: completed.observed.model ?? model,
-        });
-        return { outcome: how, entries, ...(note === undefined ? {} : { note }) };
-      }
-      if (!acc.hasContent) return { outcome: "discarded", entries: [], note: "nothing had arrived" };
-      const entry = await this.#appendLocked({
-        $tag: "interrupted",
-        by: "error",
-        partial: toEntryBlocks(acc.blocks()),
-        error: `the process ended while the response was being received${note === undefined ? "" : `; ${note}`} (recovered from the journal)`,
-        ...(acc.usage === undefined ? {} : { usage: usageRecord(acc.usage) }),
-      });
-      return { outcome: "interrupted", entries: [entry], ...(note === undefined ? {} : { note }) };
+  #recoverJournal(): Promise<void> {
+    return recoverJournal({
+      host: this.host,
+      branch: this.branch,
+      recovery: this.recovery,
+      providers: this.providers,
+      journalStaleMs: this.#opts.journalStaleMs ?? 60_000,
+      recoveryTimeoutMs: this.#opts.recoveryTimeoutMs ?? 10_000,
+      now: this.#opts.now,
+      journalPath: () => this.journalPath(),
+      setup: () => this.setup(),
+      readEntries: () => this.readEntries(),
+      transaction: (fn) => this.#transaction(fn),
+      appendLocked: (entry) => this.#appendLocked(entry),
+      appendResponseLocked: (response, observed) => this.#appendResponseLocked(response, observed),
+      emit: (event) => this.#emit(event),
     });
-    await this.host.fs.remove(path);
-    finish(result);
   }
 
   static async #load(
@@ -656,160 +565,7 @@ export class Conversation {
     return host.path.join(await git.commonDir(), "chattree", "locks", `${encodeURIComponent(branch)}.lock`);
   }
 
-  /**
-   * Remove what an interrupted process leaves lying around: half-written temporary files (which would otherwise
-   * be committed with the next entry), temporary git indexes, and lock files set aside by a takeover. Only
-   * files that match our own naming and are not recent are touched.
-   */
-  static async #tidy(host: Host, git: Git, dir: string, opts: ConversationOptions): Promise<string[]> {
-    const cleaned: string[] = [];
-    const now = (opts.now ?? Date.now)();
-    const older = async (path: string, ms: number): Promise<boolean> => {
-      const mtime = (await host.fs.stat(path))?.mtimeMs;
-      return mtime !== undefined && now - mtime > ms; // unknown or future times are left alone
-    };
-    const drop = async (path: string, label: string): Promise<void> => {
-      if (await host.fs.remove(path).catch(() => false)) cleaned.push(label);
-    };
-    // Temporary files from atomic writes: only ever ours, and only in the working tree at the moment of a crash.
-    const tmp = /\.tmp-[0-9a-f]{12}$/;
-    for (const name of await host.fs.readdir(dir).catch(() => [] as string[])) {
-      if (tmp.test(name)) await drop(host.path.join(dir, name), name);
-    }
-    for (const rel of (await git.listFiles([BLOBS_DIR], "untracked")).filter((p) => tmp.test(p)))
-      await drop(host.path.join(dir, ...rel.split("/")), rel);
-    const common = await git.commonDir();
-    const gitTmp = host.path.join(common, "chattree", "tmp");
-    for (const name of await host.fs.readdir(gitTmp).catch(() => [] as string[])) {
-      if (/^index-[0-9a-f-]{36}$/.test(name) && (await older(host.path.join(gitTmp, name), 10 * 60_000)))
-        await drop(host.path.join(gitTmp, name), `.git/chattree/tmp/${name}`);
-    }
-    const locks = host.path.join(common, "chattree", "locks");
-    const staleAfter = opts.lock?.staleAfterMs ?? 30_000;
-    for (const name of await host.fs.readdir(locks).catch(() => [] as string[])) {
-      if (/\.lock\.stale-[0-9a-f]{8}$/.test(name) && (await older(host.path.join(locks, name), staleAfter)))
-        await drop(host.path.join(locks, name), `.git/chattree/locks/${name}`);
-    }
-    return cleaned;
-  }
-
-  static async #recover(
-    host: Host,
-    git: Git,
-    dir: string,
-    opts: ConversationOptions,
-  ): Promise<{ size: number; report: RecoveryReport; recoveredEntries: ChatEntry[]; version: FormatVersion | undefined }> {
-    const file = host.path.join(dir, CHAT_FILE);
-    const committed = await git.readFileAt("HEAD", CHAT_FILE);
-    if (committed === undefined) throw new ConversationError(`HEAD has no ${CHAT_FILE}: not a conversation repository`);
-    const stat = await host.fs.stat(file);
-    if (stat === undefined) throw new ConversationError(`${CHAT_FILE} is missing from the working tree (it is committed at HEAD)`);
-    let disk = await host.fs.read(file);
-    if (!startsWith(disk, committed)) {
-      throw new ConversationError(
-        `${CHAT_FILE} in the working tree does not extend the version at HEAD: it was edited, not appended to. Restore it with git, or commit the edit deliberately.`,
-      );
-    }
-
-    const report: RecoveryReport = { truncatedBytes: 0, recovered: [], cleaned: [] };
-    const recoveredEntries: ChatEntry[] = [];
-    let framed;
-    try {
-      framed = scan(disk);
-    } catch (e) {
-      if (e instanceof FrameError) throw new ConversationError(`${CHAT_FILE} is damaged: ${e.message}`);
-      throw e;
-    }
-    if (framed.truncated) {
-      report.truncatedBytes = disk.length - framed.validLength;
-      await host.fs.truncate(file, framed.validLength);
-      disk = disk.subarray(0, framed.validLength);
-    }
-
-    // The format version is the state of a read from the top, and only the headers set it: check each one now, so a
-    // thread this build cannot read is refused here, with the reason, and not read as an empty one.
-    const reader = new EntryReader();
-    const checkHeaders = async (spans: typeof framed.spans): Promise<void> => {
-      for (const [i, span] of spans.entries()) {
-        if (!(i === 0 && reader.version === undefined) && !isHeaderSpan(disk, span)) continue;
-        let parsed;
-        try {
-          parsed = decodeSpan(disk, span);
-        } catch (e) {
-          if (e instanceof ParseError) throw new ConversationError(`${CHAT_FILE} is damaged: ${e.message}`);
-          throw e;
-        }
-        const r = await reader.decode(parsed);
-        if (!r.ok && r.reason === "version")
-          throw new ConversationError(`${CHAT_FILE} cannot be read: ${r.issues.map((x) => x.message).join("; ")}`);
-      }
-    };
-    await checkHeaders(framed.spans.filter((s) => s.end <= committed.length));
-    const pending = framed.spans.filter((s) => s.end > committed.length);
-    if (pending.length > 0) {
-      // Blobs written for these entries before the crash belong in the first recovery commit.
-      if ((await host.fs.stat(host.path.join(dir, BLOBS_DIR))) !== undefined) await git.add([BLOBS_DIR]);
-      // Validate everything first so a bad entry leaves the repository untouched.
-      const decoded: { id: string; tag: string; entry: ChatEntry; end: number }[] = [];
-      for (const span of pending) {
-        const idx = framed.spans.indexOf(span);
-        let parsed;
-        try {
-          parsed = decodeSpan(disk, span);
-        } catch (e) {
-          if (e instanceof ParseError)
-            throw new ConversationError(`uncommitted entry ${idx + 1} in ${CHAT_FILE} is not valid: ${e.message}; fix or remove it`);
-          throw e;
-        }
-        const r = await reader.decode(parsed);
-        if (!r.ok)
-          throw new ConversationError(
-            `uncommitted entry ${idx + 1} in ${CHAT_FILE} is not valid (${r.issues.map((i) => `${i.path || "entry"}: ${i.message}`).join("; ")}); fix or remove it`,
-          );
-        decoded.push({ id: idOf(r.value) ?? "", tag: r.tag, entry: r.value, end: span.end });
-      }
-      for (const d of decoded) {
-        await git.stageContent(CHAT_FILE, await git.hashObject(disk.subarray(0, d.end)));
-        const commit = await git.commit(Conversation.#commitFor(d.entry, d.id, d.end, opts, true));
-        report.recovered.push({ id: d.id, tag: d.tag, commit, offset: d.end });
-        recoveredEntries.push(d.entry);
-      }
-    }
-    return { size: disk.length, report, recoveredEntries, version: reader.version };
-  }
-
   // ---- commits ---------------------------------------------------------------------------------------------
-
-  /**
-   * The commit message and trailers for an entry. The trailers (`Chattree-Kind`, `-Entry`, `-Offset`) let the commit
-   * graph and recovery find entries without parsing the file. An assistant entry is authored by its model, a user entry
-   * by the user, and everything else by the committer.
-   */
-  static #commitFor(
-    entry: ChatEntry,
-    id: string,
-    offset: number,
-    opts: ConversationOptions,
-    recovered = false,
-    extra: readonly [string, string][] = [],
-  ) {
-    const committer = opts.committer ?? DEFAULT_COMMITTER;
-    let author: Identity = committer;
-    if (entry.$tag === "user") author = opts.user ?? committer;
-    else if (entry.$tag === "assistant") author = { name: entry.model, email: `${slug(entry.provider)}@models.chattree.invalid` };
-    const trailers: [string, string][] = [["Chattree-Kind", entry.$tag]];
-    if (id !== "") trailers.push(["Chattree-Entry", id]);
-    trailers.push(["Chattree-Offset", String(offset)]);
-    if (recovered) trailers.push(["Chattree-Recovered", "true"]);
-    trailers.push(...extra);
-    return {
-      message: describeEntry(entry),
-      trailers,
-      author,
-      committer,
-      ...Conversation.#dateOpt(opts),
-    };
-  }
 
   // ---- mutations -------------------------------------------------------------------------------------------
 
@@ -1034,7 +790,7 @@ export class Conversation {
         `refs/heads/${this.branch}`,
         head,
         items.map((item, k) => {
-          const c = Conversation.#commitFor(item.value, item.id, nth(ends, k), this.#opts);
+          const c = commitFor(item.value, item.id, nth(ends, k), this.#opts);
           // A blob goes in with the first entry that refers to it, as it would with separate appends.
           const blobFiles = [...item.blobs]
             .map(([hash, data]) => ({ path: HostBlobStore.relativePath(hash), data }))
@@ -1089,7 +845,7 @@ export class Conversation {
         );
       await this.#recordAttached();
       await this.git.addAll();
-      const commit = await this.git.commit(Conversation.#commitFor(decoded.value, id, after, this.#opts, false, extraTrailers));
+      const commit = await this.git.commit(commitFor(decoded.value, id, after, this.#opts, false, extraTrailers));
       this.#size = after;
       if (decoded.value.$tag === "header") this.#version = { major: decoded.value.major, minor: decoded.value.minor };
       this.#advance(commit, { id: id === "" ? undefined : id, tag: decoded.tag, commit, offset: after });
@@ -1333,62 +1089,41 @@ export class Conversation {
 
   // ---- configuration ---------------------------------------------------------------------------------------
 
-  #trustStore: TrustStore | undefined;
-  async #trusts(): Promise<TrustStore> {
-    return (this.#trustStore ??= new TrustStore(this.host, await this.git.commonDir()));
-  }
-  async #configBytes(): Promise<Uint8Array | undefined> {
-    const path = this.host.path.join(this.dir, CONFIG_FILE);
-    return (await this.host.fs.stat(path)) === undefined ? undefined : this.host.fs.read(path);
-  }
-  async #trustOf(bytes: Uint8Array | undefined): Promise<ConfigTrust> {
-    const hash = configHash(bytes);
-    if (this.#opts.configTrust === "ignore") return { state: "trusted", hash };
-    return judge(await (await this.#trusts()).get(this.branch), hash);
+  #threadConfig: ThreadConfig | undefined;
+  /** This thread's `harness.yml`: trust, grants and changes. */
+  get #config(): ThreadConfig {
+    return (this.#threadConfig ??= new ThreadConfig({
+      host: this.host,
+      git: this.git,
+      dir: this.dir,
+      branch: this.branch,
+      configTrust: this.#opts.configTrust,
+      providerRegistry: this.#opts.providers?.registry,
+      committer: this.#opts.committer ?? DEFAULT_COMMITTER,
+      now: () => this.now(),
+      date: () => dateOpt(this.#opts),
+      transaction: (fn) => this.#transaction(fn),
+      assertIntact: () => this.#assertIntact(),
+      advance: (commit) => this.#advance(commit),
+    }));
   }
 
   /** Whether `harness.yml` is the file the user approved for this thread. */
-  async configTrust(): Promise<ConfigTrust> {
-    return this.#trustOf(await this.#configBytes());
+  configTrust(): Promise<ConfigTrust> {
+    return this.#config.trust();
   }
 
   /**
    * Approve the `harness.yml` the thread has now. The caller shows the user what it is first; a thread opened without it
    * needs opening again to use providers.
    */
-  async approveConfig(): Promise<ConfigTrust> {
-    const hash = configHash(await this.#configBytes());
-    await (await this.#trusts()).set(this.branch, hash);
-    return judge(hash, hash);
+  approveConfig(): Promise<ConfigTrust> {
+    return this.#config.approve();
   }
 
   /** Throws `ConfigNotTrusted` unless `harness.yml` is the approved file. The loop and every request check this. */
-  async assertConfigTrusted(): Promise<void> {
-    const t = await this.configTrust();
-    if (t.state !== "trusted") throw new ConfigNotTrusted(this.branch, t);
-  }
-
-  /**
-   * Something the harness does for the user changed `harness.yml`: a file that was approved stays approved, one that was
-   * not does not become so.
-   */
-  async #keepTrust<T>(change: () => Promise<T>): Promise<T> {
-    const before = await this.configTrust();
-    const out = await change();
-    if (before.state === "trusted") await (await this.#trusts()).set(this.branch, configHash(await this.#configBytes()));
-    return out;
-  }
-
-  /**
-   * A new branch starts from this thread's files: it is approved when this thread is and the file it starts with is the
-   * one approved.
-   */
-  async #inheritTrust(branch: string, from: string): Promise<void> {
-    const mine = await this.configTrust();
-    const store = await this.#trusts();
-    if (mine.state === "trusted" && mine.hash !== NO_CONFIG && configHash(await this.git.readFileAt(from, CONFIG_FILE)) === mine.hash)
-      await store.set(branch, mine.hash);
-    else await store.forget(branch);
+  assertConfigTrusted(): Promise<void> {
+    return this.#config.assertTrusted();
   }
 
   /**
@@ -1396,17 +1131,8 @@ export class Conversation {
    * an ordinary file in the repository: edits are committed with the workspace and their history is git's.
    * Undefined if there is no such file.
    */
-  async readConfig(): Promise<ConfigResult<HarnessConfig> | undefined> {
-    const path = this.host.path.join(this.dir, CONFIG_FILE);
-    if ((await this.host.fs.stat(path)) === undefined) return undefined;
-    const bytes = await this.host.fs.read(path);
-    // A file the user has not approved is not used: it reads as one that does not validate, with the reason.
-    const trust = await this.#trustOf(bytes);
-    if (trust.state !== "trusted") return { ok: false, issues: [{ path: "", message: new ConfigNotTrusted(this.branch, trust).message }] };
-    const r = await parseConfig(dec.decode(bytes), harnessConfig);
-    if (!r.ok || this.#opts.providers === undefined) return r;
-    const { issues } = await validateProviders(r.value.providers, this.#opts.providers.registry);
-    return issues.length > 0 ? { ok: false, issues } : r;
+  readConfig(): Promise<ConfigResult<HarnessConfig> | undefined> {
+    return this.#config.read();
   }
 
   // ---- approvals -------------------------------------------------------------------------------------------
@@ -1417,42 +1143,12 @@ export class Conversation {
    * own (only the file), so a long-lived grant has a place in history.
    */
   grantStore(): GrantStore {
-    const path = this.host.path.join(this.dir, CONFIG_FILE);
-    return {
-      allow: async (tool) => {
-        if ((await this.host.fs.stat(path)) === undefined) return undefined;
-        const bytes = await this.host.fs.read(path);
-        if ((await this.#trustOf(bytes)).state !== "trusted") return undefined; // a file the user has not approved grants nothing
-        const r = await parseConfig(dec.decode(bytes), harnessConfig);
-        if (!r.ok) return undefined; // a file that does not parse grants nothing
-        // An MCP server's own `allow` map covers all of its tools, besides what each tool's entry grants.
-        const server = /^mcp__([a-z0-9]+(?:-[a-z0-9]+)*)__/.exec(tool)?.[1];
-        const own = r.value.tools[tool]?.allow;
-        const wide = server === undefined ? undefined : r.value.mcp[server]?.allow;
-        if (wide === undefined || Object.keys(wide).length === 0) return own;
-        const merged: Record<string, string> = { ...wide };
-        for (const [k, until] of Object.entries(own ?? {}))
-          if (merged[k] === undefined || (untilMs(until) ?? 0) > (untilMs(merged[k]) ?? 0)) merged[k] = until;
-        return merged;
-      },
-      grant: async (tool, keys, until, opts) => {
-        await this.assertConfigTrusted();
-        await this.changeGrants(
-          (text, now) => addGrants(text, tool, keys, until, now),
-          `allow ${tool}: ${keys.join(", ")} until ${until}`,
-          opts.commit,
-        );
-      },
-    };
+    return this.#config.grantStore();
   }
 
   /** Remove one key of a tool, or all of them (`key` undefined). For `/tools revoke`. */
   revokeGrant(tool: string, key: string | undefined, opts: { commit?: boolean } = {}): Promise<void> {
-    return this.changeGrants(
-      (text, now) => revokeGrants(text, tool, key, now),
-      `revoke ${tool}${key === undefined ? "" : `: ${key}`}`,
-      opts.commit ?? false,
-    );
+    return this.#config.revokeGrant(tool, key, opts);
   }
 
   changeGrants(
@@ -1460,7 +1156,7 @@ export class Conversation {
     what: string,
     commit: boolean,
   ): Promise<void> {
-    return this.#changeConfigFile(edit, `approvals: ${what}`, commit);
+    return this.#config.changeGrants(edit, what, commit);
   }
 
   /**
@@ -1471,43 +1167,12 @@ export class Conversation {
     edit: (text: string, nowMs: number) => Promise<{ ok: true; text: string } | { ok: false; message: string }>,
     message: string,
   ): Promise<void> {
-    return this.#changeConfigFile(edit, `harness.yml: ${message === "" ? "update settings" : message}`, true);
-  }
-
-  #changeConfigFile(
-    edit: (text: string, nowMs: number) => Promise<{ ok: true; text: string } | { ok: false; message: string }>,
-    subject: string,
-    commit: boolean,
-  ): Promise<void> {
-    return this.#transaction(async () => {
-      const path = this.host.path.join(this.dir, CONFIG_FILE);
-      const exists = (await this.host.fs.stat(path)) !== undefined;
-      if (!exists && !commit) throw new ConversationError(`there is no ${CONFIG_FILE} to hold the approval`);
-      const r = await edit(exists ? dec.decode(await this.host.fs.read(path)) : "", this.now());
-      if (!r.ok) throw new ConversationError(`${CONFIG_FILE}: ${r.message}`);
-      await this.#keepTrust(() => this.host.fs.writeAtomic(path, enc.encode(r.text)));
-      if (!commit) return;
-      const size = await this.#assertIntact();
-      await this.git.add([CONFIG_FILE]);
-      const committer = this.#opts.committer ?? DEFAULT_COMMITTER;
-      const hash = await this.git.commit({
-        message: subject,
-        trailers: [
-          ["Chattree-Offset", String(size)],
-          ["Chattree-Config", "true"],
-        ],
-        author: committer,
-        committer,
-        paths: [CONFIG_FILE],
-        ...Conversation.#dateOpt(this.#opts),
-      });
-      this.#advance(hash);
-    });
+    return this.#config.save(edit, message);
   }
 
   // ---- agent setup -----------------------------------------------------------------------------------------
 
-  async #foldedSetup(): Promise<{ setup: AgentSetup; entries: ChatEntry[] }> {
+  async #foldedSetup(): Promise<FoldedSetup> {
     const entries = (await this.readEntries()).flatMap((e) => (e.ok ? [e.value] : []));
     return { setup: foldSetup(entries), entries };
   }
@@ -1515,12 +1180,6 @@ export class Conversation {
   /** This agent's setup: the fold of its `agent_setup` entries (a fork's includes what it inherited). */
   async setup(): Promise<AgentSetup> {
     return (await this.#foldedSetup()).setup;
-  }
-
-  #classify(from: AgentSetup, to: AgentSetup, midLoop: boolean): Change[] {
-    if (from.model === undefined) return []; // an agent's first setup changes nothing
-    const ctx = { midLoop };
-    return [...coreClassify(from, to, ctx), ...(this.#opts.classify?.(from, to, ctx) ?? [])];
   }
 
   /**
@@ -1535,46 +1194,8 @@ export class Conversation {
     opts: { allow?: readonly ChangeKind[]; reason?: "user" | "fork" | "subagent"; acknowledges?: readonly string[] } = {},
   ): Promise<Appended | undefined> {
     return this.#transaction(async () => {
-      const { setup, entries } = await this.#foldedSetup();
-      // An agent's first setup records the renderer explicitly, so what the model is shown never depends on a later
-      // default.
-      const first =
-        setup.model === undefined && change.model !== undefined && change.renderer === undefined && setup.renderer === undefined;
-      const delta = minimizeChange(setup, first ? { ...change, renderer: DEFAULT_RENDERER } : change);
-      const acknowledges = (opts.acknowledges ?? []).filter((id) => setup.unacknowledged.some((u) => u.id === id));
-      for (const id of opts.acknowledges ?? [])
-        if (!acknowledges.includes(id)) throw new ConversationError(`${id} is not an unacknowledged provider change on this branch`);
-      if (Object.keys(delta).length === 0 && acknowledges.length === 0) return undefined;
-      const next = applyChange(setup, delta);
-      // A change to nothing but the instructions and skills is shown to the model where it is made: the cached prefix
-      // keeps what it has, so it is classified as if the instructions and skills had not changed.
-      const touchesDefs = delta.instructions !== undefined || delta.skills !== undefined || delta.files !== undefined;
-      const defsOnly =
-        touchesDefs &&
-        setup.model !== undefined &&
-        delta.model === undefined &&
-        delta.tools === undefined &&
-        delta.mcp === undefined &&
-        delta.renderer === undefined;
-      // Before the first request nothing is cached: the change goes straight into the prefix, and costs nothing.
-      const appendOnly = defsOnly && hasRequested(entries);
-      const seen = defsOnly ? withDefsOf(next, setup) : next;
-      const changes = sameSetup(setup, seen) ? [] : this.#classify(setup, seen, inToolLoop(entries));
-      const allowed = new Set(opts.allow ?? []);
-      const refused = changes.filter((c) => !allowed.has(c.kind));
-      if (refused.length > 0) throw new ChangeNotAllowed(refused);
-      const used = [...new Set(changes.map((c) => c.kind))];
-      // The prefix is rewritten, for free, when the cache is lost anyway; otherwise it is left to lag.
-      const breaksCache = changes.some((c) => PREFIX_BREAKING.includes(c.kind));
-      const apply = touchesDefs ? (appendOnly ? "append" : "rebuild") : breaksCache && prefixLags(setup) ? "rebuild" : undefined;
-      return this.#appendLocked({
-        $tag: "agent_setup",
-        reason: opts.reason ?? "user",
-        ...(apply === undefined ? {} : { apply }),
-        ...delta,
-        ...(used.length > 0 ? { allow: used } : {}),
-        ...(acknowledges.length > 0 ? { acknowledges } : {}),
-      });
+      const entry = planSetupChange(await this.#foldedSetup(), change, opts, this.#opts.classify);
+      return entry === undefined ? undefined : this.#appendLocked(entry);
     });
   }
 
@@ -1640,18 +1261,8 @@ export class Conversation {
    */
   rebuildPrefix(opts: { allow?: readonly ChangeKind[] } = {}): Promise<Appended | undefined> {
     return this.#transaction(async () => {
-      const { setup, entries } = await this.#foldedSetup();
-      if (!prefixLags(setup)) return undefined;
-      const changes = [...this.#classify(withDefsOf(setup, setup.prefix), setup, inToolLoop(entries))];
-      if (!changes.some((c) => c.kind === "cache_break"))
-        changes.push({
-          kind: "cache_break",
-          message: "the cached prefix is rewritten: the whole conversation is read again at the full input price",
-        });
-      const allowed = new Set(opts.allow ?? []);
-      const refused = changes.filter((c) => !allowed.has(c.kind));
-      if (refused.length > 0) throw new ChangeNotAllowed(refused);
-      return this.#appendLocked({ $tag: "agent_setup", reason: "user", apply: "rebuild", allow: [...new Set(changes.map((c) => c.kind))] });
+      const entry = planRebuild(await this.#foldedSetup(), opts, this.#opts.classify);
+      return entry === undefined ? undefined : this.#appendLocked(entry);
     });
   }
 
@@ -1701,21 +1312,7 @@ export class Conversation {
   }
 
   async #appendResponseLocked(response: NewEntry & { $tag: "assistant" }, observed: { model?: string }): Promise<Appended[]> {
-    {
-      const { setup, entries } = await this.#foldedSetup();
-      const served = observed.model ?? response.model;
-      const out: NewEntry[] = [];
-      const m = setup.model;
-      if (m !== undefined && served !== servedModelId(m)) {
-        const reason = m.resolved === undefined ? "resolved" : "provider";
-        const next = { ...m, resolved: served };
-        const to = applyChange(setup, { model: next });
-        const changes = reason === "provider" ? [...new Set(this.#classify(setup, to, inToolLoop(entries)).map((c) => c.kind))] : [];
-        out.push({ $tag: "agent_setup", reason, model: next, ...(changes.length > 0 ? { changes } : {}) });
-      }
-      out.push({ ...response, model: served });
-      return this.#appendManyLocked(out);
-    }
+    return this.#appendManyLocked(planResponse(await this.#foldedSetup(), response, observed, this.#opts.classify));
   }
 
   // ---- branches --------------------------------------------------------------------------------------------
@@ -1764,7 +1361,7 @@ export class Conversation {
 
   async #newBranch(name: string, from: string, marker: NewEntry, opts: { checkout?: boolean; worktree?: string }): Promise<ForkResult> {
     const start = await this.#startBranch(name, from, marker);
-    await this.#inheritTrust(name, from);
+    await this.#config.inheritTrust(name, from);
     let conversation: Conversation | undefined;
     let attached: RestoreResult[] | undefined;
     if (opts.checkout !== false) {
@@ -1815,7 +1412,7 @@ export class Conversation {
     const commit = await this.git.commitOnto(
       from,
       [{ path: CHAT_FILE, data }, ...Conversation.#blobEdits(prepared.blobs)],
-      Conversation.#commitFor(prepared.value, prepared.id, data.length, this.#opts),
+      commitFor(prepared.value, prepared.id, data.length, this.#opts),
     );
     await this.git.createBranch(name, commit);
     const start = { id: prepared.id, tag: prepared.tag, commit, offset: data.length };
@@ -1842,13 +1439,7 @@ export class Conversation {
   async linkExternal(name: string, target: string): Promise<void> {
     await relinkExternal(this.host, this.git, name, target);
     await this.#transaction(async () => {
-      await syncAttached(
-        this.host,
-        this.git,
-        this.branch,
-        this.#opts.committer ?? DEFAULT_COMMITTER,
-        Conversation.#dateOpt(this.#opts).date,
-      );
+      await syncAttached(this.host, this.git, this.branch, this.#opts.committer ?? DEFAULT_COMMITTER, dateOpt(this.#opts).date);
       await this.#snapshotLocked();
     });
   }
@@ -1860,13 +1451,7 @@ export class Conversation {
   async #recordAttached(): Promise<void> {
     if (!(await mayHaveAttached(this.host, this.dir))) return;
     try {
-      await syncAttached(
-        this.host,
-        this.git,
-        this.branch,
-        this.#opts.committer ?? DEFAULT_COMMITTER,
-        Conversation.#dateOpt(this.#opts).date,
-      );
+      await syncAttached(this.host, this.git, this.branch, this.#opts.committer ?? DEFAULT_COMMITTER, dateOpt(this.#opts).date);
     } catch (e) {
       if (!(e instanceof GitError || e instanceof AttachedError)) throw e;
     }
@@ -1893,7 +1478,7 @@ export class Conversation {
       ],
       author: committer,
       committer,
-      ...Conversation.#dateOpt(this.#opts),
+      ...dateOpt(this.#opts),
     });
     this.#advance(commit);
     this.#emit({ type: "snapshot", branch: this.branch, commit });
@@ -1926,7 +1511,7 @@ export class Conversation {
         throw new ConversationError("that is before the thread's header: there is nothing to go back to");
       const ref = `refs/chattree/undone/${encodeURIComponent(this.branch)}/${new Date(this.#opts.now?.() ?? Date.now()).toISOString().replace(/[-:.]/g, "")}-${from.slice(0, 8)}`;
       await this.git.run(["update-ref", ref, from]);
-      await this.#keepTrust(() => this.git.run(["reset", "--hard", to]));
+      await this.#config.keepTrust(() => this.git.run(["reset", "--hard", to]));
       this.#head = to;
       this.#idx = undefined;
       this.#foreign = [];
@@ -1945,139 +1530,23 @@ export class Conversation {
    * while either folder has unsaved changes, which is reported as `WorkspaceDirty`. Handles opened on either folder
    * must be reopened afterwards.
    */
-  async switchWorkspace(target: string, opts: SwitchWorkspaceOptions = {}): Promise<SwitchWorkspaceResult> {
-    const worktrees = await this.git.worktrees();
-    const main = worktrees[0];
-    if (main === undefined) throw new ConversationError("the repository has no project folder");
-    const projectGit = this.git.withCwd(main.path);
-    const from = await projectGit.currentBranch();
-    if (from === undefined) throw new ConversationError("the project folder has no thread checked out (HEAD is detached)");
-    if (target === from) throw new ConversationError(`${target} is already checked out in the project folder`);
-    if ((await this.git.revParse(`refs/heads/${target}`)) === undefined) throw new ConversationError(`no such thread: ${target}`);
-    const there = worktrees.find((w) => w.branch === `refs/heads/${target}`);
-    const otherPath = there?.path;
-    const otherGit = otherPath === undefined ? undefined : this.git.withCwd(otherPath);
-
-    for (const b of [from, target]) {
-      const journal = this.host.path.join(await this.git.commonDir(), "chattree", "journal", `${encodeURIComponent(b)}.jsonl`);
-      if (await journalIsLive(this.host, journal, this.journalStaleMs, this.#opts.now))
-        throw new ConversationError(`a request is running on ${b}; wait for it or abort it first`);
-      const lease = await this.leaseState(b);
-      if (lease.state === "live") throw new ConversationError(`${b} is held by another window or process`);
-    }
-
-    const sides = [
-      { branch: from, path: main.path, git: projectGit },
-      ...(otherGit === undefined || otherPath === undefined ? [] : [{ branch: target, path: otherPath, git: otherGit }]),
-    ];
-    const dirty: { branch: string; paths: string[] }[] = [];
-    for (const side of sides) {
-      const paths = (await side.git.status()).map((e) => e.path);
-      if (paths.length > 0) dirty.push({ branch: side.branch, paths });
-    }
-    const snapshots: SwitchWorkspaceResult["snapshots"] = [];
-    if (dirty.length > 0) {
-      if (opts.uncommitted !== "snapshot") throw new WorkspaceDirty(dirty);
-      for (const d of dirty) {
-        const side = sides.find((x) => x.branch === d.branch);
-        if (side === undefined) continue;
-        const handle = await Conversation.open(this.host, side.path, this.#opts);
-        try {
-          const commit = await handle.snapshot();
-          if (commit !== undefined) snapshots.push({ branch: d.branch, commit });
-        } finally {
-          await handle.close();
-        }
-      }
-    }
-
-    // The code in an attached repository is not "unsaved" (a snapshot keeps it) but it must be recorded before the folders change hands.
-    for (const side of sides) {
-      if (snapshots.some((x) => x.branch === side.branch)) continue;
-      if (!(await mayHaveAttached(this.host, side.path))) continue;
-      const handle = await Conversation.open(this.host, side.path, this.#opts);
-      try {
-        const commit = await handle.snapshot();
-        if (commit !== undefined) snapshots.push({ branch: side.branch, commit });
-      } finally {
-        await handle.close();
-      }
-    }
-
-    const cfg = await this.readConfig();
-    const mode = opts.ignored ?? (cfg?.ok === true ? cfg.value.workspace.switch.ignored : "move");
-
-    // Both threads' locks, in a fixed order, so nothing appends to either while the folders change hands.
-    const locks = [];
-    for (const b of [from, target].sort()) {
-      locks.push(
-        await acquireLock(this.host.fs, await Conversation.#lockPathFor(this.host, this.git, b), {
-          ...this.#opts.lock,
-          ...(this.#opts.now === undefined ? {} : { now: this.#opts.now }),
-        }),
-      );
-    }
-    try {
-      let swap: { moved: string[]; left: { name: string; reason: string }[]; undo(): Promise<void> } = {
-        moved: [],
-        left: [],
-        undo: async () => undefined,
-      };
-      if (otherGit !== undefined && otherPath !== undefined && mode === "move") {
-        swap = await swapIgnored(
-          { fs: this.host.fs, path: this.host.path },
-          {
-            a: { dir: main.path, ignored: await projectGit.ignoredTopLevel() },
-            b: { dir: otherPath, ignored: await otherGit.ignoredTopLevel() },
-          },
-        );
-      }
-      let stage = 0;
-      try {
-        if (otherGit !== undefined) await otherGit.detach();
-        stage = 1;
-        await projectGit.switchBranch(target);
-        stage = 2;
-        if (otherGit !== undefined) await otherGit.switchBranch(from);
-      } catch (e) {
-        const undone: string[] = [];
-        try {
-          if (stage === 2 && otherGit !== undefined) {
-            await projectGit.switchBranch(from);
-            await otherGit.switchBranch(target);
-          } else if (stage === 1 && otherGit !== undefined) {
-            await otherGit.switchBranch(target);
-          }
-          await swap.undo();
-        } catch (e2) {
-          undone.push(` (and putting things back failed too: ${e2 instanceof Error ? e2.message : String(e2)})`);
-        }
-        throw new ConversationError(`could not switch to ${target}: ${e instanceof Error ? e.message : String(e)}${undone.join("")}`);
-      }
-      // The folders have traded threads; the code in them trades too. A failure here leaves the threads switched and says so.
-      let attached: RestoreResult[] = [];
-      if ((await this.host.fs.stat(this.host.path.join(main.path, ATTACHED_FILE))) !== undefined || otherPath !== undefined) {
-        try {
-          attached = await tradeCode(
-            this.host,
-            this.git,
-            [...(otherPath === undefined ? [] : [{ dir: otherPath, thread: from }]), { dir: main.path, thread: target }],
-            this.#opts.committer ?? DEFAULT_COMMITTER,
-          );
-        } catch (e) {
-          attached = [
-            { path: ".", restored: "none", warnings: [`the code was not switched: ${e instanceof Error ? e.message : String(e)}`] },
-          ];
-        }
-      }
-      return { from, to: target, project: main.path, fromWorktree: otherPath, snapshots, moved: swap.moved, left: swap.left, attached };
-    } finally {
-      for (const l of locks.reverse()) await l.release();
-    }
-  }
-
-  static #dateOpt(opts: ConversationOptions): { date?: string } {
-    return opts.fixedDates === true && opts.now !== undefined ? { date: new Date(opts.now()).toISOString() } : {};
+  switchWorkspace(target: string, opts: SwitchWorkspaceOptions = {}): Promise<SwitchWorkspaceResult> {
+    return switchWorkspace(
+      {
+        host: this.host,
+        git: this.git,
+        journalStaleMs: this.journalStaleMs,
+        now: this.#opts.now,
+        lock: this.#opts.lock,
+        committer: this.#opts.committer ?? DEFAULT_COMMITTER,
+        leaseState: (b) => this.leaseState(b),
+        readConfig: () => this.readConfig(),
+        lockPath: (b) => Conversation.#lockPathFor(this.host, this.git, b),
+        open: (dir) => Conversation.open(this.host, dir, this.#opts),
+      },
+      target,
+      opts,
+    );
   }
 
   /**
@@ -2101,7 +1570,7 @@ export class Conversation {
     const began = await this.git.readFileAt(header.commit, CONFIG_FILE);
     if (configHash(mine) !== configHash(began)) {
       await thread.saveConfig(() => Promise.resolve({ ok: true, text: dec.decode(mine) }), `from ${this.branch}`);
-      await this.#inheritTrust(name, this.branch);
+      await this.#config.inheritTrust(name, this.branch);
     }
     if (opts.inheritSetup !== false) await this.copySetupTo(thread, "fork");
     return thread;
@@ -2228,104 +1697,42 @@ export class Conversation {
    * before it writes (a branch into itself, a missing branch, one that is already merged, one with no common history). A
    * host calls it first so that work done in preparation (writing a summary) is not wasted on a merge that cannot happen.
    */
-  async assertMergeable(child: string): Promise<void> {
-    if (child === this.branch) throw new ConversationError("a branch cannot be merged into itself");
-    const [head, tip] = [await this.git.head(), await this.git.revParse(`refs/heads/${child}`)];
-    if (head === undefined) throw new ConversationError("the conversation has no commits");
-    if (tip === undefined) throw new ConversationError(`no such branch: ${child}`);
-    if (await this.git.isAncestor(tip, head)) throw new ConversationError(`branch ${child} is already merged into ${this.branch}`);
-    if ((await this.git.mergeBase(head, tip)) === undefined)
-      throw new ConversationError(`branches ${this.branch} and ${child} have no common history`);
+  assertMergeable(child: string): Promise<void> {
+    return assertMergeable(this, child);
   }
 
-  async #mergeBranch(
-    child: Conversation | string,
-    removeWorktree: boolean,
-    build: (m: {
-      branch: string;
-      tip: string;
-      files: { changed: string[]; added: string[]; discarded: string[] };
-      merge: { policy: "trunk"; base: string; conflicts: MergeConflict[] };
-      code?: CodeResult[];
-      spend?: Spend;
-    }) => NewEntry,
-  ): Promise<MergeOutcome> {
-    const childBranch = typeof child === "string" ? child : child.branch;
-    if (childBranch === this.branch) throw new ConversationError("a branch cannot be merged into itself");
-    if (typeof child !== "string") await child.snapshot();
-
-    const outcome = await this.#transaction(async () => {
-      const size = await this.#assertIntact();
-      await this.#snapshotLocked();
-      const head = await this.git.head();
-      const tip = await this.git.revParse(`refs/heads/${childBranch}`);
-      if (head === undefined) throw new ConversationError("the conversation has no commits");
-      if (tip === undefined) throw new ConversationError(`no such branch: ${childBranch}`);
-      if (await this.git.isAncestor(tip, head)) throw new ConversationError(`branch ${childBranch} is already merged into ${this.branch}`);
-      const base = await this.git.mergeBase(head, tip);
-      if (base === undefined) throw new ConversationError(`branches ${this.branch} and ${childBranch} have no common history`);
-
-      const plan = await this.#code((ctx) => planCode(ctx, childBranch, head, tip, base));
-      const merged = await this.git.mergeTree(head, tip);
-      const childChanges = await this.git.diff(base, tip, [".", `:(exclude)${CHAT_FILE}`, `:(exclude)${BLOBS_DIR}`]);
-      const summary = summarizeMerge(childChanges, merged);
-
-      const spend = await this.#spendSince(base, tip);
-      const prepared = await this.#prepare(
-        build({
-          branch: childBranch,
-          tip,
-          files: { changed: summary.changed, added: summary.added, discarded: summary.discarded },
-          merge: { policy: "trunk", base, conflicts: summary.conflicts },
-          ...(plan === undefined || plan.results.length === 0 ? {} : { code: plan.results }),
-          ...(spend === undefined ? {} : { spend }),
-        }),
-      );
-      const transcript = await this.git.readFileAt(head, CHAT_FILE);
-      if (transcript === undefined || transcript.length !== size)
-        throw new ConversationError(`${CHAT_FILE} at HEAD does not match the working tree; reopen the conversation`);
-      const data = new Uint8Array(transcript.length + prepared.bytes.length);
-      data.set(transcript);
-      data.set(prepared.bytes, transcript.length);
-
-      const tree = await this.git.rewriteTree(merged.tree, [
-        ...merged.conflictedPaths.filter((p) => p !== CHAT_FILE).map((path) => ({ path, from: head })),
-        ...(plan?.edits ?? []),
-        { path: CHAT_FILE, data },
-        ...Conversation.#blobEdits(prepared.blobs),
-      ]);
-      const commit = await this.git.commitTree(
-        tree,
-        [head, tip],
-        Conversation.#commitFor(prepared.value, prepared.id, data.length, this.#opts),
-      );
-      await this.git.fastForward(commit);
-      const attached = plan === undefined ? [] : await this.#code((ctx) => applyCode(ctx, plan));
-      // The merged file is approved when it is the file either side was approved with (the merge takes a file from one
-      // side whole).
-      const store = await this.#trusts();
-      const mergedHash = configHash(await this.#configBytes());
-      if (mergedHash !== NO_CONFIG && [await store.get(this.branch), await store.get(childBranch)].includes(mergedHash))
-        await store.set(this.branch, mergedHash);
-      const after = (await this.host.fs.stat(this.#file))?.size ?? 0;
-      if (after !== data.length) throw new ConversationError(`${CHAT_FILE} is ${after} bytes after the merge, expected ${data.length}`);
-      this.#size = after;
-      this.#advance(commit, { id: prepared.id, tag: prepared.tag, commit, offset: after });
-      const entry = { id: prepared.id, tag: prepared.tag, commit, offset: after };
-      const report = { ...summary, base };
-      this.#emitEntry(this.branch, entry, prepared.value);
-      this.#emit({
-        type: "merge",
+  #mergeBranch(child: Conversation | string, removeAfter: boolean, build: (m: MergeFacts) => NewEntry): Promise<MergeOutcome> {
+    return mergeBranch(
+      {
+        host: this.host,
+        git: this.git,
         branch: this.branch,
-        child: childBranch,
-        kind: prepared.value.$tag === "fork_merge" ? "fork" : "subagent",
-        entry,
-        report,
-      });
-      return { entry, report, childTip: tip, code: plan?.results ?? [], attached };
-    });
-    if (removeWorktree) await this.removeWorktree(childBranch);
-    return outcome;
+        transaction: (fn) => this.#transaction(fn),
+        assertIntact: () => this.#assertIntact(),
+        snapshotLocked: () => this.#snapshotLocked(),
+        code: (run) => this.#code(run),
+        spendSince: (base, tip) => this.#spendSince(base, tip),
+        prepare: (entry) => this.#prepare(entry),
+        commitFor: (entry, id, offset) => commitFor(entry, id, offset, this.#opts),
+        approveMerged: async (childBranch) => {
+          const store = await this.#config.trusts();
+          const mergedHash = configHash(await this.#config.configBytes());
+          if (mergedHash !== NO_CONFIG && [await store.get(this.branch), await store.get(childBranch)].includes(mergedHash))
+            await store.set(this.branch, mergedHash);
+        },
+        fileSize: async () => (await this.host.fs.stat(this.#file))?.size ?? 0,
+        setSize: (size) => {
+          this.#size = size;
+        },
+        advance: (commit, ref) => this.#advance(commit, ref),
+        emitEntry: (branch, entry, value) => this.#emitEntry(branch, entry, value),
+        emit: (event) => this.#emit(event),
+        removeWorktree: (branch) => this.removeWorktree(branch),
+      },
+      child,
+      removeAfter,
+      build,
+    );
   }
 
   /** The context the code merge works with. */
@@ -2336,7 +1743,7 @@ export class Conversation {
       dir: this.dir,
       branch: this.branch,
       committer: this.#opts.committer ?? DEFAULT_COMMITTER,
-      date: Conversation.#dateOpt(this.#opts).date,
+      date: dateOpt(this.#opts).date,
       readEntries: () => this.readEntries(),
       readEntriesAt: (rev) => this.readEntriesAt(rev),
       readConfig: () => this.readConfig(),
@@ -2385,50 +1792,16 @@ export class Conversation {
    * branch is not merged or its worktree has uncommitted changes, unless `force`. Resolves to the removed
    * path, or undefined if the branch had no worktree.
    */
-  async removeWorktree(branch: string, opts: { force?: boolean } = {}): Promise<string | undefined> {
-    if (branch === this.branch) throw new ConversationError("cannot remove the worktree this handle is using");
-    const wt = (await this.git.worktrees()).find((w) => w.branch === `refs/heads/${branch}`);
-    if (wt === undefined) return undefined;
-    if (wt.path === this.dir) throw new ConversationError("cannot remove the worktree this handle is using");
-    if (opts.force !== true) {
-      const [tip, head] = [await this.git.revParse(`refs/heads/${branch}`), await this.git.head()];
-      if (tip === undefined || head === undefined || !(await this.git.isAncestor(tip, head)))
-        throw new ConversationError(`branch ${branch} is not merged into ${this.branch}; keep its worktree or pass force`);
-    }
-    try {
-      const project = (await this.git.worktrees())[0]?.path;
-      if (project !== undefined && project !== wt.path)
-        await removeCodeWorktrees(this.host, this.git, project, wt.path, opts.force === true);
-      await this.git.removeWorktree(wt.path, opts.force === true ? { force: true } : {});
-    } catch (e) {
-      if (e instanceof GitError && opts.force !== true)
-        throw new ConversationError(
-          `the worktree of ${branch} has uncommitted or untracked changes; commit them, or pass force: ${e.message}`,
-        );
-      throw e;
-    }
-    await this.git.pruneWorktrees();
-    return wt.path;
+  removeWorktree(branch: string, opts: { force?: boolean } = {}): Promise<string | undefined> {
+    return removeWorktree(this, branch, opts);
   }
 
   /**
    * Remove the worktrees of every branch merged into this one that has nothing uncommitted in it; report what was kept
    * and why.
    */
-  async pruneWorktrees(): Promise<WorktreeCleanup> {
-    const report: WorktreeCleanup = { removed: [], kept: [] };
-    for (const wt of await this.git.worktrees()) {
-      const branch = wt.branch?.startsWith("refs/heads/") === true ? wt.branch.slice("refs/heads/".length) : undefined;
-      if (branch === undefined || branch === this.branch || wt.path === this.dir) continue;
-      try {
-        if ((await this.removeWorktree(branch)) !== undefined) report.removed.push({ branch, path: wt.path });
-      } catch (e) {
-        if (e instanceof ConversationError) report.kept.push({ branch, path: wt.path, reason: e.message });
-        else throw e;
-      }
-    }
-    await this.git.pruneWorktrees();
-    return report;
+  pruneWorktrees(): Promise<WorktreeCleanup> {
+    return pruneWorktrees(this);
   }
 
   /**
@@ -2438,46 +1811,21 @@ export class Conversation {
    * whatever they had). Refuses if any entry no longer validates, since it could hide a reference.
    */
   gcBlobs(opts: BlobGcOptions = {}): Promise<BlobGcReport> {
-    return this.#transaction(async () => {
-      await this.#assertIntact();
-      const wanted = new Set<string>();
-      for (const [i, e] of (await this.readEntries()).entries()) {
-        if (!e.ok)
-          throw new ConversationError(`entry ${i + 1} no longer validates, so its blob references are unknown; refusing to collect blobs`);
-        for (const hash of blobRefs(e.value).keys()) wanted.add(HostBlobStore.relativePath(hash));
-        if (e.value.$tag === "agent_setup") for (const hash of setupBlobs(e.value)) wanted.add(HostBlobStore.relativePath(hash));
-      }
-      const sizeOf = async (path: string): Promise<number> =>
-        (await this.host.fs.stat(this.host.path.join(this.dir, ...path.split("/"))))?.size ?? 0;
-      const orphans = async (which: "tracked" | "untracked") => {
-        const out: { path: string; bytes: number }[] = [];
-        for (const path of (await this.git.listFiles([BLOBS_DIR], which)).filter((p) => !wanted.has(p)).sort())
-          out.push({ path, bytes: await sizeOf(path) });
-        return out;
-      };
-      const report: BlobGcReport = { untracked: await orphans("untracked"), tracked: await orphans("tracked"), commit: undefined };
-      if (opts.dryRun === true) return report;
-      for (const o of [...report.untracked, ...report.tracked])
-        await this.host.fs.remove(this.host.path.join(this.dir, ...o.path.split("/")));
-      if (report.tracked.length > 0) {
-        const paths = report.tracked.map((o) => o.path);
-        await this.git.add(paths);
-        const committer = this.#opts.committer ?? DEFAULT_COMMITTER;
-        report.commit = await this.git.commit({
-          message: "remove unreferenced blobs",
-          trailers: [
-            ["Chattree-Offset", String(this.#size)],
-            ["Chattree-Gc", "true"],
-          ],
-          author: committer,
-          committer,
-          paths,
-          ...Conversation.#dateOpt(this.#opts),
-        });
-        this.#advance(report.commit);
-      }
-      return report;
-    });
+    return gcBlobs(
+      {
+        host: this.host,
+        git: this.git,
+        dir: this.dir,
+        committer: this.#opts.committer ?? DEFAULT_COMMITTER,
+        size: () => this.#size,
+        date: () => dateOpt(this.#opts),
+        transaction: (fn) => this.#transaction(fn),
+        assertIntact: () => this.#assertIntact(),
+        readEntries: () => this.readEntries(),
+        advance: (commit) => this.#advance(commit),
+      },
+      opts,
+    );
   }
 
   /**
@@ -2516,35 +1864,8 @@ export class Conversation {
    * All local branches with their tips, where each is checked out, whether it is archived, its last activity and whether
    * a request is running on it.
    */
-  async listBranches(): Promise<BranchInfo[]> {
-    const [refs, worktrees, common] = await Promise.all([
-      this.git.run(
-        [
-          "for-each-ref",
-          "--format=%(refname)%00%(objectname)%00%(committerdate:iso-strict)%00%(contents:trailers:key=Chattree-Archived,valueonly)",
-          "refs/heads",
-        ],
-        { readOnly: true },
-      ),
-      this.git.worktrees(),
-      this.git.commonDir(),
-    ]);
-    const out: BranchInfo[] = [];
-    for (const line of dec.decode(refs.stdout).split("\n")) {
-      if (line === "") continue;
-      const [ref = "", tip = "", date = "", archived = ""] = line.split("\u0000");
-      const name = ref.slice("refs/heads/".length);
-      const journal = this.host.path.join(common, "chattree", "journal", `${encodeURIComponent(name)}.jsonl`);
-      out.push({
-        name,
-        tip,
-        worktree: worktrees.find((w) => w.branch === ref)?.path,
-        archived: archived.trim() === "true",
-        lastActivity: date,
-        running: await journalIsLive(this.host, journal, this.journalStaleMs, this.#opts.now),
-      });
-    }
-    return out;
+  listBranches(): Promise<BranchInfo[]> {
+    return listBranches({ host: this.host, git: this.git, journalStaleMs: this.journalStaleMs, now: this.#opts.now });
   }
 
   /**
@@ -2552,33 +1873,8 @@ export class Conversation {
    * history other than along that thread's own first-parent line. (A parent whose tip lies on a fork's first-parent line
    * is not counted as merged into that fork.) A fork nothing was merged from is not in the set.
    */
-  async mergedBranches(): Promise<Set<string>> {
-    const branches = await this.git.branches();
-    const firstParent = new Map<string, Set<string>>();
-    const merged = new Set<string>();
-    for (const p of branches) {
-      const r = await this.git.run(["rev-list", "--first-parent", p.hash], { readOnly: true });
-      firstParent.set(
-        p.hash,
-        new Set(
-          dec
-            .decode(r.stdout)
-            .split("\n")
-            .filter((x) => x !== ""),
-        ),
-      );
-    }
-    for (const b of branches) {
-      for (const p of branches) {
-        if (p.hash === b.hash) continue;
-        if (firstParent.get(p.hash)?.has(b.hash) === true) continue;
-        if (await this.git.isAncestor(b.hash, p.hash)) {
-          merged.add(b.ref.slice("refs/heads/".length));
-          break;
-        }
-      }
-    }
-    return merged;
+  mergedBranches(): Promise<Set<string>> {
+    return mergedBranches(this.git);
   }
 
   /**
@@ -2600,43 +1896,25 @@ export class Conversation {
     return this.#mark(name, false);
   }
 
-  async #mark(name: string, archived: boolean): Promise<boolean> {
-    if (name === this.branch) return this.#transaction(() => this.#markLocked(name, archived));
-    const lock = await acquireLock(this.host.fs, await Conversation.#lockPathFor(this.host, this.git, name), {
-      ...this.#opts.lock,
-      ...(this.#opts.now === undefined ? {} : { now: this.#opts.now }),
-    });
-    try {
-      return await this.#markLocked(name, archived);
-    } finally {
-      await lock.release();
-    }
-  }
-
-  async #markLocked(name: string, archived: boolean): Promise<boolean> {
-    const ref = `refs/heads/${name}`;
-    {
-      const tip = await this.git.revParse(ref);
-      if (tip === undefined) throw new ConversationError(`no such branch: ${name}`);
-      const [c] = await this.git.log(tip, { maxCount: 1 });
-      if ((c?.trailers["Chattree-Archived"]?.[0] === "true") === archived) return false;
-      let offset = Number(c?.trailers["Chattree-Offset"]?.[0]);
-      if (!Number.isSafeInteger(offset)) offset = (await this.git.readFileAt(tip, CHAT_FILE))?.length ?? 0;
-      const committer = this.#opts.committer ?? DEFAULT_COMMITTER;
-      const commit = await this.git.commitTree(await this.git.treeOf(tip), [tip], {
-        message: archived ? "archive thread" : "unarchive thread",
-        trailers: [
-          ["Chattree-Offset", String(offset)],
-          ["Chattree-Archived", String(archived)],
-        ],
-        author: committer,
-        committer,
-        ...Conversation.#dateOpt(this.#opts),
-      });
-      await this.git.run(["update-ref", ref, commit, tip]);
-      if (name === this.branch) this.#head = commit;
-      return true;
-    }
+  #mark(name: string, archived: boolean): Promise<boolean> {
+    return markArchived(
+      {
+        host: this.host,
+        git: this.git,
+        branch: this.branch,
+        committer: this.#opts.committer ?? DEFAULT_COMMITTER,
+        lock: this.#opts.lock,
+        now: this.#opts.now,
+        date: () => dateOpt(this.#opts),
+        transaction: (fn) => this.#transaction(fn),
+        lockPath: (b) => Conversation.#lockPathFor(this.host, this.git, b),
+        setHead: (commit) => {
+          this.#head = commit;
+        },
+      },
+      name,
+      archived,
+    );
   }
 
   /** A handle on another branch, checking it out in a worktree first if it has none. */

@@ -102,3 +102,8 @@ export class RecordingBlobStore implements BlobStore {
     return this.blobs.get(sha256) ?? this.#fallback?.get(sha256);
   }
 }
+
+/** The tree edits that add a set of blobs to a commit. */
+export function blobEdits(blobs: ReadonlyMap<string, Uint8Array>): { path: string; data: Uint8Array }[] {
+  return [...blobs].map(([hash, data]) => ({ path: HostBlobStore.relativePath(hash), data }));
+}

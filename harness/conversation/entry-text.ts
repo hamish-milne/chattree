@@ -5,6 +5,8 @@ import type { MergeConflict, MergeReport } from "./conversation-types.ts";
 import type { ChatEntry } from "../../transcript/index.ts";
 
 export const CHAT_FILE = "chat.yml";
+/** The harness configuration, relative to the repository root. */
+export const CONFIG_FILE = "harness.yml";
 
 export function slug(s: string): string {
   return (
