@@ -3,7 +3,7 @@ import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
-import { harnessConfig } from "../../harness/config.ts";
+import { harnessConfig } from "../../harness/config/config.ts";
 import { batchProblem, batchStage, findProgram, localAllowed } from "../../harness/starter/batch.ts";
 import { runTool } from "../../harness/starter/run.ts";
 import type { Host, RunSpec } from "../../src/host.ts";

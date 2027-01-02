@@ -3,7 +3,7 @@ import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
-import { Conversation, ConversationError, WorkspaceDirty, type NewEntry } from "../../harness/conversation.ts";
+import { Conversation, ConversationError, WorkspaceDirty, type NewEntry } from "../../harness/conversation/conversation.ts";
 import { tempDir } from "../support/tmp.ts";
 
 const host = nodeHost();

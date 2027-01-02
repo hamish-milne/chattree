@@ -3,12 +3,12 @@ import { readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { Git } from "../../src/index.ts";
-import { ATTACHED_FILE, parseAttached } from "../../harness/attached.ts";
-import { attachedRule } from "../../harness/attached-note.ts";
-import { Conversation } from "../../harness/conversation.ts";
-import { injectionContext } from "../../harness/injections.ts";
-import { subagentChildRegistry } from "../../harness/subagent.ts";
-import { ToolRegistry } from "../../harness/tools.ts";
+import { ATTACHED_FILE, parseAttached } from "../../harness/conversation/attached.ts";
+import { attachedRule } from "../../harness/turn/attached-note.ts";
+import { Conversation } from "../../harness/conversation/conversation.ts";
+import { injectionContext } from "../../harness/turn/injections.ts";
+import { subagentChildRegistry } from "../../harness/agents/subagent.ts";
+import { ToolRegistry } from "../../harness/tools/registry.ts";
 import { nodeHost } from "../../hosts/node.ts";
 import { tempDir } from "../support/tmp.ts";
 

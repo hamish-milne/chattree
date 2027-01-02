@@ -487,7 +487,7 @@ describe("the assembler", () => {
     assert.deepEqual(a.blocks, [
       { type: "tool_call", call_id: "c1", name: "x", args: {}, args_raw: '{"cmd": {}}', ext: { call_error: "say this" } },
     ]);
-    const { ToolRegistry } = await import("../../harness/tools.ts");
+    const { ToolRegistry } = await import("../../harness/tools/registry.ts");
     const reg = new ToolRegistry([
       {
         definition: { name: "x", description: "d", input_schema: { type: "object", properties: {} } },

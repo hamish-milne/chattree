@@ -1,0 +1,50 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "declaration": true,
+    "rootDir": "../..",
+    "outDir": "../../.tsbuild/harness-turn",
+    "tsBuildInfoFile": "../../.tsbuild/harness-turn.tsbuildinfo"
+  },
+  "include": [
+    "./**/*"
+  ],
+  "references": [
+    {
+      "path": "../../harness/config"
+    },
+    {
+      "path": "../../harness/conversation"
+    },
+    {
+      "path": "../../harness/cost"
+    },
+    {
+      "path": "../../harness/lease"
+    },
+    {
+      "path": "../../harness/mcp"
+    },
+    {
+      "path": "../../harness/media"
+    },
+    {
+      "path": "../../harness/starter"
+    },
+    {
+      "path": "../../harness/tools"
+    },
+    {
+      "path": "../../providers"
+    },
+    {
+      "path": "../../src"
+    },
+    {
+      "path": "../../transcript"
+    }
+  ]
+}

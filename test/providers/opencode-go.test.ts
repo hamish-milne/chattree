@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { emptySetup } from "../../transcript/setup.ts";
-import { envSource } from "../../harness/secrets.ts";
+import { envSource } from "../../harness/config/secrets.ts";
 import { collectStream } from "../../providers/conformance.ts";
 import { buildProviders, defaultRegistry } from "../../providers/index.ts";
 import { USER_AGENT } from "../../providers/identity.ts";

@@ -7,7 +7,7 @@ import { runRunner } from "../../cli/run.ts";
 import { Engine } from "../../cli/engine.ts";
 import { defaultCommands } from "../../cli/commands/index.ts";
 import { findProject, openThread } from "../../app/project.ts";
-import { Conversation } from "../../harness/conversation.ts";
+import { Conversation } from "../../harness/conversation/conversation.ts";
 import { FakeServer, type Reply } from "../support/fake-server.ts";
 import { tempDir } from "../support/tmp.ts";
 import { answer, chunk, host, initArgs, testIo, usageChunk } from "./support.ts";

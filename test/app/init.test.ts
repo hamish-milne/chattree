@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
 import { runInit } from "../../app/init.ts";
-import { Conversation, NoModelPinned } from "../../harness/conversation.ts";
-import { prepareContext } from "../../harness/request.ts";
+import { Conversation, NoModelPinned } from "../../harness/conversation/conversation.ts";
+import { prepareContext } from "../../harness/turn/request.ts";
 import { tempDir } from "../support/tmp.ts";
 
 const host = nodeHost();

@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
-import { ChangeNotAllowed, Conversation, type NewEntry } from "../../harness/conversation.ts";
+import { ChangeNotAllowed, Conversation, type NewEntry } from "../../harness/conversation/conversation.ts";
 import { pinDefinition } from "../../transcript/definitions.ts";
 import type { ChatEntry } from "../../transcript/entries.ts";
-import { prepareContext } from "../../harness/request.ts";
+import { prepareContext } from "../../harness/turn/request.ts";
 import { foldSetup, pendingAppends, prefixLags } from "../../transcript/setup.ts";
-import { foldTip } from "../../harness/tip.ts";
-import { verifyHistory } from "../../harness/verify.ts";
+import { foldTip } from "../../harness/tools/tip.ts";
+import { verifyHistory } from "../../harness/conversation/verify.ts";
 import { tempDir } from "../support/tmp.ts";
 
 const host = nodeHost();

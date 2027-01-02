@@ -10,7 +10,7 @@ import { mkdir, mkdtemp, rename, rm, symlink, writeFile } from "node:fs/promises
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { quickStart } from "../app/quick-start.ts";
-import { Conversation } from "../harness/conversation.ts";
+import { Conversation } from "../harness/conversation/conversation.ts";
 import { nodeHost } from "../hosts/node.ts";
 import { Git } from "../src/index.ts";
 

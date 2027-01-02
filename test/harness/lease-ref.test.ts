@@ -3,9 +3,9 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { Git } from "../../src/git/git.ts";
 import { nodeHost } from "../../hosts/node.ts";
-import { Conversation } from "../../harness/conversation.ts";
-import { LeaseStore, ThreadBusy, type LeaseEnv } from "../../harness/lease.ts";
-import { leaseRef, refLeaseBackend } from "../../harness/lease-ref.ts";
+import { Conversation } from "../../harness/conversation/conversation.ts";
+import { LeaseStore, ThreadBusy, type LeaseEnv } from "../../harness/lease/lease.ts";
+import { leaseRef, refLeaseBackend } from "../../harness/lease/lease-ref.ts";
 import { tempDir } from "../support/tmp.ts";
 
 const host = nodeHost();

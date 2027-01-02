@@ -4,11 +4,11 @@
  * Binary files are refused, not shown as text.
  */
 import { PathRefused, display, resolveInWorkspace } from "./workspace.ts";
-import type { Tool, ToolContext } from "../tools.ts";
+import type { Tool, ToolContext } from "../tools/index.ts";
 import { versionOf } from "./version.ts";
 import { PATH_ALIASES, flattenArgs } from "./args.ts";
-import { ALL } from "../approvals.ts";
-import { optNumberArg, stringArg, type ToolArgs } from "../tool-args.ts";
+import { ALL } from "../tools/index.ts";
+import { optNumberArg, stringArg, type ToolArgs } from "../tools/index.ts";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const DEFAULT_LINES = 2000;

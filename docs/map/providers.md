@@ -2,7 +2,7 @@
 
 **Purpose.** Everything that talks to a model: one adapter per API style (a stateless function from a request context to a stream of neutral events), the shared HTTP transport, prices and catalogs, and the dialects used for local models. It knows wire formats; it knows nothing of git, the transcript, journals or budgets. Reasons: ADR 15, 16, 17.
 
-**Depends on:** `src/` and `transcript/` (the context, definition, setup and media types it is given). It does not import `harness/`. **Used by:** `harness/turn.ts` (the only caller of `stream`), `cli/`.
+**Depends on:** `src/` and `transcript/` (the context, definition, setup and media types it is given). It does not import `harness/`. **Used by:** `harness/turn/turn.ts` (the only caller of `stream`), `cli/`.
 
 ## The contract (`types.ts`)
 
@@ -58,4 +58,4 @@ A dialect (interface in `providers/dialect.ts`) renders a folded context to one 
 - *Support a new API:* see [Extending: provider adapters](../extending/provider-adapters.md); add the adapter file, register it in `index.ts`, add fixtures and conformance tests (`test/providers/`).
 - *The provider changed its API:* re-record the fixtures, diff them, fix the three mapper functions, run conformance.
 - *Update bundled prices or models:* `pricing-data.ts` (dated by hand) or `npm run catalog -- <service>` for the catalogs; check the page named in the file's header.
-- *A new price meter or tier:* `pricing.ts` and the ledger in `harness/ledger.ts`.
+- *A new price meter or tier:* `pricing.ts` and the ledger in `harness/cost/ledger.ts`.

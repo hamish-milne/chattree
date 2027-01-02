@@ -10,17 +10,47 @@
     "tsBuildInfoFile": "../.tsbuild/harness.tsbuildinfo"
   },
   "include": [
-    "./**/*"
+    "./index.ts"
   ],
   "references": [
+    {
+      "path": "../harness/agents"
+    },
+    {
+      "path": "../harness/config"
+    },
+    {
+      "path": "../harness/conversation"
+    },
+    {
+      "path": "../harness/cost"
+    },
+    {
+      "path": "../harness/lease"
+    },
+    {
+      "path": "../harness/mcp"
+    },
+    {
+      "path": "../harness/media"
+    },
+    {
+      "path": "../harness/starter"
+    },
+    {
+      "path": "../harness/tools"
+    },
+    {
+      "path": "../harness/turn"
+    },
+    {
+      "path": "../providers"
+    },
     {
       "path": "../src"
     },
     {
       "path": "../transcript"
-    },
-    {
-      "path": "../providers"
     }
   ]
 }

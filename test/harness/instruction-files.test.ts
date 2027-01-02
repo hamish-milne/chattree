@@ -3,11 +3,11 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
-import { Conversation, ConversationError, type NewEntry } from "../../harness/conversation.ts";
+import { Conversation, ConversationError, type NewEntry } from "../../harness/conversation/conversation.ts";
 import { pinDefinition } from "../../transcript/definitions.ts";
 import type { ChatEntry } from "../../transcript/entries.ts";
-import { canonicalInstructionPath, InstructionFileError } from "../../harness/instruction-files.ts";
-import { prepareContext } from "../../harness/request.ts";
+import { canonicalInstructionPath, InstructionFileError } from "../../harness/config/instruction-files.ts";
+import { prepareContext } from "../../harness/turn/request.ts";
 import { foldSetup, pendingAppends, prefixLags } from "../../transcript/setup.ts";
 import { tempDir } from "../support/tmp.ts";
 

@@ -3,7 +3,7 @@ import { writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
-import { Conversation } from "../../harness/conversation.ts";
+import { Conversation } from "../../harness/conversation/conversation.ts";
 import {
   EXTERNAL_DEFAULTS,
   EXTERNAL_KEY,
@@ -12,7 +12,7 @@ import {
   syncExternalFiles,
   trackedFiles,
   type ExternalSettings,
-} from "../../harness/external-changes.ts";
+} from "../../harness/turn/external-changes.ts";
 import { versionOf } from "../../harness/starter/version.ts";
 import { tempDir } from "../support/tmp.ts";
 

@@ -4,7 +4,7 @@
  * fails when this file has fallen behind the harness; run `node --no-warnings tools/gen-ui-schema.ts` and format.
  */
 import { writeFile } from "node:fs/promises";
-import { configJsonSchema } from "../harness/config-schema.ts";
+import { configJsonSchema } from "../harness/config/config-schema.ts";
 import { schemaRegistry } from "../app/providers.ts";
 
 const schema: unknown = JSON.parse(JSON.stringify(configJsonSchema(schemaRegistry())));

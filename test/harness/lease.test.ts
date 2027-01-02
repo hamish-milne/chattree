@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
-import { LeaseStore, ThreadBusy, type LeaseEnv } from "../../harness/lease.ts";
+import { LeaseStore, ThreadBusy, type LeaseEnv } from "../../harness/lease/lease.ts";
 import { tempDir } from "../support/tmp.ts";
 
 const host = nodeHost();

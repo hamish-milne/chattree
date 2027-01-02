@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { parseFile, scan } from "../../src/index.ts";
-import { CHAT_FILE, type Conversation } from "../../harness/conversation.ts";
+import { CHAT_FILE, type Conversation } from "../../harness/conversation/conversation.ts";
 import { buildContext, contextProblems } from "../../transcript/context-builder.ts";
 
 /** The properties every conversation must have at every commit. */

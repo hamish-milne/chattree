@@ -5,15 +5,15 @@
  * refused on a host that cannot run commands.
  */
 import { isJson, nth, type RunOutcome, type RunSpec } from "../../src/index.ts";
-import { JobLog } from "../job-log.ts";
+import { JobLog } from "../tools/index.ts";
 import { CommandSyntax, parseCommand, type ParsedCommand } from "./command.ts";
 import { GlobError, expandGlob } from "./glob.ts";
 import { NotAvailable, portableStage, shellStage } from "./portable.ts";
 import { PathRefused, display, resolveInWorkspace } from "./workspace.ts";
-import { isStarted, type Tool, type ToolContext, type ToolOutput } from "../tools.ts";
+import { isStarted, type Tool, type ToolContext, type ToolOutput } from "../tools/index.ts";
 import { batchProblem, batchStage, findProgram, isBatch, localAllowed } from "./batch.ts";
 import { runAllowKeys, runCovers, validateRunKey } from "./run-keys.ts";
-import { optNumberArg, stringArg } from "../tool-args.ts";
+import { optNumberArg, stringArg } from "../tools/index.ts";
 
 export interface RunToolOptions {
   /** Which environment variables `$VAR` may read, and their values. Default: none. `"*"` allows every name in `values`. */

@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { runInit } from "../../app/init.ts";
-import { Conversation } from "../../harness/conversation.ts";
+import { Conversation } from "../../harness/conversation/conversation.ts";
 import { nodeHost } from "../../hosts/node.ts";
 import { Controller } from "../../ui/controller/controller.ts";
 import { parseEvent, type UiEvent } from "../../ui/model/protocol.ts";

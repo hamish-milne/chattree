@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { main } from "../../cli/main.ts";
 import type { Io } from "../../cli/io.ts";
-import { Conversation } from "../../harness/conversation.ts";
+import { Conversation } from "../../harness/conversation/conversation.ts";
 import { contextEntries } from "../../transcript/context.ts";
 import { FakeServer, type Reply } from "../support/fake-server.ts";
 import { tempDir } from "../support/tmp.ts";

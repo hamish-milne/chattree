@@ -3,7 +3,7 @@
  * helpers they share, re-exported so callers can import from this one file. Each tool receives the host and workspace in
  * its execute context, so the tools hold no state of their own.
  */
-import type { Tool } from "../tools.ts";
+import type { Tool } from "../tools/index.ts";
 import { editTool } from "./edit.ts";
 import { mmReadTool } from "./mm-read.ts";
 import { readTool } from "./read.ts";
@@ -27,3 +27,8 @@ export { expandEnv, SECRET_ENV_PATTERN, type RunToolOptions } from "./run.ts";
 export function leafTools(opts: RunToolOptions = {}): Tool[] {
   return [readTool({ mmRead: opts.mmRead === true }), mmReadTool(), writeTool(), editTool(), runTool(opts), scriptTool(opts)];
 }
+
+// Needed by the other subsystems (ADR 45).
+export { shellStage } from "./portable.ts";
+export { globRegex } from "./run-keys.ts";
+export { unreadableRelative } from "./workspace.ts";

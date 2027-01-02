@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { harnessConfig } from "../../harness/config.ts";
-import { childModel, describeModels, resolveSubagentModels } from "../../harness/subagent-models.ts";
+import { harnessConfig } from "../../harness/config/config.ts";
+import { childModel, describeModels, resolveSubagentModels } from "../../harness/agents/subagent-models.ts";
 import { modelsFor, type ModelInfo } from "../../providers/registry.ts";
 import { ANTHROPIC_MODELS } from "../../providers/pricing-data.ts";
 
@@ -113,6 +113,6 @@ describe("the child's model setting", () => {
   });
 });
 
-import { approvalKey } from "../../harness/subagent-models.ts";
+import { approvalKey } from "../../harness/agents/subagent-models.ts";
 import { safeParse } from "../../src/validate.ts";
 const approvalKeyOf = (c: { key: string; level: string | undefined }): string => approvalKey(c);

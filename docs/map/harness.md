@@ -4,6 +4,25 @@
 
 **Depends on:** `src/`, [`transcript/`](transcript.md) (the entries, the agent setup and the model context) and the provider seam types from `providers/`. **Used by:** `cli/` and any other host (see [Extending: embedding](../extending/embedding.md)). The tools that ship are in `starter/`; MCP is in `mcp/`.
 
+## Subsystems
+
+`harness/` is a tree (ADR 45). Each directory has an `index.ts` that is its public surface: a file in another subsystem imports from there and from no other file of it (`pnpm deps` checks this), and `harness/index.ts` re-exports the indexes for everything outside `harness/`. The tables below say `file.ts`; the directory is in this list. Each subsystem is its own TypeScript project that lists the projects it may use, so an import upward is a compile error (TS6307) as well as a rule.
+
+| Subsystem | Holds | Uses |
+|---|---|---|
+| `config/` | `harness.yml` schema and loading, trust, secrets, instruction-file paths | |
+| `lease/` | the run lease, as files or refs | |
+| `cost/` | estimate, ledger, limits | `config/` |
+| `media/` | converter interface, conversion cache, ffmpeg, preparing media for a request | `cost/` |
+| `tools/` | the tool contract (`registry.ts`: `Tool`, `ToolRegistry`), argument helpers, tool schemas and their projection, job logs, approval keys, the answer-needed check | `config/`, `lease/` |
+| `mcp/` | MCP server configuration, client, pool | `tools/`, `config/` |
+| `starter/` | the starter tools: read, mm_read, write, edit, run, script | `tools/` |
+| `conversation/` | the `Conversation` class and what stores, reads, recovers and branches it | `config/`, `cost/`, `lease/`, `tools/`, `mcp/`, `starter/` |
+| `turn/` | request, turn, loop, pump, runs, injections, compaction, jobs, skills | everything above except `agents/` |
+| `agents/` | subagents, fork and merge tools, thread tools, search | `turn/` and below |
+
+The split follows the seams: tool implementations (`starter/`, `mcp/`, and the tools in `agents/`) depend on the contract in `tools/` and it never depends on them; `conversation/` is the storage a turn runs on and knows nothing of turns; `agents/` is the only place where a tool starts another run of the loop.
+
 How the pieces fit: a `Conversation` (one thread, one branch, one `chat.yml`) is the only thing that changes history. `request.ts` turns the transcript and the folded agent setup into a request context; `turn.ts` runs one request through a provider adapter and commits the result; `loop.ts` repeats that while the model asks for tools; `pump.ts` and `runs.ts` decide which threads can go on without a person.
 
 ## Conversation and history
@@ -75,7 +94,7 @@ How the pieces fit: a `Conversation` (one thread, one branch, one `chat.yml`) is
 
 ## To change X
 
-- *Add or change an entry field or type:* `transcript/entries.ts` (strict schema, version constant, `entryTypesByMajor` if major), then the code that writes and reads it, `harness/verify.ts` if it affects invariants, and tests in `test/transcript/entries.test.ts`. Widening is a minor bump.
+- *Add or change an entry field or type:* `transcript/entries.ts` (strict schema, version constant, `entryTypesByMajor` if major), then the code that writes and reads it, `harness/conversation/verify.ts` if it affects invariants, and tests in `test/transcript/entries.test.ts`. Widening is a minor bump.
 - *Add a mutation on a conversation:* a method in `conversation.ts` that follows the lock, check, apply, commit skeleton, an event if hosts should see it, a crash test, and a line in `verify.ts` if history has a new promise.
 - *Add a tool:* [Extending: tools](../extending/tools.md); starter tools in `starter/` and `app/toolset.ts`.
 - *Change what the model is shown:* `transcript/context.ts` and `transcript/context-builder.ts` (and the renderer for new wording; a changed wording is a new renderer id).

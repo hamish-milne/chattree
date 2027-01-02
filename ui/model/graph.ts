@@ -1,6 +1,6 @@
 /**
  * What the thread graph view is given: a conversation's commits placed on threads, and what each thread is doing.
- * This is the UI core's picture of `harness/graph.ts` (the controller maps one to the other); it holds plain data
+ * This is the UI core's picture of `harness/conversation/graph.ts` (the controller maps one to the other); it holds plain data
  * only, so it crosses the message boundary as it is. Layout (lanes, folded tool chains) is computed from it in the
  * view, because which chains are folded is view state.
  */

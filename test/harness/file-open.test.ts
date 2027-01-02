@@ -3,8 +3,8 @@ import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
-import { Conversation, type NewEntry } from "../../harness/conversation.ts";
-import { resolveFileOpen } from "../../harness/file-open.ts";
+import { Conversation, type NewEntry } from "../../harness/conversation/conversation.ts";
+import { resolveFileOpen } from "../../harness/conversation/file-open.ts";
 import { tempDir } from "../support/tmp.ts";
 
 const host = nodeHost();

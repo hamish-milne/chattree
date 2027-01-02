@@ -1,5 +1,5 @@
 /**
- * Append-only JSON-lines files, written in the background and read back tolerating a crash: what the request journal (`harness/journal.ts`)
+ * Append-only JSON-lines files, written in the background and read back tolerating a crash: what the request journal (`harness/conversation/journal.ts`)
  * and the edit-session store (`app/session-store.ts`) share. A line is one JSON value and a newline; a process that dies mid-write leaves a
  * torn last line, which a reader ignores. Lines are queued and written together (every `flushMs`, or at `maxBuffer` bytes), so a crash can
  * lose the last moments of what was queued and nothing before.

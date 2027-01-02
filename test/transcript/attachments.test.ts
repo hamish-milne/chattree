@@ -12,10 +12,10 @@ import {
   mimeCharset,
   normalizeMime,
 } from "../../transcript/attachments.ts";
-import { Conversation, ConversationError } from "../../harness/conversation.ts";
-import { estimateInputTokens } from "../../harness/estimate.ts";
-import { prepareContext } from "../../harness/request.ts";
-import { verifyHistory } from "../../harness/verify.ts";
+import { Conversation, ConversationError } from "../../harness/conversation/conversation.ts";
+import { estimateInputTokens } from "../../harness/cost/estimate.ts";
+import { prepareContext } from "../../harness/turn/request.ts";
+import { verifyHistory } from "../../harness/conversation/verify.ts";
 import { tempDir } from "../support/tmp.ts";
 
 const host = nodeHost();

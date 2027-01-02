@@ -8,7 +8,7 @@ A turn can be aborted or the process can crash between tool calls.
 
 ## Decision
 
-A turn is a user entry followed by requests until the model answers without a tool call. Foreground calls run in order, one at a time, and each result is appended and committed straight away. Calls without a result after an abort, a crash or a limit are answered with a did-not-run error. A call that may have half-finished is never re-run automatically. Limits are checked before every request. The loop lives in `harness/loop.ts`, yields events, and the CLI renders them.
+A turn is a user entry followed by requests until the model answers without a tool call. Foreground calls run in order, one at a time, and each result is appended and committed straight away. Calls without a result after an abort, a crash or a limit are answered with a did-not-run error. A call that may have half-finished is never re-run automatically. Limits are checked before every request. The loop lives in `harness/turn/loop.ts`, yields events, and the CLI renders them.
 
 ## Why
 

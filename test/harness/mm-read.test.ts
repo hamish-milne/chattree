@@ -5,7 +5,7 @@ import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
 import { MemoryBlobStore } from "../../src/index.ts";
 import { MM_READ_MAX_BYTES, leafTools } from "../../harness/starter/index.ts";
-import type { Tool, ToolOutput } from "../../harness/tools.ts";
+import type { Tool, ToolOutput } from "../../harness/tools/registry.ts";
 import { tempDir } from "../support/tmp.ts";
 
 const host = nodeHost();

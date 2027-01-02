@@ -16,7 +16,7 @@ import {
   resolveInWorkspace,
 } from "../../harness/starter/index.ts";
 import { expandBraces } from "../../harness/starter/glob.ts";
-import { ToolRegistry, isStarted, type Tool, type ToolContext, type ToolOutput } from "../../harness/tools.ts";
+import { ToolRegistry, isStarted, type Tool, type ToolContext, type ToolOutput } from "../../harness/tools/registry.ts";
 import { tempDir } from "../support/tmp.ts";
 
 const host = nodeHost();

@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
-import { Conversation, type NewEntry } from "../../harness/conversation.ts";
-import { openEntry, search } from "../../harness/search.ts";
-import { searchTool } from "../../harness/search-tool.ts";
-import type { ToolOutput } from "../../harness/tools.ts";
+import { Conversation, type NewEntry } from "../../harness/conversation/conversation.ts";
+import { openEntry, search } from "../../harness/agents/search.ts";
+import { searchTool } from "../../harness/agents/search-tool.ts";
+import type { ToolOutput } from "../../harness/tools/registry.ts";
 import { tempDir } from "../support/tmp.ts";
 
 const host = nodeHost();

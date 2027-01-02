@@ -5,8 +5,8 @@ import { describe, test } from "node:test";
 import type { Host, HostProcess } from "../../src/index.ts";
 import { CatFileSession } from "../../src/index.ts";
 import { nodeHost } from "../../hosts/node.ts";
-import { Conversation, ConversationError, type NewEntry } from "../../harness/conversation.ts";
-import { verifyHistory } from "../../harness/verify.ts";
+import { Conversation, ConversationError, type NewEntry } from "../../harness/conversation/conversation.ts";
+import { verifyHistory } from "../../harness/conversation/verify.ts";
 import { assertHistoryInvariants } from "../support/history.ts";
 import { tempDir } from "../support/tmp.ts";
 

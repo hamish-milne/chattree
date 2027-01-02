@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { harnessConfig } from "../../harness/config.ts";
+import { harnessConfig } from "../../harness/config/config.ts";
 import { editConfig, parseConfig } from "../../src/config.ts";
 import { Type } from "typebox";
 

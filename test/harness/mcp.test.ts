@@ -3,9 +3,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
-import { harnessConfig } from "../../harness/config.ts";
-import { Conversation } from "../../harness/conversation.ts";
-import { runLoop, syncMcpTools, syncTools, toolDrift, ToolsOutOfSync } from "../../harness/loop.ts";
+import { harnessConfig } from "../../harness/config/config.ts";
+import { Conversation } from "../../harness/conversation/conversation.ts";
+import { runLoop, syncMcpTools, syncTools, toolDrift, ToolsOutOfSync } from "../../harness/turn/loop.ts";
 import {
   connectServer,
   McpServers,
@@ -16,9 +16,9 @@ import {
   toolName,
   type McpServerConfig,
 } from "../../harness/mcp/servers.ts";
-import { toPortableSchema } from "../../harness/schema-project.ts";
-import { ToolRegistry } from "../../harness/tools.ts";
-import { checkSchema } from "../../harness/tool-schema.ts";
+import { toPortableSchema } from "../../harness/tools/schema-project.ts";
+import { ToolRegistry } from "../../harness/tools/registry.ts";
+import { checkSchema } from "../../harness/tools/tool-schema.ts";
 import { parseConfig } from "../../src/config.ts";
 import { tempDir } from "../support/tmp.ts";
 import { startHttp, type FakeTool } from "../support/mcp-server.ts";

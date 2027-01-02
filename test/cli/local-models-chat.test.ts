@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { main } from "../../cli/main.ts";
 import { findDaemon } from "../../localmodels/client.ts";
 import { pidAlive } from "../../localmodels/daemon-files.ts";
-import { Conversation } from "../../harness/conversation.ts";
+import { Conversation } from "../../harness/conversation/conversation.ts";
 import { nodeHost } from "../../hosts/node.ts";
 import { gguf, SAMPLING } from "../support/gguf.ts";
 import { HttpFixture } from "../support/http-fixture.ts";

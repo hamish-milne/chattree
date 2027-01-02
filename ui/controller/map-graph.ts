@@ -1,5 +1,5 @@
 /**
- * The commit graph as the graph view gets it: `harness/graph.ts` (which commit belongs to which thread, and what each
+ * The commit graph as the graph view gets it: `harness/conversation/graph.ts` (which commit belongs to which thread, and what each
  * says) plus what is known about each thread from outside the history (its status, whether it was merged or archived, which
  * one is checked out). Pure: the controller reads these and hands them over.
  */

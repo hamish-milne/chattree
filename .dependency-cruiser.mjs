@@ -89,6 +89,21 @@ export default {
       },
     },
     {
+      name: "subsystems-only-through-the-index",
+      severity: "error",
+      comment:
+        "Inside harness/, each subsystem directory is a seam of its own: a file in one subsystem imports another only through that subsystem's `index.ts` (ADR 45). If something is missing, add it to the index.",
+      from: { path: "^harness/([^/]+)/" },
+      to: { path: "^harness/[^/]+/", pathNot: ["^harness/$1/", "^harness/[^/]+/index\\.ts$"] },
+    },
+    {
+      name: "harness-root-is-only-the-index",
+      severity: "error",
+      comment: "harness/index.ts is the public surface of the harness and holds nothing but re-exports from the subsystems' indexes.",
+      from: { path: "^harness/index\\.ts$" },
+      to: { path: "^harness/", pathNot: "^harness/[^/]+/index\\.ts$" },
+    },
+    {
       name: "ui-model-is-browser-safe",
       severity: "error",
       comment:

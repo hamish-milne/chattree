@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { conversationsHome, linkNameFor, quickStart } from "../../app/quick-start.ts";
 import { inspectFolder } from "../../app/workspace.ts";
-import { externalAttached } from "../../harness/attached.ts";
+import { externalAttached } from "../../harness/conversation/attached.ts";
 import { nodeHost } from "../../hosts/node.ts";
 import { Git } from "../../src/index.ts";
 import { tempDir } from "../support/tmp.ts";

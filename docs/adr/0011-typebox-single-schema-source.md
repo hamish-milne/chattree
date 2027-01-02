@@ -8,7 +8,7 @@ Schemas were split across `zod` (entries, config, settings) and `ajv` (tool argu
 
 ## Decision
 
-Use TypeBox: JSON Schema built with type inference, validated through `src/validate.ts` (`typebox/compile`). A schema describes the final data; defaulted fields are optional in the schema but typed present. Reads go Clone, Default, Check, Decode. Entry and config objects are strict. Tool-argument validation uses TypeBox too (`harness/tool-schema.ts`), with a golden corpus recording the known wording differences from ajv. `zod`, `ajv` and `ajv-formats` were removed.
+Use TypeBox: JSON Schema built with type inference, validated through `src/validate.ts` (`typebox/compile`). A schema describes the final data; defaulted fields are optional in the schema but typed present. Reads go Clone, Default, Check, Decode. Entry and config objects are strict. Tool-argument validation uses TypeBox too (`harness/tools/tool-schema.ts`), with a golden corpus recording the known wording differences from ajv. `zod`, `ajv` and `ajv-formats` were removed.
 
 ## Why
 

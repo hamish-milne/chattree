@@ -3,8 +3,8 @@ import { describe, test } from "node:test";
 import { MemoryBlobStore, sha256Hex } from "../../src/index.ts";
 import { hashDefinition, loadDefinitions } from "../../transcript/definitions.ts";
 import { foldSetup } from "../../transcript/setup.ts";
-import { checkSchema, coerceArgs, flatProblems, validateArgs } from "../../harness/tool-schema.ts";
-import { DEFAULT_RESULT_LIMIT, ToolError, ToolRegistry, isStarted, shapeResult, type Tool } from "../../harness/tools.ts";
+import { checkSchema, coerceArgs, flatProblems, validateArgs } from "../../harness/tools/tool-schema.ts";
+import { DEFAULT_RESULT_LIMIT, ToolError, ToolRegistry, isStarted, shapeResult, type Tool } from "../../harness/tools/registry.ts";
 
 const read = {
   type: "object",

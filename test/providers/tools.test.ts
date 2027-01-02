@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 import type { ModelContext } from "../../transcript/context-builder.ts";
 import { emptySetup, type AgentSetup } from "../../transcript/setup.ts";
 import { leafTools } from "../../harness/starter/index.ts";
-import { ToolRegistry } from "../../harness/tools.ts";
+import { ToolRegistry } from "../../harness/tools/registry.ts";
 import { anthropicAdapter, buildAnthropicBody } from "../../providers/anthropic.ts";
 import { collectStream, conformanceProblems, type StreamRun } from "../../providers/conformance.ts";
 import { replayFetch, type Fixture } from "../../providers/fixtures.ts";

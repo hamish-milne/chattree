@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { runInit } from "../../app/init.ts";
-import { Conversation } from "../../harness/conversation.ts";
+import { Conversation } from "../../harness/conversation/conversation.ts";
 import { nodeHost } from "../../hosts/node.ts";
 import { Controller } from "../../ui/controller/controller.ts";
 import { ChatModel } from "../../ui/model/chat-model.ts";

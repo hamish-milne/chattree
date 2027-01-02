@@ -4,9 +4,9 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
-import { CHAT_FILE, Conversation, type NewEntry } from "../../harness/conversation.ts";
+import { CHAT_FILE, Conversation, type NewEntry } from "../../harness/conversation/conversation.ts";
 import { encodeEntry } from "../../src/index.ts";
-import { verifyHistory, type Problem } from "../../harness/verify.ts";
+import { verifyHistory, type Problem } from "../../harness/conversation/verify.ts";
 import { tempDir } from "../support/tmp.ts";
 
 const host = nodeHost();

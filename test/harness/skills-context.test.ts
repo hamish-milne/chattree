@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
-import { ChangeNotAllowed, Conversation, type NewEntry } from "../../harness/conversation.ts";
+import { ChangeNotAllowed, Conversation, type NewEntry } from "../../harness/conversation/conversation.ts";
 import { pinDefinition } from "../../transcript/definitions.ts";
 import type { ChatEntry } from "../../transcript/entries.ts";
-import { prepareContext } from "../../harness/request.ts";
-import { skillTool } from "../../harness/skill-tool.ts";
+import { prepareContext } from "../../harness/turn/request.ts";
+import { skillTool } from "../../harness/agents/skill-tool.ts";
 import { coreClassify, foldSetup, pendingAppends, prefixLags } from "../../transcript/setup.ts";
-import { pinSkill, syncSkills, type SkillScan, type SkillValue } from "../../harness/skills.ts";
+import { pinSkill, syncSkills, type SkillScan, type SkillValue } from "../../harness/turn/skills.ts";
 import { tempDir } from "../support/tmp.ts";
 
 const host = nodeHost();

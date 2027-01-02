@@ -4,11 +4,11 @@
  * failure leaves the old content in place rather than a partly written file.
  */
 import { PathRefused, display, resolveInWorkspace } from "./workspace.ts";
-import type { Tool } from "../tools.ts";
+import type { Tool } from "../tools/index.ts";
 import { versionOf } from "./version.ts";
 import { PATH_ALIASES, flattenArgs } from "./args.ts";
-import { ALL } from "../approvals.ts";
-import { stringArg } from "../tool-args.ts";
+import { ALL } from "../tools/index.ts";
+import { stringArg } from "../tools/index.ts";
 
 const enc = new TextEncoder();
 

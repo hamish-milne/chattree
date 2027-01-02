@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
-import { ChangeNotAllowed, Conversation } from "../../harness/conversation.ts";
+import { ChangeNotAllowed, Conversation } from "../../harness/conversation/conversation.ts";
 import { buildContext } from "../../transcript/context-builder.ts";
 import type { ChatEntry } from "../../transcript/entries.ts";
 import { DEFAULT_RENDERER, builtinRenderers, chattreeEnglishV1, findRenderer, type Renderer } from "../../transcript/renderer.ts";
-import { prepareContext } from "../../harness/request.ts";
+import { prepareContext } from "../../harness/turn/request.ts";
 import { tempDir } from "../support/tmp.ts";
 
 const host = nodeHost();

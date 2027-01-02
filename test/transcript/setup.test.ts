@@ -2,10 +2,16 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
-import { ChangeNotAllowed, Conversation, ConversationError, type ConversationEvent, type NewEntry } from "../../harness/conversation.ts";
+import {
+  ChangeNotAllowed,
+  Conversation,
+  ConversationError,
+  type ConversationEvent,
+  type NewEntry,
+} from "../../harness/conversation/conversation.ts";
 import { CHANGE_KINDS, type ChatEntry } from "../../transcript/entries.ts";
 import { foldSetup, inToolLoop, minimizeChange, emptySetup, type Change } from "../../transcript/setup.ts";
-import { verifyHistory } from "../../harness/verify.ts";
+import { verifyHistory } from "../../harness/conversation/verify.ts";
 import { faultyHost } from "../support/hosts.ts";
 import { assertHistoryInvariants } from "../support/history.ts";
 import { tempDir } from "../support/tmp.ts";

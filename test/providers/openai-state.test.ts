@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { buildContext, type ModelContext, type Turn } from "../../transcript/context-builder.ts";
-import { toEntryBlocks } from "../../harness/blocks.ts";
+import { toEntryBlocks } from "../../harness/conversation/blocks.ts";
 import type { ChatEntry } from "../../transcript/entries.ts";
 import { emptySetup, type AgentSetup } from "../../transcript/setup.ts";
 import { collectStream, conformanceProblems } from "../../providers/conformance.ts";

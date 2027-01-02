@@ -3,7 +3,7 @@ import { appendFile, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { runInit } from "../../app/init.ts";
-import { Conversation } from "../../harness/conversation.ts";
+import { Conversation } from "../../harness/conversation/conversation.ts";
 import { nodeHost } from "../../hosts/node.ts";
 import { Controller } from "../../ui/controller/controller.ts";
 import type { Platform } from "../../ui/controller/platform.ts";

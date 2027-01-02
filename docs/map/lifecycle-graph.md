@@ -1,7 +1,7 @@
 # Example history
 
 The commit graph of the conversation in `test/integration/lifecycle.test.ts`, drawn from the repository by
-`harness/graph.ts` (`readCommitGraph` and `toMermaid`). Regenerate it with:
+`harness/conversation/graph.ts` (`readCommitGraph` and `toMermaid`). Regenerate it with:
 
 ```sh
 CHATTREE_GRAPH_OUT=docs/map/lifecycle-graph.md pnpm test -- test/integration/lifecycle.test.ts

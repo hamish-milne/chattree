@@ -5,21 +5,29 @@ import { describe, test } from "node:test";
 import { Type } from "typebox";
 import { strictObject } from "../../src/validate.ts";
 import { nodeHost } from "../../hosts/node.ts";
-import { Conversation } from "../../harness/conversation.ts";
+import { Conversation } from "../../harness/conversation/conversation.ts";
 import type { ChatEntry } from "../../transcript/entries.ts";
-import { LimitExceeded } from "../../harness/limits.ts";
-import { JobRegistry, jobTools } from "../../harness/jobs.ts";
-import { JobLog } from "../../harness/job-log.ts";
-import { foldTip, unanswered } from "../../harness/tip.ts";
-import { LeaseStore, ThreadBusy } from "../../harness/lease.ts";
-import { verifyHistory } from "../../harness/verify.ts";
-import { runLoop, syncTools, toolDrift, ToolsNotSupported, ToolsOutOfSync, type LoopEvent, type LoopOptions } from "../../harness/loop.ts";
+import { LimitExceeded } from "../../harness/cost/limits.ts";
+import { JobRegistry, jobTools } from "../../harness/turn/jobs.ts";
+import { JobLog } from "../../harness/tools/job-log.ts";
+import { foldTip, unanswered } from "../../harness/tools/tip.ts";
+import { LeaseStore, ThreadBusy } from "../../harness/lease/lease.ts";
+import { verifyHistory } from "../../harness/conversation/verify.ts";
+import {
+  runLoop,
+  syncTools,
+  toolDrift,
+  ToolsNotSupported,
+  ToolsOutOfSync,
+  type LoopEvent,
+  type LoopOptions,
+} from "../../harness/turn/loop.ts";
 import { leafTools } from "../../harness/starter/index.ts";
-import { ToolRegistry, type Tool, type ToolOutput } from "../../harness/tools.ts";
-import { envSource } from "../../harness/secrets.ts";
+import { ToolRegistry, type Tool, type ToolOutput } from "../../harness/tools/registry.ts";
+import { envSource } from "../../harness/config/secrets.ts";
 import { AdapterRegistry, defineAdapter, type ToolConvention } from "../../providers/registry.ts";
 import { ProviderError, type Completed } from "../../providers/types.ts";
-import { flatProblems } from "../../harness/tool-schema.ts";
+import { flatProblems } from "../../harness/tools/tool-schema.ts";
 import { assertHistoryInvariants } from "../support/history.ts";
 import { tempDir } from "../support/tmp.ts";
 import { approve } from "../support/trust.ts";

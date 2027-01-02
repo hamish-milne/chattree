@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { buildContext, type ModelContext } from "../../transcript/context-builder.ts";
 import type { ChatEntry } from "../../transcript/entries.ts";
-import { atTurnStart, summaryRange } from "../../harness/compaction.ts";
+import { atTurnStart, summaryRange } from "../../harness/turn/compaction.ts";
 import { planTrim, trimRules } from "../../transcript/trim.ts";
 
 let n = 0;

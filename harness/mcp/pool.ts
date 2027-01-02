@@ -1,5 +1,5 @@
 import type { McpClient } from "./client.ts";
-import type { Tool } from "../tools.ts";
+import type { Tool } from "../tools/index.ts";
 
 export interface ServerStatus {
   name: string;

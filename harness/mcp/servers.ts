@@ -6,14 +6,14 @@
  */
 import { createHash } from "node:crypto";
 import { asJson, type BlobStore, type Host } from "../../src/index.ts";
-import type { HarnessConfig } from "../config.ts";
+import type { HarnessConfig } from "../config/index.ts";
 import { type AgentSetup, hashDefinition, pinDefinition, type PinnedDefinition, type ToolDefinition } from "../../transcript/index.ts";
-import type { Tool, ToolOutput } from "../tools.ts";
+import type { Tool, ToolOutput } from "../tools/index.ts";
 import { httpTransport, McpClient, McpError, stdioTransport, type McpCallResult, type McpTool, type McpTransport } from "./client.ts";
 import type { ConnectedServer, McpPool, ServerStatus } from "./pool.ts";
 export type { ConnectedServer, ServerStatus };
-import { toPortableSchema } from "../schema-project.ts";
-import { schemaProblems } from "../tool-schema.ts";
+import { toPortableSchema } from "../tools/index.ts";
+import { schemaProblems } from "../tools/index.ts";
 import { optString } from "../../providers/index.ts";
 
 export type McpServerConfig = HarnessConfig["mcp"][string];

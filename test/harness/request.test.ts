@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
-import { ChangeNotAllowed, Conversation } from "../../harness/conversation.ts";
+import { ChangeNotAllowed, Conversation } from "../../harness/conversation/conversation.ts";
 import {
   encodeDefinition,
   hashDefinition,
@@ -10,7 +10,7 @@ import {
   type DefinitionSource,
   type ToolDefinition,
 } from "../../transcript/definitions.ts";
-import { prepareContext } from "../../harness/request.ts";
+import { prepareContext } from "../../harness/turn/request.ts";
 import { contextProblems } from "../../transcript/context-builder.ts";
 import { tempDir } from "../support/tmp.ts";
 

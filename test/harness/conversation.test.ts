@@ -5,7 +5,7 @@ import { describe, test } from "node:test";
 import { Git, LockHeldError, acquireLock, encodeEntry } from "../../src/index.ts";
 import { nodeHost } from "../../hosts/node.ts";
 import { FORMAT } from "../../transcript/entries.ts";
-import { CHAT_FILE, Conversation, ConversationError, describeEntry, type NewEntry } from "../../harness/conversation.ts";
+import { CHAT_FILE, Conversation, ConversationError, describeEntry, type NewEntry } from "../../harness/conversation/conversation.ts";
 import { inlineBlobs } from "../../transcript/context-builder.ts";
 import { ULID_RE } from "../../transcript/ulid.ts";
 import { faultyHost } from "../support/hosts.ts";

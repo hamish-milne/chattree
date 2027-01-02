@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
-import { schemaProblems, validateArgs } from "../../harness/tool-schema.ts";
+import { schemaProblems, validateArgs } from "../../harness/tools/tool-schema.ts";
 import { CASES, UNUSABLE } from "./tool-schema-cases.ts";
 
 /**

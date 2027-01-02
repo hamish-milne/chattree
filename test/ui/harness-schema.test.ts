@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { configJsonSchema } from "../../harness/config-schema.ts";
+import { configJsonSchema } from "../../harness/config/config-schema.ts";
 import { harnessSchema } from "../../ui/fixtures/harness-schema.ts";
 import { schemaRegistry } from "../../app/providers.ts";
 

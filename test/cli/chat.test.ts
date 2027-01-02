@@ -6,7 +6,7 @@ import { describe, test } from "node:test";
 import { main } from "../../cli/main.ts";
 import { PromptBuffer } from "../../cli/prompt.ts";
 import { emptyState } from "../../cli/session-state.ts";
-import { Conversation } from "../../harness/conversation.ts";
+import { Conversation } from "../../harness/conversation/conversation.ts";
 import { FakeServer, type Reply } from "../support/fake-server.ts";
 import { tempDir } from "../support/tmp.ts";
 import { answer, chunk, host, initArgs, testIo } from "./support.ts";

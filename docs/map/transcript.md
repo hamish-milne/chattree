@@ -14,7 +14,7 @@
 | `renderer.ts` | The text a model reads for entries with no provider equivalent. Renderer ids never change meaning. |
 | `trim.ts` | Trimming a long tool result in what the model is shown, by rule. |
 | `attachments.ts`, `formats.ts`, `ebml.ts` | Attachments (the host names the type; the harness never guesses) and the formats known by content (`file-type`). A WebM or Matroska file with sound and no picture is read as audio: `ebml.ts` walks its track list for that. |
-| `media-spec.ts` | What a sink accepts (`MediaSpec`) and the plan for a file it does not (`planMedia`); the conversion itself is `harness/prepare-media.ts`. |
+| `media-spec.ts` | What a sink accepts (`MediaSpec`) and the plan for a file it does not (`planMedia`); the conversion itself is `harness/media/prepare-media.ts`. |
 | `ulid.ts` | Sortable ids; history orders entries by id as strings. |
 
 Tests are in `test/transcript/`.

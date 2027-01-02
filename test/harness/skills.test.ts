@@ -20,7 +20,7 @@ import {
   userSkillsDir,
   withCatalog,
   type SkillValue,
-} from "../../harness/skills.ts";
+} from "../../harness/turn/skills.ts";
 import { tempDir } from "../support/tmp.ts";
 
 const host = nodeHost();

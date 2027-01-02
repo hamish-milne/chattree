@@ -13,7 +13,7 @@ import {
   snapshotRepo,
   syncAttached,
   type AttachedState,
-} from "../../harness/attached.ts";
+} from "../../harness/conversation/attached.ts";
 import { nodeHost } from "../../hosts/node.ts";
 import { tempDir } from "../support/tmp.ts";
 

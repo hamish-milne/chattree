@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
-import { Conversation, type NewEntry } from "../../harness/conversation.ts";
+import { Conversation, type NewEntry } from "../../harness/conversation/conversation.ts";
 import type { ChatEntry } from "../../transcript/entries.ts";
-import { threadTools } from "../../harness/thread-tools.ts";
-import { foldTip } from "../../harness/tip.ts";
-import { ToolRegistry, type Tool, type ToolOutput } from "../../harness/tools.ts";
+import { threadTools } from "../../harness/agents/thread-tools.ts";
+import { foldTip } from "../../harness/tools/tip.ts";
+import { ToolRegistry, type Tool, type ToolOutput } from "../../harness/tools/registry.ts";
 import { tempDir } from "../support/tmp.ts";
 
 const host = nodeHost();

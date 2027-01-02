@@ -4,9 +4,9 @@ import { renameRetrying } from "../support/rename.ts";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { Git } from "../../src/index.ts";
-import { ATTACHED_FILE, externalAttached, parseAttached, pushAttached } from "../../harness/attached.ts";
-import { Conversation } from "../../harness/conversation.ts";
-import { detachExternal, externalTarget, relinkExternal } from "../../harness/external.ts";
+import { ATTACHED_FILE, externalAttached, parseAttached, pushAttached } from "../../harness/conversation/attached.ts";
+import { Conversation } from "../../harness/conversation/conversation.ts";
+import { detachExternal, externalTarget, relinkExternal } from "../../harness/conversation/external.ts";
 import { nodeHost } from "../../hosts/node.ts";
 import { tempDir } from "../support/tmp.ts";
 

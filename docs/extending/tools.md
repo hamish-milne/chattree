@@ -1,6 +1,6 @@
 # Tools
 
-A tool is something the model can ask the harness to do: read a file, run a command, search the history, call an MCP server. A tool is a *definition* the model sees plus an `execute` function the harness runs. The loop that calls tools is `harness/loop.ts`; the tool type is in `harness/tools.ts`; the built-in file and command tools are in `harness/starter/`.
+A tool is something the model can ask the harness to do: read a file, run a command, search the history, call an MCP server. A tool is a *definition* the model sees plus an `execute` function the harness runs. The loop that calls tools is `harness/turn/loop.ts`; the tool type is in `harness/tools/registry.ts`; the built-in file and command tools are in `harness/starter/`.
 
 ## The shape of a tool
 

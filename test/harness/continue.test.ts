@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { nodeHost } from "../../hosts/node.ts";
-import { Conversation, ConversationError } from "../../harness/conversation.ts";
+import { Conversation, ConversationError } from "../../harness/conversation/conversation.ts";
 import { chattreeEnglishV1 } from "../../transcript/renderer.ts";
-import { prepareContext } from "../../harness/request.ts";
-import { verifyHistory } from "../../harness/verify.ts";
+import { prepareContext } from "../../harness/turn/request.ts";
+import { verifyHistory } from "../../harness/conversation/verify.ts";
 import { tempDir } from "../support/tmp.ts";
 
 const host = nodeHost();

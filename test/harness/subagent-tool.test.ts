@@ -5,9 +5,9 @@ import { afterEach, describe, test } from "node:test";
 import { Type } from "typebox";
 import { strictObject } from "../../src/validate.ts";
 import { nodeHost } from "../../hosts/node.ts";
-import { Conversation } from "../../harness/conversation.ts";
+import { Conversation } from "../../harness/conversation/conversation.ts";
 import type { ChatEntry } from "../../transcript/entries.ts";
-import { forkTool, mergeTool } from "../../harness/fork-tools.ts";
+import { forkTool, mergeTool } from "../../harness/agents/fork-tools.ts";
 import {
   deliverSubagents,
   subagentBranch,
@@ -15,13 +15,13 @@ import {
   subagentGrants,
   subagentNudge,
   subagentTool,
-} from "../../harness/subagent.ts";
-import { Pump } from "../../harness/pump.ts";
-import { ALL, FOREVER } from "../../harness/approvals.ts";
-import { resolveSubagentModels } from "../../harness/subagent-models.ts";
-import { runLoop, syncTools, type GrantStore, type LoopEvent, type LoopOptions } from "../../harness/loop.ts";
-import { ToolRegistry, type Tool } from "../../harness/tools.ts";
-import { envSource } from "../../harness/secrets.ts";
+} from "../../harness/agents/subagent.ts";
+import { Pump } from "../../harness/turn/pump.ts";
+import { ALL, FOREVER } from "../../harness/tools/approvals.ts";
+import { resolveSubagentModels } from "../../harness/agents/subagent-models.ts";
+import { runLoop, syncTools, type GrantStore, type LoopEvent, type LoopOptions } from "../../harness/turn/loop.ts";
+import { ToolRegistry, type Tool } from "../../harness/tools/registry.ts";
+import { envSource } from "../../harness/config/secrets.ts";
 import { AdapterRegistry, defineAdapter } from "../../providers/registry.ts";
 import { ProviderError, type Completed } from "../../providers/types.ts";
 import { assertHistoryInvariants } from "../support/history.ts";

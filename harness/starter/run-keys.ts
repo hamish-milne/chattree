@@ -14,7 +14,7 @@
  * - A key with a wildcard never covers a program that runs other programs (`xargs`, `env`, `sh`...), nor an argument that
  *   writes (`sed -i`, `sort -o`, `find -delete`, `--output`...). A key with no wildcard is exactly what the user saw.
  */
-import type { ApprovalContext } from "../tools.ts";
+import type { ApprovalContext } from "../tools/index.ts";
 import { CommandSyntax, parseCommand } from "./command.ts";
 import { expandGlob } from "./glob.ts";
 import { PathRefused, resolveInWorkspace } from "./workspace.ts";

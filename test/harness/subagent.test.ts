@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { type DiffEntry, type MergeTreeResult } from "../../src/index.ts";
 import { nodeHost } from "../../hosts/node.ts";
-import { CHAT_FILE, Conversation, ConversationError, summarizeMerge, type NewEntry } from "../../harness/conversation.ts";
+import { CHAT_FILE, Conversation, ConversationError, summarizeMerge, type NewEntry } from "../../harness/conversation/conversation.ts";
 import { assertHistoryInvariants } from "../support/history.ts";
 import { faultyHost } from "../support/hosts.ts";
 import { tempDir } from "../support/tmp.ts";

@@ -19,7 +19,7 @@ import { nodeIo } from "../cli/io.ts";
 import { ensureLocalModels } from "../cli/models.ts";
 import { localRuntime, lookupSampling } from "../app/providers.ts";
 import { loadSettings } from "../app/settings.ts";
-import type { Tool } from "../harness/tools.ts";
+import type { Tool } from "../harness/tools/registry.ts";
 import type { AgentSetup } from "../transcript/setup.ts";
 import { samplingSettings } from "../localmodels/catalog.ts";
 import type { Dialect, Emit } from "../providers/dialect.ts";

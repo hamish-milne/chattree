@@ -1,9 +1,19 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { ALL, FOREVER, addGrants, keyProblem, liveKeys, permitted, revokeGrants, untilAfter, untilMs } from "../../harness/approvals.ts";
-import { harnessConfig } from "../../harness/config.ts";
+import {
+  ALL,
+  FOREVER,
+  addGrants,
+  keyProblem,
+  liveKeys,
+  permitted,
+  revokeGrants,
+  untilAfter,
+  untilMs,
+} from "../../harness/tools/approvals.ts";
+import { harnessConfig } from "../../harness/config/config.ts";
 import { parseConfig } from "../../src/config.ts";
-import type { Tool } from "../../harness/tools.ts";
+import type { Tool } from "../../harness/tools/registry.ts";
 
 const NOW = Date.parse("2026-10-27T12:00:00Z");
 

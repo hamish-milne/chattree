@@ -4,9 +4,9 @@
  * leading bytes, not its name, and a file is refused rather than truncated when it is too large to send whole.
  */
 import { PathRefused, display, resolveInWorkspace } from "./workspace.ts";
-import type { Tool } from "../tools.ts";
+import type { Tool } from "../tools/index.ts";
 import { PATH_ALIASES, flattenArgs } from "./args.ts";
-import { ALL } from "../approvals.ts";
+import { ALL } from "../tools/index.ts";
 import { sniffFormat } from "../../transcript/index.ts";
 
 /** The most bytes of a picture, sound or document `mm_read` hands to the model. A larger file is refused, never cut. */
@@ -51,7 +51,7 @@ export function mmReadTool(): Tool {
       if (found === undefined) return fail(`${name} is not a picture, sound or PDF that mm_read knows; for text use read`);
       if (found.kind === "video") return fail(`${name} is ${found.label}; video is not supported yet`);
       // Whether this model takes the format, and converting it when it does not, is decided when the request is built
-      // (harness/prepare-media.ts).
+      // (harness/media/prepare-media.ts).
       return {
         content: `${name}: ${found.kind === "image" ? "picture" : found.kind === "audio" ? "sound" : "document"} (${found.mime}, ${bytes.length} bytes), shown below`,
         media: [{ name, mime: found.mime, bytes }],

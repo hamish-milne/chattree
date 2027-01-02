@@ -1,9 +1,9 @@
-import type { Tool } from "../tools.ts";
+import type { Tool } from "../tools/index.ts";
 import { versionOf } from "./version.ts";
 import { PATH_ALIASES, flattenArgs } from "./args.ts";
 import { display, resolveInWorkspace } from "./workspace.ts";
-import { ALL } from "../approvals.ts";
-import { optNumberArg, optStringArg, stringArg } from "../tool-args.ts";
+import { ALL } from "../tools/index.ts";
+import { optNumberArg, optStringArg, stringArg } from "../tools/index.ts";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder("utf-8", { fatal: true });

@@ -1,0 +1,26 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "declaration": true,
+    "rootDir": "../..",
+    "outDir": "../../.tsbuild/harness-config",
+    "tsBuildInfoFile": "../../.tsbuild/harness-config.tsbuildinfo"
+  },
+  "include": [
+    "./**/*"
+  ],
+  "references": [
+    {
+      "path": "../../providers"
+    },
+    {
+      "path": "../../src"
+    },
+    {
+      "path": "../../transcript"
+    }
+  ]
+}

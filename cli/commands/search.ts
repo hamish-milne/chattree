@@ -1,5 +1,5 @@
 /**
- * `/search`: parses the flags and hands the query to harness/search.ts, which does the matching over the thread, its family or the
+ * `/search`: parses the flags and hands the query to harness/agents/search.ts, which does the matching over the thread, its family or the
  * project (`--scope`). A SearchError is a mistake in the query and is shown as an error; any other exception is a bug and is rethrown.
  */
 import { parseArgs } from "node:util";
