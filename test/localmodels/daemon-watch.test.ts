@@ -151,7 +151,8 @@ describe("a watch that does not miss", () => {
       await rm(t.file);
       await t.until(() => t.daemon.status().settingsError !== undefined);
       assert.match(t.daemon.status().settingsError ?? "", /cannot be read/);
-      assert.ok(t.events.some((e) => e.type === "settings" && e.error !== undefined));
+      // The event reaches the watcher after the status changes, so wait for it as for the status.
+      await t.until(() => t.events.some((e) => e.type === "settings" && e.error !== undefined));
       assert.equal(t.daemon.status().state.models.length, 1);
       await t.save(t.yaml(t.alpha + t.beta));
       await t.until(() => t.daemon.status().settingsError === undefined && t.daemon.status().state.models.length === 2);
