@@ -1,5 +1,5 @@
-import type { UiEvent } from "../model/protocol.ts";
-import type { Block } from "../model/transcript.ts";
+import type { UiEvent } from "../model/index.ts";
+import type { Block } from "../model/index.ts";
 
 /**
  * The events that take a view showing `shown` to showing `next`: a block that kept its id and changed is an `update`; from

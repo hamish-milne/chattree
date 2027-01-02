@@ -8,7 +8,7 @@
 import { summarizeCall } from "../../app/index.ts";
 import { attachmentKind, type ChatEntry, inlineBlobs } from "../../transcript/index.ts";
 import type { EntryRef, EntrySpend } from "../../harness/index.ts";
-import type { AttachmentView, Block } from "../model/transcript.ts";
+import type { AttachmentView, Block } from "../model/index.ts";
 
 /** An entry with its place in the history; `ref.commit` is the anchor a block carries. */
 export interface MapItem {

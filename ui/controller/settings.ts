@@ -9,8 +9,8 @@ import { stringify } from "yaml";
 import { configJsonSchema, type Conversation, harnessConfig, isRepoPath } from "../../harness/index.ts";
 import { type AdapterRegistry, validateProviders } from "../../providers/index.ts";
 import { editConfig, parseConfig, safeParse } from "../../src/index.ts";
-import type { FormIssue, FormSpec } from "../model/form.ts";
-import type { InstructionState, ModelInfo, ProviderModels, ProviderStatus } from "../model/settings.ts";
+import type { FormIssue, FormSpec } from "../model/index.ts";
+import type { InstructionState, ModelInfo, ProviderModels, ProviderStatus } from "../model/index.ts";
 
 type Json = Record<string, unknown>;
 const isObject = (x: unknown): x is Json => typeof x === "object" && x !== null && !Array.isArray(x);

@@ -4,7 +4,7 @@
  * `postMessage` and `onDidReceiveMessage`, so it is the part a test can run without an editor. (The web host does the same
  * over a WebSocket.)
  */
-import { parseIntent, type UiEvent, type UiIntent } from "../model/protocol.ts";
+import { parseIntent, type UiEvent, type UiIntent } from "../model/index.ts";
 
 /** What the bridge needs of a webview. */
 export interface Port {

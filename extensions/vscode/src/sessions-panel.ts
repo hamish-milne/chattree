@@ -6,8 +6,8 @@
 import { randomBytes } from "node:crypto";
 import * as vscode from "vscode";
 import { type InlineSession, type MultiFileSupport } from "chattree/app";
-import { minimalChange, panelState } from "chattree/ui/controller/session-panel";
-import { parseSessionIntent, type SessionIntent } from "chattree/ui/model/session-panel";
+import { minimalChange, panelState } from "chattree/ui/controller";
+import { parseSessionIntent, type SessionIntent } from "chattree/ui/model";
 import { webviewHtml } from "./html.ts";
 import type { SessionsHandle } from "./sessions.ts";
 

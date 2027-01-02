@@ -97,6 +97,14 @@ export default {
       to: { path: "^harness/[^/]+/", pathNot: ["^harness/$1/", "^harness/[^/]+/index\\.ts$"] },
     },
     {
+      name: "ui-subsystems-only-through-the-index",
+      severity: "error",
+      comment:
+        "Like harness/, ui/ is a tree: `model`, `host`, `controller` and `fixtures` each have an `index.ts`, and a file in another subsystem or in the extension imports from there (ADR 45). The webview, the browser preview and the web build are bundled separately and are not checked, and neither are `ui/fixtures` and `ui/host/web-host.ts`, which go into those bundles: they import `ui/model` and `ui/fixtures` one file at a time, because through the index the bundler keeps about twice as much (the webview goes from 364 KB to 790 KB).",
+      from: { path: "^(ui/([^/]+)|extensions)/", pathNot: ["^ui/fixtures/", "^ui/host/web-host\\.ts$"] },
+      to: { path: "^ui/[^/]+/", pathNot: ["^ui/$2/", "^ui/[^/]+/index\\.ts$"] },
+    },
+    {
       name: "harness-root-is-only-the-index",
       severity: "error",
       comment: "harness/index.ts is the public surface of the harness and holds nothing but re-exports from the subsystems' indexes.",

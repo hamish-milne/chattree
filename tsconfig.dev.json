@@ -72,7 +72,13 @@
       "path": "app"
     },
     {
-      "path": "ui"
+      "path": "ui/host"
+    },
+    {
+      "path": "ui/controller"
+    },
+    {
+      "path": "ui/fixtures"
     },
     {
       "path": "cli"

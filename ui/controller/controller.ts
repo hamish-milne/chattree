@@ -40,10 +40,10 @@ import {
 } from "../../app/index.ts";
 import { type AdapterRegistry, traceHttp } from "../../providers/index.ts";
 import { attachmentKind, ChangeNotAllowed, type ChatEntry } from "../../transcript/index.ts";
-import type { HostedController } from "../host/web-host.ts";
-import type { Activity, ChatState, Composer, JobView, LogChunk, ModelChoice, StatusBar } from "../model/chat.ts";
-import type { GraphData, RepoEntry, ThreadStatus } from "../model/graph.ts";
-import type { UiEvent, UiIntent } from "../model/protocol.ts";
+import type { HostedController } from "../host/index.ts";
+import type { Activity, ChatState, Composer, JobView, LogChunk, ModelChoice, StatusBar } from "../model/index.ts";
+import type { GraphData, RepoEntry, ThreadStatus } from "../model/index.ts";
+import type { UiEvent, UiIntent } from "../model/index.ts";
 import { diffBlocks } from "./diff-blocks.ts";
 import { Background } from "./background.ts";
 import { describeError, explain } from "./explain.ts";
@@ -51,8 +51,8 @@ import { mapEntries, type MapItem } from "./map-chat.ts";
 import { runThread } from "./run-thread.ts";
 import { mapGraph } from "./map-graph.ts";
 import { approvalView, stalledReason, statusBar, threadBanner, threadStatus, unusualChange } from "./map-status.ts";
-import type { Block } from "../model/transcript.ts";
-import type { FormIssue, FormSpec } from "../model/form.ts";
+import type { Block } from "../model/index.ts";
+import type { FormIssue, FormSpec } from "../model/index.ts";
 import {
   HARNESS_FORM,
   MODEL_FORM,

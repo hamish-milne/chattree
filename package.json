@@ -12,13 +12,14 @@
   "exports": {
     ".": "./src/index.ts",
     "./config": "./src/config.ts",
+    "./ui/model": "./ui/model/index.ts",
     "./ui/model/*": "./ui/model/*.ts",
     "./ui/fixtures/*": "./ui/fixtures/*.ts",
-    "./ui/controller/*": "./ui/controller/*.ts",
+    "./ui/controller": "./ui/controller/index.ts",
     "./hosts": "./hosts/index.ts",
     "./app": "./app/index.ts",
     "./providers": "./providers/index.ts",
-    "./ui/host/*": "./ui/host/*.ts"
+    "./ui/host": "./ui/host/index.ts"
   },
   "scripts": {
     "test": "node --no-warnings tools/test.ts",

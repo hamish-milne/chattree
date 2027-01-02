@@ -1,0 +1,38 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "declaration": true,
+    "rootDir": "../..",
+    "outDir": "../../.tsbuild/ui-controller",
+    "tsBuildInfoFile": "../../.tsbuild/ui-controller.tsbuildinfo"
+  },
+  "include": [
+    "./**/*"
+  ],
+  "references": [
+    {
+      "path": "../../app"
+    },
+    {
+      "path": "../../harness"
+    },
+    {
+      "path": "../../providers"
+    },
+    {
+      "path": "../../src"
+    },
+    {
+      "path": "../../transcript"
+    },
+    {
+      "path": "../../ui/host"
+    },
+    {
+      "path": "../../ui/model"
+    }
+  ]
+}

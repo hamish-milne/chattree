@@ -8,8 +8,8 @@ import { summarizeCall } from "../../app/index.ts";
 import type { AgentSetup, ChangeKind, ChatEntry } from "../../transcript/index.ts";
 import { type CallNeed, type ConfigTrust, type LeaseOwner, type LeaseState, type Ledger, unanswered } from "../../harness/index.ts";
 import type { ModelInfo } from "../../providers/index.ts";
-import type { Approval, ChatBanner, StatusBar } from "../model/chat.ts";
-import type { ThreadStatus } from "../model/graph.ts";
+import type { Approval, ChatBanner, StatusBar } from "../model/index.ts";
+import type { ThreadStatus } from "../model/index.ts";
 
 export interface StatusInput {
   /** The thread's run lease (`Conversation.leaseState`). */

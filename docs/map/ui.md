@@ -2,7 +2,7 @@
 
 **Purpose.** What every graphical front end shares: the shapes of what a view shows, the messages between the controller and the views, and the logic that is not drawing. The first front end is a VS Code extension (`extensions/vscode/`). Reasons: ADR 35.
 
-**Depends on:** `src/` (schemas), `@preact/signals-core` (state models), and `harness/` as types only. `ui/model/` imports no Node or DOM API and is typechecked without Node types, so it can run in a webview as well as in the extension host. The webview is a separate bundle, so by value `ui/model/` may import only `src/validate.ts` and `src/nth.ts` from the rest of the repository, not the `src/index.ts` barrel, which would bring the schemas and Git into the page (`pnpm deps` checks it, and `test/ui/preview.test.ts` checks the bundle).
+**Depends on:** `src/` (schemas), `@preact/signals-core` (state models), and `harness/` as types only. `ui/model/` imports no Node or DOM API and is typechecked without Node types, so it can run in a webview as well as in the extension host. `ui/` is a tree: `model/`, `host/` and `controller/` each have an `index.ts` that the other UI subsystems and the extension's host side import from, and nothing else (`pnpm deps`). The webview, the preview and the web build, and `fixtures/` and `host/web-host.ts` that go into them, are bundled for a page and import `ui/model` and `ui/fixtures` one file at a time, since through the index the bundler keeps twice as much. The webview is a separate bundle, so by value `ui/model/` may import only `src/validate.ts` and `src/nth.ts` from the rest of the repository, not the `src/index.ts` barrel, which would bring the schemas and Git into the page (`pnpm deps` checks it, and `test/ui/preview.test.ts` checks the bundle).
 
 ## Layers
 

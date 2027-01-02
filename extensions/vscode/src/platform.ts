@@ -1,6 +1,6 @@
 /** What the controller asks of the editor, done with the VS Code API. */
 import * as vscode from "vscode";
-import type { Platform } from "chattree/ui/controller/platform";
+import type { Platform } from "chattree/ui/controller";
 
 /** The scheme for a read-only copy of a file as an earlier commit had it. */
 export const SNAPSHOT_SCHEME = "chattree-snapshot";

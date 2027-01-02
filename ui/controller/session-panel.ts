@@ -6,7 +6,7 @@
  */
 import { type EditSession, type LedgerEntry, lineHunk } from "../../providers/index.ts";
 import type { MultiFileSupport } from "../../app/index.ts";
-import type { PanelFile, PanelRow, PanelState } from "../model/session-panel.ts";
+import type { PanelFile, PanelRow, PanelState } from "../model/index.ts";
 
 /** How many rows are sent: a session can hold ten thousand changes. */
 export const MAX_ROWS = 300;

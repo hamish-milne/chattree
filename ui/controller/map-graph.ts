@@ -5,7 +5,7 @@
  */
 
 import type { BranchInfo, CommitGraph } from "../../harness/index.ts";
-import { GRAPH_KINDS, type GraphCommit, type GraphData, type GraphKind, type GraphThread, type ThreadStatus } from "../model/graph.ts";
+import { GRAPH_KINDS, type GraphCommit, type GraphData, type GraphKind, type GraphThread, type ThreadStatus } from "../model/index.ts";
 
 export interface GraphInput {
   graph: CommitGraph;
